@@ -1,0 +1,70 @@
+namespace DxfToRevit.Core.Floors;
+
+/// <summary>
+/// Links storey, slab, screed and finish. The storey level is the top of the finished floor;
+/// the storey build-up is the depth from the level down to the top of the slab:
+/// <code>
+/// level ═══════════════  0              top of finish
+///   finish   (layer)                    FLOOR-FINISH-&lt;code&gt;-&lt;cm&gt;
+///   screed   build-up − finish
+/// ─────────────────────  −build-up      top of slab
+///   slab     (layer)                    FLOOR-STRUCTURAL-&lt;cm&gt;
+/// </code>
+/// The slab keeps one level for the whole storey; the screed takes up the difference between
+/// finishes, as on site.
+/// </summary>
+public sealed class FloorBuildUpCalculator
+{
+    /// <summary>Creates the calculator.</summary>
+    /// <param name="buildUpDepthMm">Depth from the level to the slab top, in millimetres (0 or more).</param>
+    /// <param name="minScreedMm">Thinnest screed that does not raise a warning, in millimetres (0 or more).</param>
+    /// <exception cref="ArgumentOutOfRangeException">A value is negative or not a number.</exception>
+    public FloorBuildUpCalculator(double buildUpDepthMm, double minScreedMm = DefaultMinScreedMm)
+    {
+        if (!(buildUpDepthMm >= 0))
+            throw new ArgumentOutOfRangeException(nameof(buildUpDepthMm));
+        if (!(minScreedMm >= 0))
+            throw new ArgumentOutOfRangeException(nameof(minScreedMm));
+
+        BuildUpDepthMm = buildUpDepthMm;
+        MinScreedMm = minScreedMm;
+    }
+
+    /// <summary>Default storey build-up: 70 mm.</summary>
+    public const double DefaultBuildUpDepthMm = 70.0;
+
+    /// <summary>Default thinnest screed: 30 mm.</summary>
+    public const double DefaultMinScreedMm = 30.0;
+
+    /// <summary>Depth from the level to the slab top, in millimetres.</summary>
+    public double BuildUpDepthMm { get; }
+
+    /// <summary>Thinnest screed that does not raise a warning, in millimetres.</summary>
+    public double MinScreedMm { get; }
+
+    /// <summary>Offset of the slab top from the level, in millimetres (the negative build-up).</summary>
+    public double SlabTopOffsetMm => -BuildUpDepthMm;
+
+    /// <summary>Offset of the finish top from the level, in millimetres: always 0.</summary>
+    public double FinishTopOffsetMm => 0;
+
+    /// <summary>Works out the screed under a finish.</summary>
+    /// <param name="finishThicknessMm">Finish thickness in millimetres.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="finishThicknessMm"/> is not positive.</exception>
+    public FloorBuildUp ForFinish(double finishThicknessMm)
+    {
+        if (!(finishThicknessMm > 0))
+            throw new ArgumentOutOfRangeException(nameof(finishThicknessMm));
+
+        return new FloorBuildUp(BuildUpDepthMm, finishThicknessMm, BuildUpDepthMm - finishThicknessMm);
+    }
+
+    /// <summary>Whether the finish fits but its screed is thinner than <see cref="MinScreedMm"/>.</summary>
+    /// <param name="buildUp">Build-up of a finish.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="buildUp"/> is <c>null</c>.</exception>
+    public bool IsScreedTooThin(FloorBuildUp buildUp)
+    {
+        ArgumentNullException.ThrowIfNull(buildUp);
+        return buildUp.Fits && buildUp.ScreedThicknessMm < MinScreedMm - 1e-6;
+    }
+}

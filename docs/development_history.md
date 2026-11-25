@@ -486,6 +486,24 @@ behaves as before.
 - On *Continue* the column checks now run before the door and window check (the sections are
   checked in display order); otherwise the dialog behaves as before.
 
+## Stage 22 - Floors: reading slabs and finishes
+
+**Requirement.** Import floors. A storey has a structural slab and, per room, screed and a finish
+(carpet, ceramic, parquet); in Revit they are all Floor elements laid one above the other, and the
+screed thickness depends on the finish.
+
+**Decision.** Slabs and finishes are drawn on their own layers, `FLOOR-STRUCTURAL-<cm>` and
+`FLOOR-FINISH-<code>-<cm>`; the storey level is the top of the finished floor and one build-up
+depth per storey links the rest: slab top = level − build-up, screed = build-up − finish. Screed
+and finish become one Revit floor (see @ref floors). This stage adds the host-independent part:
+
+- `FloorLayerRule` reads kind, code and thickness from the layer name (names and keywords as data).
+- `FloorLoop` keeps polyline arcs (bulges) and a tessellated outline for checks; `FloorBoundary`
+  adds holes. `DxfFloorReader` nests the outlines of each layer: inside → hole, inside a hole →
+  floor again.
+- `FloorBuildUpCalculator` works out the screed; `FloorInterpreter` reports overlaps, finishes that
+  do not fit the build-up, thin screeds and finishes off the slabs.
+
 ---
 
 # Part 3 - Class reference by need
