@@ -6,10 +6,10 @@ namespace DxfToRevit.Core.InMemory;
 /// </summary>
 public sealed class InMemoryBuildingModel
 {
-    private readonly List<InMemoryWallRecord> _walls = new();
-    private readonly List<InMemoryColumnRecord> _columns = new();
-    private readonly List<InMemoryOpeningRecord> _openings = new();
-    private readonly List<InMemoryFloorRecord> _floors = new();
+    private readonly List<InMemoryWallRecord> _walls = [];
+    private readonly List<InMemoryColumnRecord> _columns = [];
+    private readonly List<InMemoryOpeningRecord> _openings = [];
+    private readonly List<InMemoryFloorRecord> _floors = [];
     private int _nextWallId = 1;
     private int _nextColumnId = 1;
     private int _nextOpeningId = 1;
