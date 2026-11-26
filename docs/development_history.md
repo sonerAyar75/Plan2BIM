@@ -634,6 +634,14 @@ finish floor (`RF-<room id>`), its name and its *Floor Finish*. The first try in
 room base at the finished floor too; the rooms had no area, as the template level computes rooms at
 height 0 ("Room's lower offset is above the Computation Height"), so the room base stays at the level.
 
+Also in this stage:
+
+- Layers switched off or frozen are not read (`DxfHiddenLayers`, applied by `DxfReader`): users
+  hide what should not reach Revit, or everything but the building elements to keep a large
+  drawing fast.
+- Default door and window types: two lists under the type table set the `*` rows of the map
+  (`OpeningTypeMap.DefaultOf`, `WithDefault`), kept in step with the *(no TYPE)* rows.
+
 ---
 
 # Part 3 - Class reference by need

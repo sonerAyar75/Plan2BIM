@@ -28,6 +28,7 @@ attribute below; open it next to this guide, or import it to try the add-in.
 | Space | Model space |
 | File | Save as **AutoCAD 2018 DXF** (recommended: it is the newest format, also used by AutoCAD 2019 and later). AutoCAD 2000 to 2018 DXF formats are read. DWG files cannot be read directly: save them as DXF (SAVEAS). |
 | One storey per file | All elements of the file are placed on the same level |
+| Hidden layers | Layers switched **off** or **frozen** are not read: hide what should not reach Revit, or everything but walls, columns, doors, windows and floors to keep a large drawing fast |
 
 ### Walls
 
@@ -239,6 +240,9 @@ window `TYPE` code found in the DXF, with how many blocks use it and their sizes
   you click **Import** with unmapped codes, the dialog asks whether to continue.
 - Blocks without a `TYPE` attribute appear as one *(no TYPE)* row per category. Its type is also
   the default for codes without their own type, shown as *(default: …)* in grey.
+- Under the table, **Default door type** and **Default window type** set the type of every code
+  without a type of its own (the `*` row of the map); they follow the *(no TYPE)* row and the other
+  way round. With a default, no code is left unmapped.
 - When the size in the DXF differs from the chosen type, a type of the same family with that
   size is used, or the chosen type is duplicated and resized
   (`<Family> - <width>x<height>mm`).

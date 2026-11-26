@@ -4,10 +4,14 @@ namespace DxfToRevit.Core.Dxf;
 
 /// <summary>
 /// Loads DXF files from disk into a netDxf <see cref="DxfDocument"/>, with path validation and
-/// consistent error reporting.
+/// consistent error reporting. Entities on layers switched off or frozen are left out
+/// (<see cref="DxfHiddenLayers"/>), as they are not shown in AutoCAD either.
 /// </summary>
 public sealed class DxfReader
 {
+    /// <summary>Whether entities on layers switched off or frozen are left out (default <c>true</c>).</summary>
+    public bool SkipHiddenLayers { get; init; } = true;
+
     /// <summary>Loads a DXF file synchronously.</summary>
     /// <param name="filePath">Path of the DXF file.</param>
     /// <returns>The loaded document.</returns>
@@ -17,7 +21,7 @@ public sealed class DxfReader
     public DxfDocument Read(string filePath)
     {
         ValidatePath(filePath);
-        return Load(filePath);
+        return Prepare(Load(filePath));
     }
 
     /// <summary>
@@ -37,8 +41,16 @@ public sealed class DxfReader
         return await Task.Run(() =>
         {
             cancellationToken.ThrowIfCancellationRequested();
-            return Load(filePath);
+            return Prepare(Load(filePath));
         }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Leaves out the entities on hidden layers, unless <see cref="SkipHiddenLayers"/> is off.</summary>
+    private DxfDocument Prepare(DxfDocument document)
+    {
+        if (SkipHiddenLayers)
+            DxfHiddenLayers.RemoveHiddenEntities(document);
+        return document;
     }
 
     /// <summary>Loads the document and wraps parser failures in <see cref="InvalidDataException"/>.</summary>
