@@ -47,6 +47,7 @@ The API reference (namespaces, classes, members) is available from the navigatio
 | `DxfToRevit.Tests` | Core unit tests (xUnit) |
 | `DxfToRevit.Revit.Tests` | Adapter tests (mapping, planners, smoke, skipped integration tests) |
 | `scripts/IconGenerator` | Generates the light/dark ribbon icons |
+| `scripts/SampleGenerator` | Writes `Samples/SampleRooms.dxf`, a sample flat with every layer and attribute |
 
 ## Quick start
 

@@ -17,6 +17,9 @@ that does not fit is listed in the summary with its DXF coordinates.
 
 ## 1. Preparing the drawing in AutoCAD
 
+`Samples/SampleRooms.dxf` is a small flat drawn by these rules, with every layer, block and
+attribute below; open it next to this guide, or import it to try the add-in.
+
 ### General
 
 | Rule | Detail |

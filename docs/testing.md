@@ -22,6 +22,16 @@ dotnet test DxfToRevit.Revit.Tests -p:RevitApiDir="C:\Program Files\Autodesk\Rev
 
 Sample drawings used by the tests are in `Samples/`.
 
+`Samples/SampleRooms.dxf` shows every layer and attribute of the import in one 12 × 8 m flat
+(walls `WALL-20` / `WALL-10`, columns, `door`, `window` and `opening` blocks with `TYPE`, `HEIGHT`,
+`SILL_HEIGHT`, a slab, room labels, a drawn finish and a `ROOM-SEPARATION` line); it is a good
+first drawing to try in Revit. `scripts/SampleGenerator` writes it, and `SampleRoomsTests` checks
+that it reads without a single issue:
+
+```bash
+dotnet run --project scripts/SampleGenerator -- Samples/SampleRooms.dxf
+```
+
 ## What is covered
 
 - Every geometry stage of the @ref pipeline, including inclined L/T junctions and openings.
