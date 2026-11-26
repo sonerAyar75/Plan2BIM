@@ -128,6 +128,9 @@ internal sealed class RevitOpeningTypeResolver
                 return null;
             }
 
+            // The resized type must be regenerated before instances use it, or they keep the old size
+            // and may not cut their wall.
+            _document.Regenerate();
             tx.Commit();
             return newSymbol;
         }
