@@ -9,6 +9,12 @@ A storey has a structural slab and, on top of it, the screed and the finish of e
 other. The drawing says where each floor is and what it is made of; the program works out the
 heights from one value of the storey, so slab, screed and finish always fit together.
 
+The model follows the order of the site: the slab is cast, the walls are built on it, then screed
+and finish are laid between the walls, set out from the +1 m line on the walls. So the level is
+the slab top, the walls start on it, and the finished floor, from which doors, sills and the
++1 m line are measured, lies one build-up higher. Quantities follow: walls from slab to slab,
+screed and finish over the net room areas.
+
 ## Decisions
 
 | # | Topic | Decision |
@@ -17,27 +23,31 @@ heights from one value of the storey, so slab, screed and finish always fit toge
 | 2 | Slab | Layer `FLOOR-STRUCTURAL-<cm>`: a structural slab of that thickness, `FLOOR-STRUCTURAL-15` → 150 mm. |
 | 3 | Finish | Layer `FLOOR-FINISH-<code>-<cm>`: a finish with that code and thickness, `FLOOR-FINISH-CARPET-2` → carpet, 20 mm. |
 | 4 | Holes | An outline inside another one on the same layer is a hole (shaft, stair); an outline inside a hole is a floor again. |
-| 5 | Level | The storey level is the **top of the finished floor**. |
-| 6 | Build-up | One value per storey: the depth from the level to the top of the slab (default 7 cm). |
+| 5 | Level | The storey level is the **top of the slab**; the walls stand on it. |
+| 6 | Build-up | One value per storey: the height from the slab top to the finished floor (default 7 cm). |
 | 7 | Screed | Not drawn: build-up − finish. It changes with the finish, as on site. |
 | 8 | Screed and finish in Revit | **One floor** per finish outline, with a type of two layers: screed and finish. |
-| 9 | Slab in Revit | One structural floor per slab outline; its top is at level − build-up. |
+| 9 | Slab in Revit | One structural floor per slab outline; its top is at the level. |
 | 10 | Finish code | Mapped to a Revit floor type in the settings dialog; the import makes a type of it with the thicknesses of the drawing. |
 | 11 | Level | Floors are placed on the Base Level of the import. |
+| 12 | Finish outline | Drawn between the wall faces; a finish running under a wall is a warning. |
+| 13 | Doors and windows | Stand on the finished floor: doors and sills are raised by the build-up (see @ref openings). |
+| 14 | Wall top | With a top level, walls end under the slab above (the thickest slab of the drawing). |
 
 ## Heights
 
 ```
- level (storey) ═════════════════════════════  0          top of the finish
-   finish   carpet 2 cm   │ ceramic 1 cm         layer:   FLOOR-FINISH-<code>-<cm>
-   screed   5 cm          │ 6 cm                 worked out: build-up − finish
- ─────────────────────────────────────────────  −build-up  top of the slab (−7 cm)
+ finished floor ═══════════════════════════════  +build-up  top of the finish (+7 cm)
+   finish   carpet 2 cm   │ ceramic 1 cm  ║ wall   layer:   FLOOR-FINISH-<code>-<cm>
+   screed   5 cm          │ 6 cm          ║        worked out: build-up − finish
+ level (storey) ───────────────────────────────  0          top of the slab
    slab     reinforced concrete 15 cm            layer:   FLOOR-STRUCTURAL-<cm>
- ─────────────────────────────────────────────  −22 cm
+ ─────────────────────────────────────────────  −15 cm
 ```
 
 The slab keeps one height for the whole storey; rooms with different finishes get different
-screeds. `FloorBuildUpCalculator` holds this rule (`SlabTopOffsetMm`, `ForFinish`).
+screeds. `FloorBuildUpCalculator` holds this rule (`SlabTopOffsetMm`, `FinishTopOffsetMm`,
+`ForFinish`).
 
 ## Layer names
 
@@ -69,6 +79,7 @@ and the keywords (`STRUCTURAL`, `FINISH`) are data, so another office standard i
 | finish thicker than the build-up | `FinishThickerThanBuildUp`, error |
 | screed thinner than the minimum (3 cm) or none | `ScreedTooThin`, warning |
 | finish not entirely on a slab of the drawing | `FinishOutsideSlab`, warning (not checked when the drawing has no slabs) |
+| finish reaching more than 5 mm into a wall footprint | `FinishUnderWall`, warning |
 
 Floors that only touch along an edge (neighbouring rooms) do not overlap. A vertex repeated in a
 row is dropped before these checks.
@@ -89,7 +100,7 @@ finishes*. Every slab and finish that passed the checks becomes a `FloorCreation
 | | Slab | Finish |
 |-|------|--------|
 | Revit floor | structural | not structural |
-| Height offset from the level | −build-up | 0 |
+| Height offset from the level | 0 | +build-up |
 | Layers of the type (top to bottom) | structure | finish, screed (only the finish when there is no screed) |
 | Type made from | the slab type of the settings, or the default floor type | the type of its code in the finish type map, the row `*`, or the default floor type |
 | Type name | `Slab 150 mm (Generic 300mm)` | `CARPET 20 mm + screed 50 mm (Carpet)` |
@@ -113,7 +124,7 @@ types* group:
 
 | Setting | Default |
 |---------|---------|
-| Storey build-up, level to slab top | 7 cm |
+| Finished floor above the slab top (storey build-up; also raises doors and sills) | 7 cm |
 | Thinnest screed without a warning | 3 cm |
 | Slab types are made from | the default floor type |
 | Finish types: one row per finish code of the DXF, and `*` | the default floor type |

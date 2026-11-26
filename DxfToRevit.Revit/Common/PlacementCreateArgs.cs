@@ -24,6 +24,9 @@ public sealed class PlacementCreateArgs
     /// <summary>Source base offset in millimetres.</summary>
     public double BaseOffsetMm { get; }
 
+    /// <summary>Offset of the top from the top level, in feet; used only with a top level.</summary>
+    public double TopOffsetFeet { get; }
+
     /// <summary>Creates the placement arguments.</summary>
     /// <param name="levelName">Base level name.</param>
     /// <param name="heightFeet">Height in feet; must be positive.</param>
@@ -31,6 +34,7 @@ public sealed class PlacementCreateArgs
     /// <param name="heightMm">Height in millimetres; must be positive.</param>
     /// <param name="baseOffsetMm">Base offset in millimetres.</param>
     /// <param name="topLevelName">Top level name; blank means "Unconnected".</param>
+    /// <param name="topOffsetFeet">Offset of the top from the top level, in feet.</param>
     /// <exception cref="System.ArgumentOutOfRangeException">A height is not positive.</exception>
     public PlacementCreateArgs(
         string? levelName,
@@ -38,7 +42,8 @@ public sealed class PlacementCreateArgs
         double baseOffsetFeet,
         double heightMm,
         double baseOffsetMm,
-        string? topLevelName = null)
+        string? topLevelName = null,
+        double topOffsetFeet = 0)
     {
         if (heightFeet <= 0)
             throw new ArgumentOutOfRangeException(nameof(heightFeet));
@@ -54,5 +59,6 @@ public sealed class PlacementCreateArgs
         BaseOffsetFeet = baseOffsetFeet;
         HeightMm = heightMm;
         BaseOffsetMm = baseOffsetMm;
+        TopOffsetFeet = topOffsetFeet;
     }
 }

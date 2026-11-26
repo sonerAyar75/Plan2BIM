@@ -10,6 +10,7 @@ namespace DxfToRevit.Core.Floors;
 /// <item><description>Slabs that overlap each other, or finishes that overlap each other, are errors (both are left out).</description></item>
 /// <item><description>A finish thicker than the storey build-up is an error; a thin or missing screed is a warning.</description></item>
 /// <item><description>A finish that is not entirely on a slab of the drawing is a warning (not checked without slabs, as they may already be in the model).</description></item>
+/// <item><description>A finish that runs under a wall is a warning: walls stand on the slab and screed and finish are laid between them.</description></item>
 /// </list>
 /// Slabs and finishes touching along an edge do not overlap.
 /// </remarks>
@@ -28,12 +29,24 @@ public sealed class FloorInterpreter
     /// <summary>Distance (mm) within which outlines count as touching rather than overlapping.</summary>
     public double ToleranceMm { get; init; } = 1.0;
 
+    /// <summary>
+    /// Distance (mm) a finish may reach into a wall footprint before it counts as running under the
+    /// wall, for small drawing inaccuracies at the wall faces.
+    /// </summary>
+    public double WallToleranceMm { get; init; } = 5.0;
+
     /// <summary>Checks what the reader found.</summary>
     /// <param name="read">Slabs, finishes and reading issues.</param>
+    /// <param name="wallOutlines">Footprints of the walls of the drawing; finishes must not run under them. None when <c>null</c>.</param>
     /// <exception cref="ArgumentNullException"><paramref name="read"/> is <c>null</c>.</exception>
-    public FloorInterpretation Interpret(DxfFloorReadResult read)
+    public FloorInterpretation Interpret(DxfFloorReadResult read, IEnumerable<IReadOnlyList<Vector2>>? wallOutlines = null)
     {
         ArgumentNullException.ThrowIfNull(read);
+
+        List<FloorBoundary> walls = (wallOutlines ?? Enumerable.Empty<IReadOnlyList<Vector2>>())
+            .Where(o => o.Count >= 3)
+            .Select(o => new FloorBoundary(new FloorLoop(o)))
+            .ToList();
 
         var issues = new List<FloorIssue>(read.Issues);
 
@@ -91,6 +104,13 @@ public sealed class FloorInterpreter
                     $"{name} is not entirely on a slab."));
             }
 
+            if (walls.Any(w => Overlap(finish.Boundary, w, WallToleranceMm)))
+            {
+                issues.Add(FloorIssue.Warning(
+                    FloorIssueCode.FinishUnderWall, finish.Handle, location,
+                    $"{name} runs under a wall; draw it between the wall faces."));
+            }
+
             finishes.Add(new FloorFinishPlan(finish, buildUp));
         }
 
@@ -124,14 +144,17 @@ public sealed class FloorInterpreter
     /// Whether two floors share area: their outer outlines cross, or a sample point of one (see
     /// <see cref="SamplePoints"/>) lies inside the other, farther than the tolerance from its outlines.
     /// </summary>
-    private bool Overlap(FloorBoundary a, FloorBoundary b)
+    private bool Overlap(FloorBoundary a, FloorBoundary b) => Overlap(a, b, ToleranceMm);
+
+    /// <summary>Whether two floors share area, with outlines closer than <paramref name="toleranceMm"/> counted as touching.</summary>
+    private static bool Overlap(FloorBoundary a, FloorBoundary b, double toleranceMm)
     {
-        if (!BoundsOverlap(a.Outer.Points, b.Outer.Points))
+        if (!BoundsOverlap(a.Outer.Points, b.Outer.Points, toleranceMm))
             return false;
 
-        return OutlinesCross(a.Outer.Points, b.Outer.Points)
-               || SamplePoints(b.Outer).Any(p => a.ContainsStrictly(p, ToleranceMm))
-               || SamplePoints(a.Outer).Any(p => b.ContainsStrictly(p, ToleranceMm));
+        return OutlinesCross(a.Outer.Points, b.Outer.Points, toleranceMm)
+               || SamplePoints(b.Outer).Any(p => a.ContainsStrictly(p, toleranceMm))
+               || SamplePoints(a.Outer).Any(p => b.ContainsStrictly(p, toleranceMm));
     }
 
     /// <summary>
@@ -151,14 +174,14 @@ public sealed class FloorInterpreter
     }
 
     /// <summary>Whether the bounding boxes overlap by more than the tolerance.</summary>
-    private bool BoundsOverlap(IReadOnlyList<Vector2> a, IReadOnlyList<Vector2> b) =>
-        a.Max(p => p.X) - ToleranceMm > b.Min(p => p.X) &&
-        b.Max(p => p.X) - ToleranceMm > a.Min(p => p.X) &&
-        a.Max(p => p.Y) - ToleranceMm > b.Min(p => p.Y) &&
-        b.Max(p => p.Y) - ToleranceMm > a.Min(p => p.Y);
+    private static bool BoundsOverlap(IReadOnlyList<Vector2> a, IReadOnlyList<Vector2> b, double toleranceMm) =>
+        a.Max(p => p.X) - toleranceMm > b.Min(p => p.X) &&
+        b.Max(p => p.X) - toleranceMm > a.Min(p => p.X) &&
+        a.Max(p => p.Y) - toleranceMm > b.Min(p => p.Y) &&
+        b.Max(p => p.Y) - toleranceMm > a.Min(p => p.Y);
 
     /// <summary>Whether an edge of one outline crosses an edge of the other away from their ends.</summary>
-    private bool OutlinesCross(IReadOnlyList<Vector2> a, IReadOnlyList<Vector2> b)
+    private static bool OutlinesCross(IReadOnlyList<Vector2> a, IReadOnlyList<Vector2> b, double toleranceMm)
     {
         for (int i = 0; i < a.Count; i++)
         {
@@ -179,8 +202,8 @@ public sealed class FloorInterpreter
 
                 double t = Cross(q - p, s) / denominator;
                 double u = Cross(q - p, r) / denominator;
-                double tMargin = ToleranceMm / rLength;
-                double uMargin = ToleranceMm / sLength;
+                double tMargin = toleranceMm / rLength;
+                double uMargin = toleranceMm / sLength;
                 if (t > tMargin && t < 1 - tMargin && u > uMargin && u < 1 - uMargin)
                     return true;
             }

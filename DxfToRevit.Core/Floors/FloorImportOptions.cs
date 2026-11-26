@@ -5,7 +5,7 @@ namespace DxfToRevit.Core.Floors;
 /// <summary>How slabs and finishes are imported; set by the host in <see cref="ImportPlanContext.Options"/>.</summary>
 public sealed class FloorImportOptions
 {
-    /// <summary>Depth from the storey level to the slab top, in millimetres.</summary>
+    /// <summary>Height from the slab top (the storey level) to the finished floor, in millimetres.</summary>
     public double BuildUpDepthMm { get; init; } = FloorBuildUpCalculator.DefaultBuildUpDepthMm;
 
     /// <summary>Thinnest screed that does not raise a warning, in millimetres.</summary>

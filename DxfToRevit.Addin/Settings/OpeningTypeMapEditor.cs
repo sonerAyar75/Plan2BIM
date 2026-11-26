@@ -85,7 +85,7 @@ internal sealed class OpeningTypeMapEditor
         var heightLayout = new TableLayoutPanel { ColumnCount = 4, RowCount = 3, AutoSize = true, Dock = DockStyle.Fill };
         var heightNote = new Label
         {
-            Text = "Used when a block has no height attribute (cm).",
+            Text = "Used when a block has no height attribute (cm); measured from the finished floor.",
             AutoSize = true,
             Margin = new Padding(3, 3, 3, 6)
         };

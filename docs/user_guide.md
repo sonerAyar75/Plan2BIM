@@ -72,13 +72,20 @@ Draw each floor as a **closed** polyline (arcs are kept) or a circle:
 | `FLOOR-STRUCTURAL-15` | Structural slab, 15 cm thick |
 | `FLOOR-FINISH-CARPET-2` | Screed and a 2 cm carpet finish, as one floor |
 
-- The storey level is the **top of the finished floor**. The slab top lies the *storey build-up*
-  (default 7 cm) below it; the screed fills the build-up under each finish (7 − 2 = 5 cm under
-  the carpet), so rooms with different finishes keep one slab level.
+- The model follows the order of the site: slab, walls on the slab, then screed and finish
+  between the walls. The storey level is the **top of the slab**; the finished floor lies the
+  *storey build-up* (default 7 cm) above it. The screed fills the build-up under each finish
+  (7 − 2 = 5 cm under the carpet), so rooms with different finishes keep one slab level.
+- Draw the finishes **between the wall faces**: a finish that runs under a wall gives a warning.
+- Doors stand on the finished floor and window sills are measured from it, so they are raised by
+  the build-up; a passage without a sill starts at the slab.
+- With a **Top Constraint** level, walls end under the slab of the level above (as thick as the
+  thickest slab of the drawing), so they do not run through it.
 - An outline inside another one on the same layer is a hole (a shaft, a stair). Draw a shaft
   through slab and finish on both layers.
 - Overlapping slabs or finishes, crossing outlines and finishes thicker than the build-up are not
-  imported; thin screeds and finishes outside the slab give a warning. See @ref floors.
+  imported; thin screeds, finishes outside the slab and finishes under walls give a warning. See
+  @ref floors.
 
 ### Doors, windows and openings
 

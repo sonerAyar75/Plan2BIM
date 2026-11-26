@@ -1,22 +1,23 @@
 namespace DxfToRevit.Core.Floors;
 
 /// <summary>
-/// Links storey, slab, screed and finish. The storey level is the top of the finished floor;
-/// the storey build-up is the depth from the level down to the top of the slab:
+/// Links storey, slab, screed and finish, in the order they are built: the slab, the walls on it,
+/// then screed and finish between the walls. The storey level is the top of the slab; the storey
+/// build-up is the height from the slab top up to the finished floor:
 /// <code>
-/// level ═══════════════  0              top of finish
+/// finished floor ══════  +build-up      top of finish
 ///   finish   (layer)                    FLOOR-FINISH-&lt;code&gt;-&lt;cm&gt;
 ///   screed   build-up − finish
-/// ─────────────────────  −build-up      top of slab
+/// level ───────────────  0              top of slab
 ///   slab     (layer)                    FLOOR-STRUCTURAL-&lt;cm&gt;
 /// </code>
 /// The slab keeps one level for the whole storey; the screed takes up the difference between
-/// finishes, as on site.
+/// finishes, as on site. Doors and windows stand on the finished floor.
 /// </summary>
 public sealed class FloorBuildUpCalculator
 {
     /// <summary>Creates the calculator.</summary>
-    /// <param name="buildUpDepthMm">Depth from the level to the slab top, in millimetres (0 or more).</param>
+    /// <param name="buildUpDepthMm">Height from the slab top (the level) to the finished floor, in millimetres (0 or more).</param>
     /// <param name="minScreedMm">Thinnest screed that does not raise a warning, in millimetres (0 or more).</param>
     /// <exception cref="ArgumentOutOfRangeException">A value is negative or not a number.</exception>
     public FloorBuildUpCalculator(double buildUpDepthMm, double minScreedMm = DefaultMinScreedMm)
@@ -36,17 +37,17 @@ public sealed class FloorBuildUpCalculator
     /// <summary>Default thinnest screed: 30 mm.</summary>
     public const double DefaultMinScreedMm = 30.0;
 
-    /// <summary>Depth from the level to the slab top, in millimetres.</summary>
+    /// <summary>Height from the slab top (the level) to the finished floor, in millimetres.</summary>
     public double BuildUpDepthMm { get; }
 
     /// <summary>Thinnest screed that does not raise a warning, in millimetres.</summary>
     public double MinScreedMm { get; }
 
-    /// <summary>Offset of the slab top from the level, in millimetres (the negative build-up).</summary>
-    public double SlabTopOffsetMm => -BuildUpDepthMm;
+    /// <summary>Offset of the slab top from the level, in millimetres: always 0.</summary>
+    public double SlabTopOffsetMm => 0;
 
-    /// <summary>Offset of the finish top from the level, in millimetres: always 0.</summary>
-    public double FinishTopOffsetMm => 0;
+    /// <summary>Offset of the finish top (the finished floor) from the level, in millimetres: the build-up.</summary>
+    public double FinishTopOffsetMm => BuildUpDepthMm;
 
     /// <summary>Works out the screed under a finish.</summary>
     /// <param name="finishThicknessMm">Finish thickness in millimetres.</param>

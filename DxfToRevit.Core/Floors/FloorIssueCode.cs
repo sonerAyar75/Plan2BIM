@@ -27,6 +27,9 @@ public enum FloorIssueCode
     /// <summary>A finish does not lie on any slab (warning).</summary>
     FinishOutsideSlab,
 
+    /// <summary>A finish runs under a wall: screed and finish are laid between the walls (warning).</summary>
+    FinishUnderWall,
+
     /// <summary>A finish is thicker than the storey build-up (error).</summary>
     FinishThickerThanBuildUp,
 

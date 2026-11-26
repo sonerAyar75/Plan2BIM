@@ -62,7 +62,8 @@ public sealed class WallCreateArgsMapper
             isStructural: request.Type.IsStructural,
             thicknessMm: request.ThicknessMm,
             lengthFeet: lengthFt,
-            topLevelName: placement.TopLevelName);
+            topLevelName: placement.TopLevelName,
+            topOffsetFeet: placement.TopOffsetFeet);
     }
 
     /// <summary>Converts several requests.</summary>

@@ -73,7 +73,7 @@ public sealed class FloorImportModuleTests
     }
 
     [Fact]
-    public void PlanAndCreate_SlabBelowLevel_FinishesWithScreed_IssuesReported()
+    public void PlanAndCreate_SlabAtLevel_FinishesWithScreed_IssuesReported()
     {
         (FloorImportModule module, InMemoryBuildingModel model) = Module();
 
@@ -84,11 +84,11 @@ public sealed class FloorImportModuleTests
         Assert.Equal(3, plan.ToCreate);
         Assert.Equal(3, result.Created);
         InMemoryFloorRecord slab = model.Floors.Single(f => f.Request.IsStructural);
-        Assert.Equal(-80, slab.Request.TopOffsetMm, 6);
+        Assert.Equal(0, slab.Request.TopOffsetMm, 6);
         Assert.Equal("Level 1", slab.Request.LevelName);
         InMemoryFloorRecord carpet = model.Floors.Single(f => f.Request.Type.FinishCode == "CARPET");
         Assert.Equal(60, carpet.Request.Type.ThicknessOf(FloorTypeLayerRole.Screed), 6);
-        Assert.Equal(0, carpet.Request.TopOffsetMm, 6);
+        Assert.Equal(80, carpet.Request.TopOffsetMm, 6);
 
         ImportReportSection errors = Assert.Single(result.Sections, s => s.IsError);
         Assert.Contains(errors.Lines, l => l.Contains(nameof(FloorIssueCode.FinishThickerThanBuildUp)));

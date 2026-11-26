@@ -7,7 +7,7 @@ using System.Windows.Forms;
 namespace DxfToRevit.Addin.Settings;
 
 /// <summary>
-/// The floor settings of <see cref="FloorImportModule"/>: the storey build-up (level to slab top)
+/// The floor settings of <see cref="FloorImportModule"/>: the storey build-up (slab top, the level, to the finished floor)
 /// and the thinnest screed, the floor type slabs are made from, and the finish types: one row per
 /// finish code of the DXF and a default row (<c>*</c>), each with the floor type its finish type is
 /// made from. The groups are disabled when their floors are not imported.
@@ -90,7 +90,7 @@ internal sealed class FloorSettingsSection : IImportSettingsSection
 
         _heightsGroup = Group("Heights and slab type");
         var heights = new TableLayoutPanel { ColumnCount = 2, RowCount = 4, AutoSize = true, Dock = DockStyle.Fill };
-        heights.Controls.Add(Text("Storey build-up, level to slab top (cm):"), 0, 0);
+        heights.Controls.Add(Text("Finished floor above the slab top (cm):"), 0, 0);
         heights.Controls.Add(_buildUp, 1, 0);
         heights.Controls.Add(Text("Thinnest screed without a warning (cm):"), 0, 1);
         heights.Controls.Add(_minScreed, 1, 1);

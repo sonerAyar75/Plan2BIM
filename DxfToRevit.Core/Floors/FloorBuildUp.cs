@@ -1,10 +1,10 @@
 namespace DxfToRevit.Core.Floors;
 
 /// <summary>
-/// The layers above the slab of one finish: screed and finish, which become one Revit floor whose
-/// top is at the storey level. Worked out by <see cref="FloorBuildUpCalculator"/>.
+/// The layers above the slab of one finish: screed and finish, which become one Revit floor on the
+/// slab, whose top is the finished floor. Worked out by <see cref="FloorBuildUpCalculator"/>.
 /// </summary>
-/// <param name="BuildUpDepthMm">Storey build-up: level to slab top, in millimetres.</param>
+/// <param name="BuildUpDepthMm">Storey build-up: slab top to finished floor, in millimetres.</param>
 /// <param name="FinishThicknessMm">Finish thickness in millimetres.</param>
 /// <param name="ScreedThicknessMm">Screed thickness: build-up less finish (negative when the finish does not fit).</param>
 public sealed record FloorBuildUp(double BuildUpDepthMm, double FinishThicknessMm, double ScreedThicknessMm)

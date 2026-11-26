@@ -4,7 +4,7 @@ namespace DxfToRevit.Core.Floors;
 
 /// <summary>
 /// Turns the slabs and finishes that passed the checks into creation requests: the slab top at
-/// level − build-up, the finish top at the level, and the type of each floor (slab thickness, or
+/// the level, the finish top at level + build-up (the finished floor), and the type of each floor (slab thickness, or
 /// finish and screed with the template type of its code).
 /// </summary>
 public sealed class FloorCreationRequestFactory

@@ -34,5 +34,6 @@ public sealed class OpeningImportSettings
         OpeningDefinitionRegistry.CreateDefault(DoorHeightCm, WindowHeightCm, WindowSillCm, EmptyOpeningHeightCm);
 
     /// <summary>The options of <see cref="OpeningImportModule"/> for these choices.</summary>
-    public OpeningImportOptions ToOptions() => new(TypeMap);
+    /// <param name="finishedFloorMm">Height of the finished floor above the level, in millimetres.</param>
+    public OpeningImportOptions ToOptions(double finishedFloorMm = 0) => new(TypeMap, finishedFloorMm);
 }

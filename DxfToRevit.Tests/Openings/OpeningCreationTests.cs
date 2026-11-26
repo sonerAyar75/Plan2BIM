@@ -114,6 +114,37 @@ public sealed class OpeningCreationTests
         Assert.All(model.Openings, o => Assert.Equal(walls[0].HostElementId, o.HostWallElementId));
     }
 
+    /// <summary>
+    /// The level is the slab top: doors stand on the finished floor and sills are measured from it;
+    /// a passage without a sill starts at the slab and keeps its height above the finished floor.
+    /// </summary>
+    [Fact]
+    public void FinishedFloor_RaisesDoorsAndSills_PassageStartsAtSlab()
+    {
+        var markers = new[]
+        {
+            Marker("door", 1000, 0, 900, 200, hinge: new Vector2(560, 90),
+                attributes: Attributes(("TYPE", "1"), ("HEIGHT", "210")), handle: "D"),
+            Marker("window", 2500, 0, 1200, 200,
+                attributes: Attributes(("TYPE", "9"), ("HEIGHT", "150"), ("SILL_HEIGHT", "90")), handle: "W"),
+            Marker("opening", 4000, 0, 800, 200,
+                attributes: Attributes(("TYPE", "-"), ("HEIGHT", "210"), ("SILL_HEIGHT", "0")), handle: "O"),
+            Marker("opening", 5500, 0, 600, 200,
+                attributes: Attributes(("TYPE", "-"), ("HEIGHT", "60"), ("SILL_HEIGHT", "100")), handle: "N")
+        };
+        OpeningInterpretation interpretation = new OpeningInterpreter().Interpret(markers, new[] { HorizontalWall(7000) });
+
+        IReadOnlyList<OpeningCreationRequest> requests =
+            new OpeningCreationRequestFactory(finishedFloorMm: 70).FromOpeningModels(interpretation.Openings);
+
+        Assert.Equal(4, requests.Count);
+        Assert.Equal((70, 2100), (requests[0].SillHeightMm, requests[0].HeightMm));
+        Assert.Equal((970, 1500), (requests[1].SillHeightMm, requests[1].HeightMm));
+        Assert.Equal((0, 2170), (requests[2].SillHeightMm, requests[2].HeightMm));
+        Assert.Equal((1070, 600), (requests[3].SillHeightMm, requests[3].HeightMm));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new OpeningCreationRequestFactory(finishedFloorMm: -1));
+    }
+
     /// <summary>An opening whose host wall was not created fails with an explanatory message.</summary>
     [Fact]
     public void CreateOpenings_HostWallMissing_Fails()

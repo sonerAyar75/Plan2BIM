@@ -61,7 +61,7 @@ internal static class ImportModuleCatalog
     {
         var options = new ImportBag();
         options.Set(settings.Columns.ToOptions());
-        options.Set(settings.Openings.ToOptions());
+        options.Set(settings.Openings.ToOptions(settings.Floors.BuildUpDepthCm * 10.0));
         options.Set(settings.Floors.ToOptions());
         return options;
     }

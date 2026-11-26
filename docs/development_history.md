@@ -571,6 +571,29 @@ page showed a red line counting the codes without a type.
   the codes of the new choice and keeps the types already given. The red count line was removed:
   the table itself shows the codes without a type.
 
+## Stage 26 - Heights in the order of the site
+
+**Requirement.** The first try in Revit failed: floor types were refused with a wrong end cap.
+Then the heights were reconsidered: with the level at the finished floor the walls started 7 cm
+above the slab, and setting out, quantities and the +1 m line follow the order of the site:
+slab, walls on the slab, screed and finish between the walls.
+
+**Decision.**
+
+- Floor types get no end wrapping (`EndCapCondition.NoEndCap`, `OpeningWrappingCondition.None`),
+  which Revit requires for floors; `CreateSimpleCompoundStructure` makes wall-like structures.
+- The storey level is the **slab top**: the slab has no offset, screed and finish have their top
+  at level + build-up, the finished floor (`FloorBuildUpCalculator`). The old convention (level =
+  finished floor) was removed, not kept as an option.
+- Doors stand on the finished floor and sills are measured from it: `OpeningCreationRequestFactory`
+  raises them by the build-up (passed in `OpeningImportOptions.FinishedFloorMm`); an empty opening
+  without a sill starts at the slab, its top at the finished floor + height.
+- Finishes are drawn between the walls: `FloorInterpreter` warns about a finish reaching more than
+  5 mm into a wall footprint (`FinishUnderWall`).
+- Walls bound to a top level end under the slab above: Top Offset = − the thickest slab of the
+  drawing (`WallImportModule.SlabAboveMm`, `ElementPlacement.TopOffsetMm`), so wall quantities run
+  from slab to slab.
+
 ---
 
 # Part 3 - Class reference by need

@@ -10,12 +10,22 @@ namespace DxfToRevit.Core.Walls;
 public sealed class WallCreationRequestFactory
 {
     private readonly ImportSessionOptions _session;
+    private readonly double _slabAboveMm;
 
     /// <summary>Creates the factory.</summary>
     /// <param name="session">Import policy; default options are used when <c>null</c>.</param>
-    public WallCreationRequestFactory(ImportSessionOptions? session = null)
+    /// <param name="slabAboveMm">
+    /// Thickness of the slab of the level above, in millimetres (0 or more): walls bound to a top
+    /// level end under it, so they do not run through the slab.
+    /// </param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="slabAboveMm"/> is negative or not a number.</exception>
+    public WallCreationRequestFactory(ImportSessionOptions? session = null, double slabAboveMm = 0)
     {
+        if (!(slabAboveMm >= 0))
+            throw new ArgumentOutOfRangeException(nameof(slabAboveMm));
+
         _session = session ?? new ImportSessionOptions();
+        _slabAboveMm = slabAboveMm;
     }
 
     /// <summary>Import policy used for type keys, structural flag and placement.</summary>
@@ -98,6 +108,6 @@ public sealed class WallCreationRequestFactory
             _session.ResolveWallTypeKey(thicknessMm),
             _session.WallsAreStructural);
 
-        return new WallCreationRequest(id, centerLine.Start, centerLine.End, type, _session.CreatePlacement());
+        return new WallCreationRequest(id, centerLine.Start, centerLine.End, type, _session.CreatePlacement(-_slabAboveMm));
     }
 }

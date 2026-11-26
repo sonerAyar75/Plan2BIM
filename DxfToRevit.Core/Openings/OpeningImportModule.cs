@@ -63,8 +63,8 @@ public sealed class OpeningImportModule : IImportModule
         _countSuffix = $"(markers in DXF: {context.Drawing.Analysis.OpeningMarkerCount})";
         _sections = IssueSections(context.Drawing.Analysis.OpeningIssues);
 
-        OpeningTypeMap typeMap = context.Options.Get<OpeningImportOptions>()?.TypeMap ?? OpeningTypeMap.Empty;
-        List<OpeningCreationRequest> requests = new OpeningCreationRequestFactory(context.Session, typeMap)
+        OpeningImportOptions options = context.Options.GetOrDefault(new OpeningImportOptions(OpeningTypeMap.Empty));
+        List<OpeningCreationRequest> requests = new OpeningCreationRequestFactory(context.Session, options.TypeMap, options.FinishedFloorMm)
             .FromOpeningModels(context.Drawing.Analysis.Openings)
             .Where(r => context.IsIncluded(CategoryOf(r.Category)))
             .ToList();

@@ -6,7 +6,7 @@ namespace DxfToRevit.Core.Floors;
 /// <summary>
 /// Structural slabs and floor finishes from the closed outlines of the floor layers
 /// (<c>FLOOR-STRUCTURAL-&lt;cm&gt;</c>, <c>FLOOR-FINISH-&lt;code&gt;-&lt;cm&gt;</c>). The slab top is at
-/// level − build-up; screed and finish are one floor whose top is at the level. Reports the
+/// the level; screed and finish are one floor whose top is the finished floor, level + build-up. Reports the
 /// outlines that could not be used and the warnings of the checks.
 /// </summary>
 /// <remarks>
@@ -89,7 +89,8 @@ public sealed class FloorImportModule : IImportModule
 
         FloorImportOptions options = context.Options.GetOrDefault(new FloorImportOptions());
         var interpreter = new FloorInterpreter(new FloorBuildUpCalculator(options.BuildUpDepthMm, options.MinScreedMm));
-        FloorInterpretation interpretation = interpreter.Interpret(Read(context.Drawing));
+        FloorInterpretation interpretation = interpreter.Interpret(
+            Read(context.Drawing), context.Drawing.Analysis.WallSolids.Select(w => w.Outline));
         _sections = IssueSections(interpretation.Issues);
 
         List<FloorCreationRequest> requests = new FloorCreationRequestFactory(context.Session, options)

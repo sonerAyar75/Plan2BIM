@@ -41,6 +41,27 @@ public sealed class FloorInterpreterTests
     }
 
     [Fact]
+    public void FinishBetweenWallFaces_NoWarning_FinishUnderWall_Warned()
+    {
+        // A 200 mm wall along y = 5000..5200; one room ends at its face, one is drawn to the wall axis.
+        IReadOnlyList<Vector2> wall = Square(0, 5000, 10000, 200).Outer.Points;
+        var toFace = Finish("F001", Square(0, 0, 5000, 5000));
+        var nearFace = Finish("F002", Square(5000, 0, 5000, 5003)); // 3 mm into the wall: drawing tolerance
+        var toAxis = Finish("F003", Square(0, 5200, 5000, 3000));
+        var underWall = Finish("F004", Square(5000, 5100, 5000, 3000));
+
+        FloorInterpretation result = new FloorInterpreter(new FloorBuildUpCalculator(70)).Interpret(
+            new DxfFloorReadResult(Array.Empty<SlabModel>(), new[] { toFace, nearFace, toAxis, underWall }, Array.Empty<FloorIssue>()),
+            new[] { wall });
+
+        FloorIssue issue = Assert.Single(result.Issues);
+        Assert.Equal(FloorIssueCode.FinishUnderWall, issue.Code);
+        Assert.Equal("HF004", issue.Handle);
+        Assert.Equal(FloorIssueSeverity.Warning, issue.Severity);
+        Assert.Equal(4, result.Finishes.Count);
+    }
+
+    [Fact]
     public void OverlappingFinishes_BothLeftOut()
     {
         var a = Finish("F001", Square(0, 0, 5000, 5000));

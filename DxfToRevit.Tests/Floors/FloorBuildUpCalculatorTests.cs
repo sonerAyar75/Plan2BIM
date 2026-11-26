@@ -17,8 +17,8 @@ public sealed class FloorBuildUpCalculatorTests
         Assert.Equal(60, ceramic.ScreedThicknessMm, 6);
         Assert.Equal(70, carpet.TotalThicknessMm, 6);
         Assert.Equal(70, ceramic.TotalThicknessMm, 6);
-        Assert.Equal(-70, calculator.SlabTopOffsetMm, 6);
-        Assert.Equal(0, calculator.FinishTopOffsetMm, 6);
+        Assert.Equal(0, calculator.SlabTopOffsetMm, 6);
+        Assert.Equal(70, calculator.FinishTopOffsetMm, 6);
     }
 
     [Fact]

@@ -105,7 +105,7 @@ public sealed class FloorCreationTests
     }
 
     [Fact]
-    public void Factory_SlabBelowLevel_FinishAtLevel_TypesFromOptions()
+    public void Factory_SlabAtLevel_FinishOnFinishedFloor_TypesFromOptions()
     {
         var options = new FloorImportOptions
         {
@@ -120,7 +120,7 @@ public sealed class FloorCreationTests
         FloorCreationRequest slab = requests[0];
         Assert.Equal(FloorLayerKind.Slab, slab.Kind);
         Assert.True(slab.IsStructural);
-        Assert.Equal(-70, slab.TopOffsetMm, 6);
+        Assert.Equal(0, slab.TopOffsetMm, 6);
         Assert.Equal("Level 2", slab.LevelName);
         Assert.Equal("Concrete", slab.Type.TemplateTypeKey);
         Assert.Equal(150, slab.Type.TotalThicknessMm);
@@ -128,7 +128,7 @@ public sealed class FloorCreationTests
 
         FloorCreationRequest finish = requests[1];
         Assert.False(finish.IsStructural);
-        Assert.Equal(0, finish.TopOffsetMm, 6);
+        Assert.Equal(70, finish.TopOffsetMm, 6);
         Assert.Equal("Carpet", finish.Type.TemplateTypeKey);
         Assert.Equal(50, finish.Type.ThicknessOf(FloorTypeLayerRole.Screed), 6);
     }

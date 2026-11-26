@@ -7,7 +7,7 @@ namespace DxfToRevit.Core.Floors;
 /// </summary>
 public sealed class FloorImportSettings
 {
-    /// <summary>Depth from the storey level to the slab top (cm).</summary>
+    /// <summary>Height from the slab top (the storey level) to the finished floor (cm).</summary>
     public double BuildUpDepthCm { get; set; } = FloorBuildUpCalculator.DefaultBuildUpDepthMm / 10.0;
 
     /// <summary>Thinnest screed that does not raise a warning (cm).</summary>

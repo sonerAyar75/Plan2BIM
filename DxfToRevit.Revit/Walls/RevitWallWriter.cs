@@ -65,6 +65,13 @@ internal sealed class RevitWallWriter
 
                 if (!topConstraint.Set(topLevel.Id))
                     throw new InvalidOperationException("Could not set wall Top Constraint.");
+
+                if (Math.Abs(args.TopOffsetFeet) > 1e-9)
+                {
+                    Parameter? topOffset = wall.get_Parameter(BuiltInParameter.WALL_TOP_OFFSET);
+                    if (topOffset is null || topOffset.IsReadOnly || !topOffset.Set(args.TopOffsetFeet))
+                        throw new InvalidOperationException("Could not set wall Top Offset.");
+                }
             }
 
             tx.Commit();

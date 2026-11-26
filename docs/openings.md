@@ -42,6 +42,11 @@ Defaults when an attribute is missing (a warning is reported):
 | window | 150 cm | 90 cm |
 | opening | 210 cm | 0 |
 
+Heights and sills are measured from the **finished floor**, which lies the storey build-up (see
+@ref floors, default 7 cm) above the level, the slab top. Doors and sills are therefore raised by
+the build-up; an empty opening without a sill is a passage and starts at the slab, its top at the
+finished floor + height (`OpeningCreationRequestFactory`).
+
 ## Processing
 
 ```
@@ -145,7 +150,7 @@ continue; those openings are then not created. The choices are kept for the Revi
 
 | Kind | Revit |
 |------|-------|
-| Door, window | Family instance hosted by the wall, at the opening centre on the base level; sill height set (windows); flipped to match the circles |
+| Door, window | Family instance hosted by the wall, at the opening centre on the base level; sill height set to the finished floor (doors) or the finished floor + sill (windows); flipped to match the circles |
 | Empty opening | Rectangular wall opening from sill to sill + height |
 
 Openings are created after the walls and are hosted by the wall created from the same footprint.
