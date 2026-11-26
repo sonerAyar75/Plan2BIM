@@ -607,6 +607,24 @@ door, and the slab thickness of a level known nowhere):
   over the wall, the wall is attached to it (`Wall.AddAttachment`, Attach Top), so it follows a
   later change of that slab.
 
+## Stage 27 - Room finishes (in progress, branch feature/room-finishes)
+
+**Requirement.** Drawing every room's finish outline is slow and must follow the wall faces
+exactly; the finish of a room should come from the room itself.
+
+**Decision.** Both ways stay, in the same drawing: a text on a finish layer standing in a room
+gives the whole room that finish and its name; a drawn outline wins in its room (for complex rooms
+and rooms with a special part). The room outlines come from Revit rooms, which close at doorways
+and follow wall faces and columns, rather than being worked out from the drawing: Revit already
+solves this, and the rooms are useful themselves (names, areas, finish schedules). Lines on
+`ROOM-SEPARATION` close open plans. Thresholds will be separate floors, so their type can be
+changed in Revit (marble) later.
+
+Step 1, host-independent: `DxfFloorReader` reads the labels (`RoomFinishLabel`) and separation
+lines (`RoomSeparationLine`); `FloorInterpreter` checks a label's finish like a drawn one and drops
+labels inside drawn outlines; `RoomFinishMatcher` gives rooms (`RoomOutline`) their labels and
+reports labels outside rooms, rooms with conflicting labels and rooms without a finish.
+
 ---
 
 # Part 3 - Class reference by need

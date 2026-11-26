@@ -16,6 +16,9 @@ namespace DxfToRevit.Core.Floors;
 /// themselves and layers whose name cannot be read are reported, as are holes touching the outline
 /// of their floor; outlines smaller than <see cref="MinAreaMm2"/> are ignored as drawing noise.
 /// Slabs are numbered <c>S001</c>, <c>S002</c>, ... and finishes <c>F001</c>, ... in drawing order.
+/// Texts on finish layers are room labels (<see cref="RoomFinishLabel"/>, <c>R001</c>, ...): the
+/// room they stand in gets that finish. Lines and polylines on <see cref="RoomSeparationLayers"/>
+/// close rooms where there is no wall.
 /// </remarks>
 public sealed class DxfFloorReader
 {
@@ -131,8 +134,87 @@ public sealed class DxfFloorReader
             }
         }
 
-        return new DxfFloorReadResult(slabs, finishes, issues);
+        List<RoomFinishLabel> labels = ReadLabels(document, issues, invalidLayers);
+        return new DxfFloorReadResult(slabs, finishes, issues)
+        {
+            Labels = labels,
+            Separations = ReadSeparations(document)
+        };
     }
+
+    /// <summary>Layers whose lines and polylines separate rooms where there is no wall (case-insensitive).</summary>
+    public IReadOnlyList<string> RoomSeparationLayers { get; init; } = new[] { "ROOM-SEPARATION" };
+
+    /// <summary>
+    /// Reads the texts (TEXT and MTEXT) on finish layers: each gives its room a finish and a name.
+    /// Texts on slab layers are ignored; texts not lying in the plan are reported.
+    /// </summary>
+    private List<RoomFinishLabel> ReadLabels(DxfDocument document, List<FloorIssue> issues, HashSet<string> invalidLayers)
+    {
+        var texts = document.Entities.Texts
+            .Select(t => (Entity: (EntityObject)t, Position: t.Position, Value: t.Value))
+            .Concat(document.Entities.MTexts
+                .Select(t => (Entity: (EntityObject)t, Position: t.Position, Value: t.PlainText())));
+
+        var labels = new List<RoomFinishLabel>();
+        foreach ((EntityObject entity, Vector3 position, string? value) in texts)
+        {
+            var location = new Vector2(position.X, position.Y);
+            if (!TryGetLayer(entity.Layer?.Name, entity.Handle, location, issues, invalidLayers, out FloorLayerName? layer) ||
+                layer!.Kind != FloorLayerKind.Finish)
+                continue;
+
+            if (!DxfPlanCoordinates.IsInPlan(entity.Normal))
+            {
+                issues.Add(NotInPlan(entity.Handle, location, entity.Layer!.Name));
+                continue;
+            }
+
+            labels.Add(new RoomFinishLabel(
+                $"R{labels.Count + 1:D3}", entity.Layer!.Name, entity.Handle, location, layer.Code!, layer.ThicknessMm,
+                OneLine(value)));
+        }
+
+        return labels;
+    }
+
+    /// <summary>
+    /// Reads the lines and the polyline segments of the room separation layers, in the plan. Arcs of
+    /// polylines are replaced by their chords.
+    /// </summary>
+    private List<RoomSeparationLine> ReadSeparations(DxfDocument document)
+    {
+        var lines = new List<RoomSeparationLine>();
+        foreach (Line line in document.Entities.Lines.Where(l => IsSeparationLayer(l.Layer?.Name)))
+            Add(line.Handle, new Vector2(line.StartPoint.X, line.StartPoint.Y), new Vector2(line.EndPoint.X, line.EndPoint.Y));
+
+        foreach (Polyline2D poly in document.Entities.Polylines2D.Where(p => IsSeparationLayer(p.Layer?.Name)))
+        {
+            if (!DxfPlanCoordinates.TryGetPlanVertices(poly, out List<Vector2> vertices, out _))
+                continue;
+            for (int i = 0; i + 1 < vertices.Count; i++)
+                Add(poly.Handle, vertices[i], vertices[i + 1]);
+            if (poly.IsClosed && vertices.Count > 2)
+                Add(poly.Handle, vertices[^1], vertices[0]);
+        }
+
+        return lines;
+
+        void Add(string handle, Vector2 start, Vector2 end)
+        {
+            if (Vector2.Distance(start, end) > ClosureToleranceMm)
+                lines.Add(new RoomSeparationLine(handle, start, end));
+        }
+    }
+
+    /// <summary>Whether a layer is a room separation layer.</summary>
+    private bool IsSeparationLayer(string? layerName) =>
+        layerName is not null &&
+        RoomSeparationLayers.Any(l => string.Equals(l, layerName.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The text on one line: line breaks become spaces, repeated spaces one.</summary>
+    private static string OneLine(string? text) =>
+        string.Join(' ', (text ?? string.Empty).Split(new[] { '\r', '\n', '\t', ' ' }, StringSplitOptions.RemoveEmptyEntries));
 
     /// <summary>
     /// Reads the layer of a floor entity. A floor layer that cannot be read is reported once.

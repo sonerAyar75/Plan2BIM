@@ -65,6 +65,26 @@ The last part is the thickness in centimetres (`.` or `,` for decimals); everyth
 finish keyword and the thickness is the code. Names are case-insensitive. The base name (`FLOOR`)
 and the keywords (`STRUCTURAL`, `FINISH`) are data, so another office standard is another rule.
 
+## Room finishes
+
+A finish does not have to be drawn as an outline: a text on a finish layer, standing in a room,
+gives the whole room that finish (`RoomFinishLabel`), and the text is the room name.
+
+| Entity | Meaning |
+|--------|---------|
+| TEXT or MTEXT on `FLOOR-FINISH-CARPET-2` | The room it stands in gets carpet, 2 cm, over its whole outline; the text names the room |
+| closed polyline on `FLOOR-FINISH-<code>-<cm>` | A finish drawn as an outline, as before; it wins over the labels of its room |
+| line or polyline on `ROOM-SEPARATION` | Closes a room where there is no wall (an open kitchen); arcs count as their chords |
+
+The room outlines come from the model, not the drawing: in Revit the rooms bounded by the wall
+faces, columns and room separation lines (doorways do not join rooms). So the walls must be in the
+model, or imported at the same time. A label belongs to the smallest room containing it; a room
+with a drawn finish keeps it, so a room with a special part (a shower tray) is drawn whole.
+
+Done so far: reading the labels and separation lines (`DxfFloorReader`), checking them
+(`FloorInterpreter`) and giving rooms their labels (`RoomFinishMatcher`, host-independent).
+Next: creating the rooms and their finishes in Revit, thresholds under doors, and the settings.
+
 ## Checks
 
 | Check | Result |
@@ -80,6 +100,13 @@ and the keywords (`STRUCTURAL`, `FINISH`) are data, so another office standard i
 | screed thinner than the minimum (3 cm) or none | `ScreedTooThin`, warning |
 | finish not entirely on a slab of the drawing | `FinishOutsideSlab`, warning (not checked when the drawing has no slabs) |
 | finish reaching more than 5 mm into a wall footprint | `FinishUnderWall`, warning |
+| room label inside a drawn finish outline, or in a room that has one | `LabelInDrawnFinish`, warning, the drawn outline is used |
+| room label standing in no room | `LabelOutsideRooms`, warning, not used |
+| room with labels of different finishes | `ConflictingLabels`, error, the room gets no finish |
+| room with neither a label nor a drawn finish | `RoomWithoutFinish`, warning |
+
+The finish of a room label is checked like a drawn one (thicker than the build-up, thin screed,
+not on a slab). The checks of the rooms need the rooms of the model (`RoomFinishMatcher`).
 
 Floors that only touch along an edge (neighbouring rooms) do not overlap. A vertex repeated in a
 row is dropped before these checks.
@@ -139,9 +166,10 @@ with their DXF locations.
 | Layer names | `FloorLayerRule`, `FloorLayerName`, `FloorLayerKind` |
 | Geometry | `FloorLoop` (vertices with bulges, tessellated points for checks), `FloorBoundary` (outer loop and holes) |
 | DXF | `DxfFloorReader`, `DxfFloorReadResult` |
-| Models | `SlabModel`, `FloorFinishModel` |
+| Models | `SlabModel`, `FloorFinishModel`, `RoomFinishLabel`, `RoomSeparationLine` |
 | Heights | `FloorBuildUpCalculator`, `FloorBuildUp` |
-| Checks | `FloorInterpreter`, `FloorInterpretation`, `FloorFinishPlan`, `FloorIssue`, `FloorIssueCode`, `FloorIssueSeverity` |
+| Checks | `FloorInterpreter`, `FloorInterpretation`, `FloorFinishPlan`, `RoomFinishPlan`, `FloorIssue`, `FloorIssueCode`, `FloorIssueSeverity` |
+| Rooms | `RoomOutline`, `RoomFinishMatcher`, `RoomFinishMatch`, `RoomFinishAssignment` |
 | Requests | `FloorCreationRequest`, `FloorCreationRequestFactory`, `FloorTypeProperties`, `FloorTypeLayer`, `FloorTypeLayerRole`, `FloorCreationValidator`, `FloorCreationResult`, `IFloorCreator`, `InMemoryFloorCreator` |
 | Module and options | `FloorImportModule`, `FloorImportOptions`, `FloorImportSettings`, `FloorFinishTypeMap`, `ExistingFloor` |
 | Revit | `FloorCreateArgsMapper`, `FloorCreateArgs`, `FloorCurveArgs`, `FloorTypeNaming`, `RevitFloorTypeResolver`, `RevitFloorWriter`, `RevitFloorCreator` |

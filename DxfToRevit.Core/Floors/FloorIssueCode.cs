@@ -34,5 +34,17 @@ public enum FloorIssueCode
     FinishThickerThanBuildUp,
 
     /// <summary>The screed below a finish is thinner than the minimum, or missing (warning).</summary>
-    ScreedTooThin
+    ScreedTooThin,
+
+    /// <summary>A room label stands inside a drawn finish outline, which is used instead (warning).</summary>
+    LabelInDrawnFinish,
+
+    /// <summary>A room label stands in no room (warning; it is not used).</summary>
+    LabelOutsideRooms,
+
+    /// <summary>A room has labels of different finishes (error; the room gets no finish).</summary>
+    ConflictingLabels,
+
+    /// <summary>A room has neither a label nor a drawn finish (warning; it gets no finish).</summary>
+    RoomWithoutFinish
 }

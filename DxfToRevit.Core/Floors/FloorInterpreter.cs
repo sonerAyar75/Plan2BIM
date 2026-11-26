@@ -11,7 +11,9 @@ namespace DxfToRevit.Core.Floors;
 /// <item><description>A finish thicker than the storey build-up is an error; a thin or missing screed is a warning.</description></item>
 /// <item><description>A finish that is not entirely on a slab of the drawing is a warning (not checked without slabs, as they may already be in the model).</description></item>
 /// <item><description>A finish that runs under a wall is a warning: walls stand on the slab and screed and finish are laid between them.</description></item>
+/// <item><description>A room label inside a drawn finish outline is a warning and not used: the drawn outline wins. A label's finish must fit into the build-up like a drawn one.</description></item>
 /// </list>
+/// Which room a label belongs to is decided later, once the rooms are known (<see cref="RoomFinishMatcher"/>).
 /// Slabs and finishes touching along an edge do not overlap.
 /// </remarks>
 public sealed class FloorInterpreter
@@ -114,7 +116,63 @@ public sealed class FloorInterpreter
             finishes.Add(new FloorFinishPlan(finish, buildUp));
         }
 
-        return new FloorInterpretation(slabs, finishes, issues);
+        return new FloorInterpretation(slabs, finishes, issues)
+        {
+            RoomFinishes = CheckLabels(read, issues),
+            Separations = read.Separations
+        };
+    }
+
+    /// <summary>
+    /// Checks the room labels: a label inside a drawn finish outline is not used (the outline is),
+    /// and its finish must fit into the build-up like a drawn one.
+    /// </summary>
+    private List<RoomFinishPlan> CheckLabels(DxfFloorReadResult read, List<FloorIssue> issues)
+    {
+        var plans = new List<RoomFinishPlan>();
+        foreach (RoomFinishLabel label in read.Labels)
+        {
+            Vector2 location = label.PositionMm;
+            string name = $"Room label {label.Id} ({label.SourceLayer})";
+
+            FloorFinishModel? drawn = read.Finishes.FirstOrDefault(f => f.Boundary.Contains(location, ToleranceMm));
+            if (drawn is not null)
+            {
+                issues.Add(FloorIssue.Warning(
+                    FloorIssueCode.LabelInDrawnFinish, label.Handle, location,
+                    $"{name} stands in the drawn finish {drawn.Id} ({drawn.SourceLayer}); the drawn outline is used."));
+                continue;
+            }
+
+            FloorBuildUp buildUp = _buildUp.ForFinish(label.FinishThicknessMm);
+            if (!buildUp.Fits)
+            {
+                issues.Add(FloorIssue.Error(
+                    FloorIssueCode.FinishThickerThanBuildUp, label.Handle, location,
+                    $"{name} is {label.FinishThicknessMm / 10.0:0.#} cm thick, more than the floor build-up " +
+                    $"of {_buildUp.BuildUpDepthMm / 10.0:0.#} cm; its room gets no finish."));
+                continue;
+            }
+
+            if (_buildUp.IsScreedTooThin(buildUp))
+            {
+                issues.Add(FloorIssue.Warning(
+                    FloorIssueCode.ScreedTooThin, label.Handle, location,
+                    $"{name} leaves {Math.Max(0, buildUp.ScreedThicknessMm) / 10.0:0.#} cm of screed, " +
+                    $"less than {_buildUp.MinScreedMm / 10.0:0.#} cm."));
+            }
+
+            if (read.Slabs.Count > 0 && !read.Slabs.Any(s => s.Boundary.Contains(location, ToleranceMm)))
+            {
+                issues.Add(FloorIssue.Warning(
+                    FloorIssueCode.FinishOutsideSlab, label.Handle, location,
+                    $"{name} does not stand on a slab."));
+            }
+
+            plans.Add(new RoomFinishPlan(label, buildUp));
+        }
+
+        return plans;
     }
 
     /// <summary>Whether every point of the finish outline lies on one of the slabs.</summary>

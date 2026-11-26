@@ -61,14 +61,16 @@ public sealed class FloorImportModule : IImportModule
             : 0;
     }
 
-    /// <summary>The finish codes of a drawing, sorted, for the finish type map.</summary>
+    /// <summary>The finish codes of a drawing (drawn outlines and room labels), sorted, for the finish type map.</summary>
     /// <param name="drawing">The DXF drawing.</param>
     /// <param name="reader">Reads the floor layers; the standard layer names when <c>null</c>.</param>
     /// <exception cref="ArgumentNullException"><paramref name="drawing"/> is <c>null</c>.</exception>
     public static IReadOnlyList<string> FinishCodes(DxfDrawing drawing, DxfFloorReader? reader = null)
     {
         ArgumentNullException.ThrowIfNull(drawing);
-        return (reader ?? new DxfFloorReader()).Read(drawing.Document).Finishes.Select(f => f.Code)
+        DxfFloorReadResult read = (reader ?? new DxfFloorReader()).Read(drawing.Document);
+        return read.Finishes.Select(f => f.Code)
+            .Concat(read.Labels.Select(l => l.Code))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(c => c, StringComparer.OrdinalIgnoreCase)
             .ToList();
