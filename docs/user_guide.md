@@ -165,18 +165,17 @@ If you switch the circle position with **visibility states** of a dynamic block 
      family (*Automatic* finds or loads one), round solids, square columns, or not imported.
      **Other columns**: import freeform columns, and whether to build them as column families
      bound to the levels;
-   - **Doors, windows and openings**: *Doors*, *Windows* and *Empty openings*; the page shows how
-     many the DXF contains and how many type codes still have no Revit type. Click **Opening types
-     and heights...** to assign a Revit type to every code (see below) and to set the default
-     heights;
+   - **Doors, windows and openings**: *Doors*, *Windows* and *Empty openings*; the **Default
+     heights** (cm) used when a block has no height attribute, and the **Door and window types**
+     table, where every code of the DXF gets a Revit type (see below);
    - **Floors**: *Slabs* and *Floor finishes*; the storey build-up and the thinnest screed (cm),
      the floor type slab types are made from, and for every finish code of the DXF the floor type
      its finish type is made from (its materials; the row `*` is used for codes without their own
      row). Floors are placed on the Base Level; the types (for example *CARPET 20 mm + screed 50 mm
      (Carpet)*) are created.
 
-   The dialog opens in landscape at the proportions of your screen and can be resized or
-   maximised; a page scrolls when it does not fit.
+   The dialog opens just wide enough for its groups, which all end on the same line, and as high
+   as its highest page; it can be resized or maximised, and a page scrolls when it does not fit.
 3. Click **Import**. All elements are created in one step; the summary appears at the end. If a
    choice is missing (for example no column family), the dialog shows the page concerned.
 
@@ -204,10 +203,10 @@ elements are created, and the summary lists how many were already in the model.
 - Elements deleted from the drawing are not deleted from the model.
 - Without the option, every chosen element is created again; Revit then reports the overlaps.
 
-### Opening types and heights
+### Door and window types
 
-The dialog lists every door and window `TYPE` code found in the DXF, with how many blocks use
-it and their sizes. For each row:
+The *Door and window types* table on the *Doors, windows and openings* page lists every door and
+window `TYPE` code found in the DXF, with how many blocks use it and their sizes. For each row:
 
 - **Right-click** (or double-click) the *Revit type* cell and choose a type from the loaded
   families. Types that are not loaded in the project are shown in red.
@@ -215,7 +214,7 @@ it and their sizes. For each row:
   need no type.
 - Rows cannot be added; deleting a row only clears its type.
 - *not mapped* (red) means the code has no type: those doors or windows are not created. When
-  you confirm with unmapped codes, the dialog asks whether to continue.
+  you click **Import** with unmapped codes, the dialog asks whether to continue.
 - Blocks without a `TYPE` attribute appear as one *(no TYPE)* row per category. Its type is also
   the default for codes without their own type, shown as *(default: …)* in grey.
 - When the size in the DXF differs from the chosen type, a type of the same family with that
@@ -226,7 +225,7 @@ it and their sizes. For each row:
 
 **Save to file...** writes the current assignments to a text file, **Load from file...** reads
 them back, so the same assignments can be reused in other projects. The easiest way to make a
-file is to choose the types once in the dialog and save them.
+file is to choose the types once in the table and save them.
 
 The file format, one assignment per line:
 
@@ -286,4 +285,4 @@ once, correct the drawing and import again.
 - Every door and window block has a `TYPE`; `HEIGHT` and `SILL_HEIGHT` are set where the
   defaults do not apply.
 - In Revit, the levels exist and the door and window families are loaded.
-- Every code has a Revit type in *Opening types and heights...*.
+- Every code has a Revit type in the *Door and window types* table.

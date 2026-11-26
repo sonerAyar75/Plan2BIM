@@ -64,7 +64,7 @@ internal sealed class ImportSettingsForm : PagedSettingsForm
             var box = new CheckBox
             {
                 AutoSize = true,
-                Margin = new Padding(3, 3, 3, 3),
+                Margin = new Padding(3, 3, 24, 3),
                 Text = choice.Count is int n ? $"{choice.Category.Name} ({n})" : choice.Category.Name,
                 Checked = settings.Selection.IsIncluded(choice.Category)
             };
@@ -86,7 +86,7 @@ internal sealed class ImportSettingsForm : PagedSettingsForm
 
             AddPage(page);
             if (boxes.Count > 0)
-                SetPageSide(page, CategoryGroup(boxes));
+                SetPageTop(page, CategoryGroup(boxes));
             foreach (IImportSettingsSection section in sections)
             {
                 foreach (System.Windows.Forms.Control control in section.CreateControls(_context))
@@ -137,11 +137,10 @@ internal sealed class ImportSettingsForm : PagedSettingsForm
         };
         var layout = new FlowLayoutPanel
         {
-            FlowDirection = FlowDirection.TopDown,
+            FlowDirection = FlowDirection.LeftToRight,
             AutoSize = true,
             Dock = DockStyle.Fill,
-            WrapContents = false,
-            MinimumSize = new System.Drawing.Size(160, 0)
+            WrapContents = false
         };
         layout.Controls.AddRange(boxes.Cast<System.Windows.Forms.Control>().ToArray());
         group.Controls.Add(layout);

@@ -24,12 +24,13 @@ columns*, *Doors, windows and openings* and *Floors*. Its frame, `PagedSettingsF
 dependency: a sidebar with the title, the DXF name and the page navigation
 (`SettingsNavigationButton`, the page title and what it imports, for example
 *Walls 42 · Columns 18*), the page on the right and the button bar; colours and fonts come from
-`SettingsTheme`. The dialog opens landscape at 80 % of the screen working area (so with the
-aspect ratio of the screen), is resizable, and a page scrolls when its groups do not fit.
-Ctrl+Tab switches pages.
+`SettingsTheme`. Every group is as wide as the widest group of all pages (today *Circular
+columns*), so groups standing one under the other end on the same line; the dialog opens just
+wide enough for them and as high as its highest page, within the screen. It is resizable, and a
+page scrolls when its groups do not fit. Ctrl+Tab switches pages.
 
-Every page shows the check boxes of its categories (**Import**) in a narrow left column and the
-groups of its settings sections on the right, flowing from left to right. The dialog arranges the
+Every page shows the check boxes of its categories (**Import**) in a row at the top and the
+groups of its settings sections below it. The dialog arranges the
 sections (`IImportSettingsSection`, a Composite): `LevelSettingsSection` and the sections of the
 modules from `ImportModuleCatalog.CreateSettingsSections` (`ColumnSettingsSection`,
 `OpeningSettingsSection`, `FloorSettingsSection`); each names its page (`Page`). Each section builds
@@ -43,8 +44,8 @@ its controls, updates itself when the chosen categories change, checks its choic
 - **Unconnected Height** (only when the top constraint is *Unconnected*);
 - **Circular columns** mode and family type (see @ref columns);
 - **Other columns**: whether to import freeform columns and whether to build them as families.
-- **Doors, windows and openings**: the **Opening types and heights...** dialog
-  (`OpeningTypeMapForm`): the `TYPE` code → Revit type table and the default heights (see @ref openings).
+- **Doors, windows and openings**: the default heights and the `TYPE` code → Revit type table
+  (`OpeningTypeMapEditor`, see @ref openings).
 
 Choices are remembered for the Revit session in one `ImportSettings` object
 (`ImportSettings.Session`), passed to the dialogs and commands. It holds the core settings

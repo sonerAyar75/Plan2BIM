@@ -9,18 +9,20 @@ namespace DxfToRevit.Addin.Settings;
 /// subclass (<see cref="ImportSettingsForm"/>) adds the pages and their controls.
 /// </summary>
 /// <remarks>
-/// The dialog is landscape, with the aspect ratio of the screen it opens on, and resizable. A page
-/// has a narrow column on the left (what it imports, <see cref="SetPageSide"/>) and its option
-/// groups on the right, which flow from left to right and wrap; the page scrolls when they do not
-/// fit, so nothing is cut off on a small screen. Ctrl+Tab and Ctrl+Shift+Tab switch pages.
+/// A page has a row at the top (what it imports, <see cref="SetPageTop"/>) and its option groups
+/// below it. Every group is as wide as the widest group of all pages, so groups standing one under
+/// the other end on the same line, and the dialog opens just wide enough for them and as high as
+/// its highest page, within the screen. It is resizable; a page scrolls when its groups do not fit,
+/// so nothing is cut off on a small screen. Ctrl+Tab and Ctrl+Shift+Tab switch pages.
 /// </remarks>
 internal class PagedSettingsForm : Form
 {
-    /// <summary>Share of the screen working area the dialog takes in each direction.</summary>
-    private const double ScreenShare = 0.8;
+    /// <summary>Smallest size of the dialog, in logical pixels.</summary>
+    private static readonly Size SmallestSize = new(720, 480);
 
     private readonly FlowLayoutPanel _navigation;
     private readonly Panel _content;
+    private readonly int _sidebarWidth;
     private readonly List<PageView> _pages = new();
     private PageView? _current;
 
@@ -38,9 +40,11 @@ internal class PagedSettingsForm : Form
         MinimizeBox = false;
         MaximizeBox = true;
         ShowInTaskbar = false;
-        SizeToScreen();
+        MinimumSize = LogicalToDeviceUnits(SmallestSize);
+        Size = MinimumSize;
 
-        int sidebarWidth = LogicalToDeviceUnits(250);
+        _sidebarWidth = LogicalToDeviceUnits(250);
+        int sidebarWidth = _sidebarWidth;
         var brand = new TableLayoutPanel
         {
             ColumnCount = 1,
@@ -199,15 +203,15 @@ internal class PagedSettingsForm : Form
             ShowPage(page);
     }
 
-    /// <summary>Puts a control in the narrow left column of a page (what the page imports).</summary>
+    /// <summary>Puts a control in the row at the top of a page, above its option groups (what the page imports).</summary>
     /// <param name="page">Page added with <see cref="AddPage"/>.</param>
     /// <param name="control">Control to add; its docking is removed.</param>
-    protected void SetPageSide(ImportSettingsPage page, Control control)
+    protected void SetPageTop(ImportSettingsPage page, Control control)
     {
         PageView view = Find(page);
         control.Dock = DockStyle.None;
-        control.Margin = Scaled(0, 0, 20, 16);
-        view.Side.Controls.Add(control);
+        control.Margin = Scaled(0, 0, 16, 16);
+        view.Top.Controls.Add(control);
     }
 
     /// <summary>Adds an option group to a page, after its other groups.</summary>
@@ -262,17 +266,54 @@ internal class PagedSettingsForm : Form
         return base.ProcessCmdKey(ref msg, keyData);
     }
 
-    /// <summary>Landscape size with the aspect ratio of the screen, within its working area.</summary>
-    private void SizeToScreen()
+    /// <inheritdoc />
+    protected override void OnLoad(EventArgs e)
     {
-        Rectangle area = Screen.FromPoint(Cursor.Position).WorkingArea;
-        var minimum = new Size(
-            Math.Min(area.Width, LogicalToDeviceUnits(960)),
-            Math.Min(area.Height, LogicalToDeviceUnits(600)));
-        MinimumSize = minimum;
-        Size = new Size(
-            Math.Min(area.Width, Math.Max(minimum.Width, (int)(area.Width * ScreenShare))),
-            Math.Min(area.Height, Math.Max(minimum.Height, (int)(area.Height * ScreenShare))));
+        base.OnLoad(e);
+        FitToPages();
+    }
+
+    /// <summary>
+    /// Sizes the dialog to its pages: as wide as the widest option group (so the groups of a page
+    /// stand one under the other) and as high as the highest page, within the screen working area.
+    /// </summary>
+    private void FitToPages()
+    {
+        if (_pages.Count == 0)
+            return;
+
+        Rectangle area = Screen.FromControl(this).WorkingArea;
+        int chrome = Width - ClientSize.Width;
+        int widest = _pages.Max(p => p.ContentWidth);
+
+        // Every group as wide as the widest one, so the groups standing one under the other end
+        // at the same line on every page; their contents stay on the left.
+        foreach (PageView view in _pages)
+            view.AlignWidths(widest);
+
+        int contentWidth = widest + _content.Padding.Horizontal + SystemInformation.VerticalScrollBarWidth;
+        int width = Math.Min(area.Width, Math.Max(MinimumSize.Width, chrome + _sidebarWidth + 1 + contentWidth));
+        Size = new Size(width, Size.Height);
+
+        // Lay every page out at this width to find the highest one.
+        int highest = 0;
+        _content.SuspendLayout();
+        foreach (PageView view in _pages)
+        {
+            view.Root.Visible = true;
+            view.Root.BringToFront();
+            _content.PerformLayout();
+            view.Root.PerformLayout();
+            highest = Math.Max(highest, view.ContentHeight);
+            view.Root.Visible = view == _current;
+        }
+
+        _content.ResumeLayout();
+
+        int frame = Height - _content.Height + _content.Padding.Vertical;
+        int height = Math.Min(area.Height, Math.Max(MinimumSize.Height, frame + highest));
+        Size = new Size(width, height);
+        Location = new Point(area.Left + (area.Width - width) / 2, area.Top + (area.Height - height) / 2);
     }
 
     /// <summary>Makes the navigation items as wide as the navigation.</summary>
@@ -314,11 +355,12 @@ internal class PagedSettingsForm : Form
                 Margin = form.Scaled(0, 4, 0, 16)
             };
 
-            Side = new FlowLayoutPanel
+            Top = new FlowLayoutPanel
             {
-                FlowDirection = FlowDirection.TopDown,
-                WrapContents = false,
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = true,
                 AutoSize = true,
+                Dock = DockStyle.Fill,
                 Margin = Padding.Empty,
                 Padding = Padding.Empty
             };
@@ -333,32 +375,29 @@ internal class PagedSettingsForm : Form
                 Padding = Padding.Empty
             };
 
-            var columns = new TableLayoutPanel
+            Rows = new TableLayoutPanel
             {
-                ColumnCount = 2,
-                RowCount = 1,
+                ColumnCount = 1,
+                RowCount = 2,
                 Dock = DockStyle.Top,
                 AutoSize = true,
                 Margin = Padding.Empty,
                 Padding = Padding.Empty
             };
-            columns.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            columns.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            columns.Controls.Add(Side, 0, 0);
-            columns.Controls.Add(Groups, 1, 0);
+            Rows.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            Rows.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            Rows.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            Rows.Controls.Add(Top, 0, 0);
+            Rows.Controls.Add(Groups, 0, 1);
 
             // Scrolls when the groups do not fit; the groups wrap at the visible width.
             var scroller = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Margin = Padding.Empty };
-            scroller.Controls.Add(columns);
+            scroller.Controls.Add(Rows);
 
-            // Never narrower than the side column and the widest group: scroll sideways instead of cutting it off.
+            // Never narrower than the widest control: scroll sideways instead of cutting it off.
             scroller.Layout += (_, _) =>
             {
-                int widest = Groups.Controls.Cast<Control>()
-                    .Select(c => c.PreferredSize.Width + c.Margin.Horizontal)
-                    .DefaultIfEmpty(0)
-                    .Max();
-                var minimum = new Size(Side.PreferredSize.Width + Side.Margin.Horizontal + widest, 0);
+                var minimum = new Size(ContentWidth, 0);
                 if (scroller.AutoScrollMinSize != minimum)
                     scroller.AutoScrollMinSize = minimum;
             };
@@ -395,8 +434,36 @@ internal class PagedSettingsForm : Form
 
         public TableLayoutPanel Root { get; }
 
-        public FlowLayoutPanel Side { get; }
+        public FlowLayoutPanel Top { get; }
 
         public FlowLayoutPanel Groups { get; }
+
+        /// <summary>The top row and the groups below it; its height is the height of the page content.</summary>
+        public TableLayoutPanel Rows { get; }
+
+        /// <summary>Width of the widest control of the page, with its margins.</summary>
+        public int ContentWidth =>
+            Top.Controls.Cast<Control>().Concat(Groups.Controls.Cast<Control>())
+                .Select(c => c.PreferredSize.Width + c.Margin.Horizontal)
+                .DefaultIfEmpty(0)
+                .Max();
+
+        /// <summary>Makes every control of the page this wide, margins included.</summary>
+        /// <param name="width">Width with the margins, usually the widest <see cref="ContentWidth"/>.</param>
+        public void AlignWidths(int width)
+        {
+            foreach (Control control in Top.Controls.Cast<Control>().Concat(Groups.Controls.Cast<Control>()))
+                control.MinimumSize = new Size(width - control.Margin.Horizontal, control.MinimumSize.Height);
+        }
+
+        /// <summary>Height of the title, the description and the content at the current width.</summary>
+        public int ContentHeight
+        {
+            get
+            {
+                int[] rows = Root.GetRowHeights();
+                return rows[0] + rows[1] + Rows.Height;
+            }
+        }
     }
 }

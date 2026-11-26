@@ -56,7 +56,7 @@ DxfToRevit builds the Revit model from it.
 | Describe what to build, independent of Revit | `WallCreationRequest`, `ColumnCreationRequest`, `OpeningCreationRequest`, their factories and validators, `BuildingModelService` |
 | Decide Revit details without the API (testable) | `LengthUnitConverter`, the `*CreateArgsMapper`s, `LevelMatchPlanner`, `WallTypeMatchPlanner`, `ColumnTypeMatchPlanner`, `OpeningOrientationPlanner`, `OpeningTypeKey` |
 | Write to Revit | `RevitApiDocumentContext`, the writers and type resolvers of each feature, `RevitColumnPlacement`, `RevitFreeformColumnFamilyBuilder`, `RevitImportBatch` |
-| User interface | `DxfToRevitApplication`, `ImportDxfCommand`, `ImportSettingsForm`, `OpeningTypeMapForm`, the preferences classes |
+| User interface | `DxfToRevitApplication`, `ImportDxfCommand`, `ImportSettingsForm`, `OpeningTypeMapEditor`, the preferences classes |
 
 ---
 
@@ -551,6 +551,26 @@ taller than the screen, so the buttons could not be reached.
   imported*). A section that refuses the choices on *Import* brings its page to the front.
 - The floor section was split into *Heights and slab type* and *Finish types*.
 
+## Stage 25 - Compact pages, opening types on the page
+
+**Requirement.** The landscape dialog was wider than its content; the column family buttons sat
+far from their lists; the door and window types were still edited in a separate dialog, and the
+page showed a red line counting the codes without a type.
+
+**Decision.**
+
+- The category check boxes form a row at the top of every page (`SetPageTop`), the groups stand
+  below it. Every group is as wide as the widest group of all pages, so their right edges line
+  up; the dialog opens just wide enough for them and as high as its highest page
+  (`PagedSettingsForm.FitToPages`), within the screen.
+- *Load circular Family* and *Load square Family* sit right after their type lists.
+- `OpeningTypeMapForm` became `OpeningTypeMapEditor`, which builds two groups of the *Doors,
+  windows and openings* page: *Default heights* and *Door and window types* (the table and the
+  file buttons). Like the floor page, the choices are checked and stored with the dialog
+  (`OpeningSettingsSection.Confirm`, `Save`); when the chosen categories change the table lists
+  the codes of the new choice and keeps the types already given. The red count line was removed:
+  the table itself shows the codes without a type.
+
 ---
 
 # Part 3 - Class reference by need
@@ -669,7 +689,7 @@ the generated API reference.
 | `ImportDxfCommand` | The import: DXF → analysis → settings → requests → batch → summary | `Execute` |
 | `SettingsCommand`, `AboutCommand` | Settings without importing; about box | `Execute` |
 | `ImportSettingsForm` | Categories to import, levels, column modes, DXF summary, one page per kind of element | `IncludedCategoryKeys`, `SkipExisting`, `SelectedBaseLevelName`, … |
-| `PagedSettingsForm`, `SettingsNavigationButton`, `SettingsTheme`, `ImportSettingsPage` | Landscape dialog frame with page navigation, no Revit dependency; the pages and their categories | `AddPage`, `SetPageSide`, `AddToPage`, `ShowPage` |
-| `OpeningTypeMapForm` | Map DXF codes to Revit types, default heights | right-click type menu, load/save file |
+| `PagedSettingsForm`, `SettingsNavigationButton`, `SettingsTheme`, `ImportSettingsPage` | Dialog frame with page navigation, no Revit dependency; the pages and their categories | `AddPage`, `SetPageTop`, `AddToPage`, `ShowPage` |
+| `OpeningTypeMapEditor` | Map DXF codes to Revit types, default heights, on the doors and windows page | right-click type menu, load/save file, `TryReadMap` |
 | `ImportSettings`, `ImportSelectionSettings`, `ColumnImportSettings`, `OpeningImportSettings`, `FloorImportSettings` | Remember choices for the Revit session; turn them into module options | `ToOptions()`, `CreateRegistry()` |
 | `IImportSettingsSection`, `LevelSettingsSection`, `ColumnSettingsSection`, `FloorSettingsSection`, `OpeningSettingsSection` | One part of the settings dialog each; the dialog arranges them | `CreateControls`, `Refresh`, `Confirm`, `Save` |

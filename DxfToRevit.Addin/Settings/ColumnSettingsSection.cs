@@ -62,17 +62,15 @@ internal sealed class ColumnSettingsSection : IImportSettingsSection
         Document document = context.Document;
 
         _circularGroup = Group("Circular columns");
-        var circularLayout = new TableLayoutPanel { ColumnCount = 2, RowCount = 8, AutoSize = true, Dock = DockStyle.Fill };
+        var circularLayout = new TableLayoutPanel { ColumnCount = 1, RowCount = 8, AutoSize = true, Dock = DockStyle.Fill };
         circularLayout.Controls.Add(_useCircularFamily, 0, 0);
-        circularLayout.Controls.Add(_circularTypes, 0, 1);
         var loadCircular = new Button { Text = "Load circular Family (.rfa)...", AutoSize = true };
-        circularLayout.Controls.Add(loadCircular, 1, 1);
+        circularLayout.Controls.Add(TypeRow(_circularTypes, loadCircular), 0, 1);
         circularLayout.Controls.Add(_circularInfo, 0, 2);
         circularLayout.Controls.Add(_useRoundSolid, 0, 3);
         circularLayout.Controls.Add(_useSquareFallback, 0, 4);
-        circularLayout.Controls.Add(_squareTypes, 0, 5);
         var loadSquare = new Button { Text = "Load square Family (.rfa)...", AutoSize = true };
-        circularLayout.Controls.Add(loadSquare, 1, 5);
+        circularLayout.Controls.Add(TypeRow(_squareTypes, loadSquare), 0, 5);
         circularLayout.Controls.Add(_squareInfo, 0, 6);
         circularLayout.Controls.Add(_skipCircular, 0, 7);
         _circularGroup.Controls.Add(circularLayout);
@@ -151,6 +149,22 @@ internal sealed class ColumnSettingsSection : IImportSettingsSection
         _settings.FreeformAsFamily = _freeformAsFamily.Checked;
         _settings.CircularTypeKey = SelectedCircularTypeKey;
         _settings.SquareTypeKey = SelectedSquareTypeKey;
+    }
+
+    /// <summary>A type list with the button that loads a family right after it.</summary>
+    private static FlowLayoutPanel TypeRow(ComboBox types, Button load)
+    {
+        var row = new FlowLayoutPanel
+        {
+            FlowDirection = FlowDirection.LeftToRight,
+            AutoSize = true,
+            WrapContents = false,
+            Margin = Padding.Empty
+        };
+        load.Margin = new Padding(8, 2, 3, 3);
+        row.Controls.Add(types);
+        row.Controls.Add(load);
+        return row;
     }
 
     /// <summary>A group box of the section.</summary>

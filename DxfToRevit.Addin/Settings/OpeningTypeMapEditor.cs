@@ -6,14 +6,14 @@ using System.Windows.Forms;
 namespace DxfToRevit.Addin.Settings;
 
 /// <summary>
-/// Editor of the opening type map. When a DXF is loaded, every door and window <c>TYPE</c> code
-/// found in it is listed first (with its count and sizes), so each code can be given a Revit type;
-/// rows of the saved map that are not in the DXF (for example <c>*</c>) follow. The Revit type is
-/// picked by right-clicking (or double-clicking) the cell, which lists the types loaded in the
-/// project; the map can also be loaded from and saved to a file (<see cref="OpeningTypeMapFile"/>).
-/// Also edits the default heights used when a marker has no height attribute.
+/// The door, window and opening groups of the settings dialog: the default heights and the
+/// opening type map. When a DXF is loaded, every door and window <c>TYPE</c> code found in it is
+/// listed first (with its count and sizes), so each code can be given a Revit type; rows of the
+/// saved map that are not in the DXF (for example <c>*</c>) follow. The Revit type is picked by
+/// right-clicking (or double-clicking) the cell, which lists the types loaded in the project; the
+/// map can also be loaded from and saved to a file (<see cref="OpeningTypeMapFile"/>).
 /// </summary>
-internal sealed class OpeningTypeMapForm : Form
+internal sealed class OpeningTypeMapEditor
 {
     private const int CategoryColumn = 0;
     private const int CodeColumn = 1;
@@ -24,16 +24,17 @@ internal sealed class OpeningTypeMapForm : Form
 
     private readonly IReadOnlyList<string> _doorTypes;
     private readonly IReadOnlyList<string> _windowTypes;
-    private readonly IReadOnlyList<OpeningCodeUsage> _usages;
+    private IReadOnlyList<OpeningCodeUsage> _usages;
     private readonly OpeningImportSettings _settings;
     private readonly DataGridView _grid = new()
     {
-        Width = 820,
-        Height = 300,
+        Width = 560,
+        Height = 220,
         AllowUserToAddRows = false,
         AllowUserToDeleteRows = true,
         AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
         SelectionMode = DataGridViewSelectionMode.CellSelect,
+        BackgroundColor = SystemColors.Window,
         RowHeadersWidth = 28
     };
 
@@ -45,9 +46,6 @@ internal sealed class OpeningTypeMapForm : Form
     private readonly NumericUpDown _windowHeight = CreateCmInput(1);
     private readonly NumericUpDown _windowSill = CreateCmInput(0);
     private readonly NumericUpDown _openingHeight = CreateCmInput(1);
-
-    /// <summary>The edited type map (valid after the dialog returns OK).</summary>
-    public OpeningTypeMap TypeMap { get; private set; } = OpeningTypeMap.Empty;
 
     /// <summary>Default door height in centimetres.</summary>
     public double DoorHeightCm => (double)_doorHeight.Value;
@@ -61,12 +59,18 @@ internal sealed class OpeningTypeMapForm : Form
     /// <summary>Default empty opening height in centimetres.</summary>
     public double EmptyOpeningHeightCm => (double)_openingHeight.Value;
 
-    /// <summary>Builds the dialog from the session opening settings.</summary>
+    /// <summary>The "Default heights" group.</summary>
+    public GroupBox HeightsGroup { get; }
+
+    /// <summary>The "Door and window types" group: the type table and the file buttons.</summary>
+    public GroupBox TypesGroup { get; }
+
+    /// <summary>Builds the groups from the session opening settings.</summary>
     /// <param name="settings">Session opening settings: the type map, the heights and the last map file.</param>
     /// <param name="doorTypes">Loaded door types as <c>Family::Type</c> keys.</param>
     /// <param name="windowTypes">Loaded window types as <c>Family::Type</c> keys.</param>
-    /// <param name="usages">Codes found in the loaded DXF; empty when no DXF is loaded.</param>
-    public OpeningTypeMapForm(
+    /// <param name="usages">Codes of the chosen categories found in the loaded DXF; empty when no DXF is loaded.</param>
+    public OpeningTypeMapEditor(
         OpeningImportSettings settings,
         IReadOnlyList<string> doorTypes,
         IReadOnlyList<string> windowTypes,
@@ -77,40 +81,34 @@ internal sealed class OpeningTypeMapForm : Form
         _windowTypes = windowTypes ?? throw new ArgumentNullException(nameof(windowTypes));
         _usages = usages ?? throw new ArgumentNullException(nameof(usages));
 
-        Text = "DxfToRevit - Opening Types";
-        FormBorderStyle = FormBorderStyle.FixedDialog;
-        StartPosition = FormStartPosition.CenterParent;
-        MinimizeBox = false;
-        MaximizeBox = false;
-        ShowInTaskbar = false;
-        AutoSize = true;
-        AutoSizeMode = AutoSizeMode.GrowAndShrink;
-        Padding = new Padding(16);
-
-        int dxfOpenings = _usages.Sum(u => u.Count);
-        var description = new Label
+        HeightsGroup = Group("Default heights");
+        var heightLayout = new TableLayoutPanel { ColumnCount = 4, RowCount = 3, AutoSize = true, Dock = DockStyle.Fill };
+        var heightNote = new Label
         {
-            Text = (_usages.Count > 0
-                       ? $"The DXF contains {dxfOpenings} opening(s). Each door and window TYPE code found in it is listed below.\n"
-                       : "No door or window codes to map: no DXF is loaded, or doors and windows are not chosen for import.\n") +
-                   "Right-click (or double-click) a Revit type cell to pick from the loaded types.\n" +
-                   "When the DXF size differs, the type is duplicated and resized.",
+            Text = "Used when a block has no height attribute (cm).",
             AutoSize = true,
-            Margin = new Padding(0, 0, 0, 8)
+            Margin = new Padding(3, 3, 3, 6)
         };
+        heightLayout.Controls.Add(heightNote, 0, 0);
+        heightLayout.SetColumnSpan(heightNote, 4);
+        AddLabeled(heightLayout, "Door height:", _doorHeight, 0, 1);
+        AddLabeled(heightLayout, "Opening height:", _openingHeight, 2, 1);
+        AddLabeled(heightLayout, "Window height:", _windowHeight, 0, 2);
+        AddLabeled(heightLayout, "Window sill height:", _windowSill, 2, 2);
+        HeightsGroup.Controls.Add(heightLayout);
 
         var category = new DataGridViewComboBoxColumn
         {
             HeaderText = "Category",
-            FillWeight = 12,
+            FillWeight = 14,
             FlatStyle = FlatStyle.Flat
         };
         category.Items.AddRange(nameof(OpeningCategory.Door), nameof(OpeningCategory.Window));
         _grid.Columns.Add(category);
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Code (TYPE)", FillWeight = 12 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "In DXF", FillWeight = 8, ReadOnly = true });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Sizes in DXF (mm)", FillWeight = 22, ReadOnly = true });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Revit type (Family::Type)", FillWeight = 46 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Code (TYPE)", FillWeight = 14 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "In DXF", FillWeight = 9, ReadOnly = true });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Sizes in DXF (mm)", FillWeight = 21, ReadOnly = true });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Revit type (Family::Type)", FillWeight = 42 });
         _grid.CellMouseDown += OnCellMouseDown;
         _grid.CellDoubleClick += (_, e) =>
         {
@@ -129,7 +127,7 @@ internal sealed class OpeningTypeMapForm : Form
         };
         _grid.DataError += (_, e) => e.ThrowException = false;
 
-        var fileButtons = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight };
+        var fileButtons = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, Margin = new Padding(0, 4, 0, 0) };
         var load = new Button { Text = "Load from file...", AutoSize = true };
         var save = new Button { Text = "Save to file...", AutoSize = true };
         fileButtons.Controls.Add(load);
@@ -137,75 +135,47 @@ internal sealed class OpeningTypeMapForm : Form
         load.Click += (_, _) => LoadFromFile();
         save.Click += (_, _) => SaveToFile();
 
-        var heights = new GroupBox
+        TypesGroup = Group("Door and window types");
+        var typesLayout = new TableLayoutPanel { ColumnCount = 1, RowCount = 3, AutoSize = true, Dock = DockStyle.Fill };
+        typesLayout.Controls.Add(new Label
         {
-            Text = "Default heights when the block has no attribute (cm)",
+            Text = "Right-click (or double-click) a Revit type cell to pick from the loaded types.\n" +
+                   "When the DXF size differs, the type is duplicated and resized.",
             AutoSize = true,
-            AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            Padding = new Padding(10),
-            Dock = DockStyle.Top
-        };
-        var heightLayout = new TableLayoutPanel { ColumnCount = 4, RowCount = 2, AutoSize = true, Dock = DockStyle.Fill };
-        AddLabeled(heightLayout, "Door height:", _doorHeight, 0, 0);
-        AddLabeled(heightLayout, "Opening height:", _openingHeight, 2, 0);
-        AddLabeled(heightLayout, "Window height:", _windowHeight, 0, 1);
-        AddLabeled(heightLayout, "Window sill height:", _windowSill, 2, 1);
-        heights.Controls.Add(heightLayout);
-
-        var buttons = new FlowLayoutPanel
-        {
-            FlowDirection = FlowDirection.RightToLeft,
-            AutoSize = true,
-            Dock = DockStyle.Bottom,
-            Margin = new Padding(0, 12, 0, 0)
-        };
-        var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, AutoSize = true };
-        var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, AutoSize = true };
-        buttons.Controls.Add(ok);
-        buttons.Controls.Add(cancel);
-
-        var layout = new TableLayoutPanel { ColumnCount = 1, RowCount = 5, AutoSize = true, Dock = DockStyle.Fill };
-        layout.Controls.Add(description, 0, 0);
-        layout.Controls.Add(_grid, 0, 1);
-        layout.Controls.Add(fileButtons, 0, 2);
-        layout.Controls.Add(heights, 0, 3);
-        layout.Controls.Add(buttons, 0, 4);
-        Controls.Add(layout);
-
-        AcceptButton = ok;
-        CancelButton = cancel;
+            Margin = new Padding(3, 3, 3, 6)
+        }, 0, 0);
+        typesLayout.Controls.Add(_grid, 0, 1);
+        typesLayout.Controls.Add(fileButtons, 0, 2);
+        TypesGroup.Controls.Add(typesLayout);
 
         _doorHeight.Value = ClampCm(_doorHeight, _settings.DoorHeightCm);
         _windowHeight.Value = ClampCm(_windowHeight, _settings.WindowHeightCm);
         _windowSill.Value = ClampCm(_windowSill, _settings.WindowSillCm);
         _openingHeight.Value = ClampCm(_openingHeight, _settings.EmptyOpeningHeightCm);
         FillRows(_settings.TypeMap);
-
-        FormClosing += (_, e) =>
-        {
-            if (DialogResult != DialogResult.OK)
-                return;
-
-            if (!TryReadMap(out OpeningTypeMap map, out string? error))
-            {
-                e.Cancel = true;
-                MessageBox.Show(this, error, "DxfToRevit", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            IReadOnlyList<OpeningCodeUsage> unmapped = OpeningTypeMapRows.Unmapped(map, _usages);
-            if (unmapped.Count > 0 && MessageBox.Show(this,
-                    "These DXF codes have no Revit type and will not be created:\n" +
-                    DescribeUsages(unmapped) + "\n\nContinue anyway?",
-                    "DxfToRevit", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
-            {
-                e.Cancel = true;
-                return;
-            }
-
-            TypeMap = map;
-        };
     }
+
+    /// <summary>
+    /// Lists the codes of other usages (the chosen categories changed); types already given to
+    /// codes are kept.
+    /// </summary>
+    /// <param name="usages">Codes of the chosen categories found in the DXF.</param>
+    public void SetUsages(IReadOnlyList<OpeningCodeUsage> usages)
+    {
+        if (usages.SequenceEqual(_usages))
+            return;
+
+        OpeningTypeMap map = TryReadMap(out OpeningTypeMap read, out _) ? read : _baseMap;
+        _usages = usages;
+        FillRows(map);
+    }
+
+    /// <summary>The codes of the DXF that have no Revit type in <paramref name="map"/>.</summary>
+    /// <param name="map">Map read with <see cref="TryReadMap"/>.</param>
+    public IReadOnlyList<OpeningCodeUsage> Unmapped(OpeningTypeMap map) => OpeningTypeMapRows.Unmapped(map, _usages);
+
+    /// <summary>Owner of the message and file dialogs.</summary>
+    private IWin32Window? OwnerWindow => _grid.FindForm();
 
     /// <summary>One line per usage, for example <c>Door 2 (3 pcs)</c>.</summary>
     internal static string DescribeUsages(IEnumerable<OpeningCodeUsage> usages) =>
@@ -241,7 +211,7 @@ internal sealed class OpeningTypeMapForm : Form
     /// <see cref="OpeningTypeMapRows.Merge"/>). Rows without a Revit type are skipped; a
     /// <c>(no TYPE)</c> row is stored as the <c>*</c> entry of its category.
     /// </summary>
-    private bool TryReadMap(out OpeningTypeMap map, out string? error)
+    public bool TryReadMap(out OpeningTypeMap map, out string? error)
     {
         _grid.EndEdit();
         var entries = new List<OpeningTypeMapEntry>();
@@ -424,7 +394,7 @@ internal sealed class OpeningTypeMapForm : Form
             FileName = _settings.TypeMapFilePath ?? string.Empty
         };
 
-        if (dialog.ShowDialog(this) != DialogResult.OK)
+        if (dialog.ShowDialog(OwnerWindow) != DialogResult.OK)
             return;
 
         try
@@ -437,13 +407,13 @@ internal sealed class OpeningTypeMapForm : Form
             {
                 string errors = string.Join(Environment.NewLine, result.Errors.Take(10));
                 string more = result.Errors.Count > 10 ? $"{Environment.NewLine}+{result.Errors.Count - 10} more" : string.Empty;
-                MessageBox.Show(this, $"Some lines were skipped:{Environment.NewLine}{errors}{more}",
+                MessageBox.Show(OwnerWindow, $"Some lines were skipped:{Environment.NewLine}{errors}{more}",
                     "DxfToRevit", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, $"Could not read the file:\n{ex.Message}", "DxfToRevit",
+            MessageBox.Show(OwnerWindow, $"Could not read the file:\n{ex.Message}", "DxfToRevit",
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
@@ -453,7 +423,7 @@ internal sealed class OpeningTypeMapForm : Form
     {
         if (!TryReadMap(out OpeningTypeMap map, out string? error))
         {
-            MessageBox.Show(this, error, "DxfToRevit", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(OwnerWindow, error, "DxfToRevit", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
 
@@ -464,7 +434,7 @@ internal sealed class OpeningTypeMapForm : Form
             FileName = _settings.TypeMapFilePath ?? "OpeningTypes.txt"
         };
 
-        if (dialog.ShowDialog(this) != DialogResult.OK)
+        if (dialog.ShowDialog(OwnerWindow) != DialogResult.OK)
             return;
 
         try
@@ -474,7 +444,7 @@ internal sealed class OpeningTypeMapForm : Form
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, $"Could not save the file:\n{ex.Message}", "DxfToRevit",
+            MessageBox.Show(OwnerWindow, $"Could not save the file:\n{ex.Message}", "DxfToRevit",
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
@@ -500,6 +470,15 @@ internal sealed class OpeningTypeMapForm : Form
     /// <summary>Clamps a value into the input range.</summary>
     private static decimal ClampCm(NumericUpDown input, double value) =>
         Math.Min(input.Maximum, Math.Max(input.Minimum, (decimal)value));
+
+    /// <summary>A group box of the page.</summary>
+    private static GroupBox Group(string text) => new()
+    {
+        Text = text,
+        AutoSize = true,
+        AutoSizeMode = AutoSizeMode.GrowAndShrink,
+        Padding = new Padding(10)
+    };
 
     /// <summary>Adds a label and an input to a table layout row.</summary>
     private static void AddLabeled(TableLayoutPanel layout, string text, Control input, int column, int row)
