@@ -81,9 +81,24 @@ faces, columns and room separation lines (doorways do not join rooms). So the wa
 model, or imported at the same time. A label belongs to the smallest room containing it; a room
 with a drawn finish keeps it, so a room with a special part (a shower tray) is drawn whole.
 
-Done so far: reading the labels and separation lines (`DxfFloorReader`), checking them
-(`FloorInterpreter`) and giving rooms their labels (`RoomFinishMatcher`, host-independent).
-Next: creating the rooms and their finishes in Revit, thresholds under doors, and the settings.
+In the import (`FloorImportModule.Create`, after the walls and columns):
+
+1. The host places the rooms of the level (`IRoomHost.PlaceRooms`; in Revit `RevitRoomHost`): it
+   draws the separation lines that are not there yet in a floor plan view of the level (without
+   such a view they are skipped, with a note), regenerates, places a room in every enclosed area
+   without one (`NewRooms2`; rooms already in the model are kept) and reads every room outline at
+   the wall faces (`SpatialElementBoundaryLocation.Finish`; arcs keep their bulge, columns become
+   holes).
+2. `RoomFinishMatcher` gives the rooms their labels.
+3. Each room gets a finish floor over its outline (`FloorCreationRequestFactory.FromRooms`, id
+   `RF-<room id>`), at the finished floor, with the type of the label's code; a finish already in
+   the model is not created again.
+4. A room whose finish is in the model is described (`IRoomHost.DescribeRoom`): its name (the
+   label text, when not empty), *Floor Finish* (the code) and *Base Offset* (the finished floor, so
+   room heights and volumes start there).
+
+The summary shows a *Room finishes* section (rooms on the level, placed now, separation lines,
+rooms given a finish) and the room issues. Still to come: thresholds under doors and the settings.
 
 ## Checks
 
@@ -121,7 +136,7 @@ back, and its arcs change direction.
 
 ## In Revit
 
-`FloorImportModule` (order 150, after the walls) offers two categories, *Slabs* and *Floor
+`FloorImportModule` (order 250, after the walls and columns, which bound the rooms) offers two categories, *Slabs* and *Floor
 finishes*. Every slab and finish that passed the checks becomes a `FloorCreationRequest`:
 
 | | Slab | Finish |
@@ -169,7 +184,7 @@ with their DXF locations.
 | Models | `SlabModel`, `FloorFinishModel`, `RoomFinishLabel`, `RoomSeparationLine` |
 | Heights | `FloorBuildUpCalculator`, `FloorBuildUp` |
 | Checks | `FloorInterpreter`, `FloorInterpretation`, `FloorFinishPlan`, `RoomFinishPlan`, `FloorIssue`, `FloorIssueCode`, `FloorIssueSeverity` |
-| Rooms | `RoomOutline`, `RoomFinishMatcher`, `RoomFinishMatch`, `RoomFinishAssignment` |
+| Rooms | `RoomOutline`, `RoomFinishMatcher`, `RoomFinishMatch`, `RoomFinishAssignment`, `IRoomHost`, `RoomPlacement`, `RoomDescription`, `InMemoryRoomHost`, `RevitRoomHost` |
 | Requests | `FloorCreationRequest`, `FloorCreationRequestFactory`, `FloorTypeProperties`, `FloorTypeLayer`, `FloorTypeLayerRole`, `FloorCreationValidator`, `FloorCreationResult`, `IFloorCreator`, `InMemoryFloorCreator` |
 | Module and options | `FloorImportModule`, `FloorImportOptions`, `FloorImportSettings`, `FloorFinishTypeMap`, `ExistingFloor` |
 | Revit | `FloorCreateArgsMapper`, `FloorCreateArgs`, `FloorCurveArgs`, `FloorTypeNaming`, `RevitFloorTypeResolver`, `RevitFloorWriter`, `RevitFloorCreator` |

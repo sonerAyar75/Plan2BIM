@@ -12,6 +12,8 @@ namespace DxfToRevit.Core.Floors;
 /// <remarks>
 /// The floors are read from <see cref="DxfDrawing.Document"/> with <see cref="DxfFloorReader"/>, so
 /// the wall analysis does not change. The heights come from <see cref="FloorImportOptions"/>.
+/// Room labels (texts on finish layers) give whole rooms of the host model their finish, through
+/// <see cref="IRoomHost"/>, once the walls are in the model (see <see cref="Create"/>).
 /// </remarks>
 public sealed class FloorImportModule : IImportModule
 {
@@ -20,20 +22,24 @@ public sealed class FloorImportModule : IImportModule
 
     private readonly BuildingModelService _service;
     private readonly DxfFloorReader _reader;
+    private readonly IRoomHost? _rooms;
     private DxfDrawing? _readDrawing;
     private DxfFloorReadResult? _read;
     private IReadOnlyList<FloorCreationRequest> _toCreate = Array.Empty<FloorCreationRequest>();
     private IReadOnlyList<ImportReportSection> _sections = Array.Empty<ImportReportSection>();
     private bool _included;
+    private RoomFinishWork? _roomWork;
 
     /// <summary>Creates the module.</summary>
     /// <param name="service">Validates the requests and calls the host creators.</param>
     /// <param name="reader">Reads the floor layers; the standard layer names when <c>null</c>.</param>
+    /// <param name="rooms">Rooms of the host model, for room labels; without it labels are not used.</param>
     /// <exception cref="ArgumentNullException"><paramref name="service"/> is <c>null</c>.</exception>
-    public FloorImportModule(BuildingModelService service, DxfFloorReader? reader = null)
+    public FloorImportModule(BuildingModelService service, DxfFloorReader? reader = null, IRoomHost? rooms = null)
     {
         _service = service ?? throw new ArgumentNullException(nameof(service));
         _reader = reader ?? new DxfFloorReader();
+        _rooms = rooms;
     }
 
     /// <inheritdoc />
@@ -47,7 +53,8 @@ public sealed class FloorImportModule : IImportModule
         new[] { ImportCategories.Slabs, ImportCategories.FloorFinishes };
 
     /// <inheritdoc />
-    public int Order => 150;
+    /// <remarks>After the walls and the columns, which bound the rooms of room finishes.</remarks>
+    public int Order => 250;
 
     /// <inheritdoc />
     public bool RegenerateAfter => false;
@@ -57,7 +64,7 @@ public sealed class FloorImportModule : IImportModule
     {
         DxfFloorReadResult read = Read(drawing);
         return category == ImportCategories.Slabs ? read.Slabs.Count
-            : category == ImportCategories.FloorFinishes ? read.Finishes.Count
+            : category == ImportCategories.FloorFinishes ? read.Finishes.Count + read.Labels.Count
             : 0;
     }
 
@@ -86,24 +93,37 @@ public sealed class FloorImportModule : IImportModule
         _included = slabs || finishes;
         _toCreate = Array.Empty<FloorCreationRequest>();
         _sections = Array.Empty<ImportReportSection>();
+        _roomWork = null;
         if (!_included)
             return ImportModulePlan.Nothing;
 
         FloorImportOptions options = context.Options.GetOrDefault(new FloorImportOptions());
         var interpreter = new FloorInterpreter(new FloorBuildUpCalculator(options.BuildUpDepthMm, options.MinScreedMm));
+        DxfFloorReadResult read = Read(context.Drawing);
         FloorInterpretation interpretation = interpreter.Interpret(
-            Read(context.Drawing), context.Drawing.Analysis.WallSolids.Select(w => w.Outline));
+            read, context.Drawing.Analysis.WallSolids.Select(w => w.Outline));
         _sections = IssueSections(interpretation.Issues);
 
-        List<FloorCreationRequest> requests = new FloorCreationRequestFactory(context.Session, options)
+        var factory = new FloorCreationRequestFactory(context.Session, options);
+        List<FloorCreationRequest> requests = factory
             .FromInterpretation(interpretation)
             .Where(r => r.Kind == FloorLayerKind.Slab ? slabs : finishes)
             .ToList();
 
+        // The rooms are only known once the walls are in the model: room finishes are worked out in Create.
+        int roomFinishes = 0;
+        if (finishes && interpretation.RoomFinishes.Count > 0)
+        {
+            _roomWork = new RoomFinishWork(
+                interpretation, read.Finishes, factory, context.Session.BaseLevelName, options.BuildUpDepthMm,
+                context.SkipExisting ? context.Existing : null);
+            roomFinishes = interpretation.RoomFinishes.Count;
+        }
+
         if (!context.SkipExisting)
         {
             _toCreate = requests;
-            return new ImportModulePlan(requests.Count, new Dictionary<ImportCategory, int>());
+            return new ImportModulePlan(requests.Count + roomFinishes, new Dictionary<ImportCategory, int>());
         }
 
         ExistingSplit<FloorCreationRequest> split =
@@ -113,17 +133,89 @@ public sealed class FloorImportModule : IImportModule
             .Where(r => split.Existing.ContainsKey(r.Id))
             .GroupBy(r => CategoryOf(r.Kind))
             .ToDictionary(g => g.Key, g => g.Count());
-        return new ImportModulePlan(_toCreate.Count, skipped);
+        return new ImportModulePlan(_toCreate.Count + (_roomWork?.Interpretation.RoomFinishes.Count ?? 0), skipped);
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// After the drawn floors, room labels are laid over their rooms: the host places the rooms of
+    /// the level (the walls are in the model by now), <see cref="RoomFinishMatcher"/> gives them
+    /// their labels, and each room gets a finish floor over its outline, its name, its floor finish
+    /// and its base at the finished floor.
+    /// </remarks>
     public ImportModuleResult Create(ImportBag shared)
     {
-        IReadOnlyList<FloorCreationResult> results = _service.CreateFloors(_toCreate);
+        var results = new List<FloorCreationResult>(_service.CreateFloors(_toCreate));
+        var sections = new List<ImportReportSection>(_sections);
+        if (_roomWork is not null)
+            CreateRoomFinishes(_roomWork, results, sections);
+
         return new ImportModuleResult(Name, NoteTitle, _included,
             results.Select(r => new ImportEntry(r.RequestId, r.Success, r.HostElementId, r.Message)).ToList(),
-            _sections);
+            sections);
     }
+
+    /// <summary>Places the rooms, matches the labels and creates the finish floors of the rooms.</summary>
+    private void CreateRoomFinishes(RoomFinishWork work, List<FloorCreationResult> results, List<ImportReportSection> sections)
+    {
+        if (_rooms is null)
+        {
+            sections.Add(new ImportReportSection("Room finishes", work.Interpretation.RoomFinishes.Count,
+                new[] { "Rooms are not available here; the room labels were not used." }, IsError: true));
+            return;
+        }
+
+        RoomPlacement placement = _rooms.PlaceRooms(work.LevelName, work.Interpretation.Separations);
+        RoomFinishMatch match = new RoomFinishMatcher().Match(
+            placement.Rooms, work.Interpretation.RoomFinishes, work.DrawnFinishes);
+
+        IReadOnlyList<FloorCreationRequest> requests = work.Factory.FromRooms(match.Assignments);
+        var finished = new HashSet<string>(StringComparer.Ordinal);
+        if (work.Existing is not null)
+        {
+            ExistingSplit<FloorCreationRequest> split = ExistingElementMatcher.Split(requests, r => r.Id, work.Existing.FindFloor);
+            finished.UnionWith(split.Existing.Keys);
+            requests = split.New;
+        }
+
+        int existing = finished.Count;
+        IReadOnlyList<FloorCreationResult> created = _service.CreateFloors(requests);
+        results.AddRange(created);
+        finished.UnionWith(created.Where(r => r.Success).Select(r => r.RequestId));
+
+        // Rooms whose finish is in the model are described; a room whose finish failed is left as it was.
+        var notes = new List<string>(placement.Notes);
+        foreach (RoomFinishAssignment assignment in match.Assignments)
+        {
+            if (!finished.Contains(FloorCreationRequestFactory.RoomFinishId(assignment.Room.Id)))
+                continue;
+
+            string? note = _rooms.DescribeRoom(assignment.Room.Id, new RoomDescription(
+                assignment.RoomName, assignment.Finish.Label.Code, work.FinishedFloorMm));
+            if (note is not null)
+                notes.Add($"Room {assignment.Room.Id}: {note}");
+        }
+
+        var lines = new List<string>
+        {
+            $"Rooms on the level: {placement.Rooms.Count} ({placement.CreatedRooms} placed now), " +
+            $"separation lines drawn: {placement.CreatedSeparations}.",
+            $"Rooms given a finish: {match.Assignments.Count}" +
+            (existing > 0 ? $", of which {existing} already had it in the model." : ".")
+        };
+        lines.AddRange(notes);
+        sections.Add(new ImportReportSection("Room finishes", match.Assignments.Count, lines, IsError: false));
+        sections.AddRange(IssueSections(match.Issues).Select(s => s with { Title = "Room " + s.Title.ToLowerInvariant() }));
+    }
+
+    /// <summary>What <see cref="Plan"/> prepared for the room finishes, used in <see cref="Create"/>.</summary>
+    private sealed record RoomFinishWork(
+        FloorInterpretation Interpretation,
+        IReadOnlyList<FloorFinishModel> DrawnFinishes,
+        FloorCreationRequestFactory Factory,
+        string? LevelName,
+        double FinishedFloorMm,
+        ExistingElementMatcher? Existing);
 
     /// <summary>The import category of a floor kind.</summary>
     /// <param name="kind">Slab or finish.</param>

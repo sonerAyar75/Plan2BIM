@@ -625,6 +625,13 @@ lines (`RoomSeparationLine`); `FloorInterpreter` checks a label's finish like a 
 labels inside drawn outlines; `RoomFinishMatcher` gives rooms (`RoomOutline`) their labels and
 reports labels outside rooms, rooms with conflicting labels and rooms without a finish.
 
+Step 2, Revit: `IRoomHost` (Core) lets `FloorImportModule` place the rooms of the level and
+describe them; `RevitRoomHost` draws the separation lines in a floor plan view, places rooms with
+`NewRooms2` and reads their outlines at the wall faces, `InMemoryRoomHost` stands in for tests.
+The room finishes are worked out in `Create`, not `Plan`, as the rooms only exist once the walls
+do; to see the columns too, the floor module now runs after them (order 250). Each room gets a
+finish floor (`RF-<room id>`) and its name, *Floor Finish* and *Base Offset* (the finished floor).
+
 ---
 
 # Part 3 - Class reference by need

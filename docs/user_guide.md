@@ -72,6 +72,14 @@ Draw each floor as a **closed** polyline (arcs are kept) or a circle:
 | `FLOOR-STRUCTURAL-15` | Structural slab, 15 cm thick |
 | `FLOOR-FINISH-CARPET-2` | Screed and a 2 cm carpet finish, as one floor |
 
+A finish can also be given to a whole room without drawing its outline: put a **text** on the
+finish layer inside the room, for example `Living room` on `FLOOR-FINISH-CARPET-2`. The import
+places Revit rooms between the walls, lays the finish over the room and names the room after the
+text (its *Floor Finish* is the code). For an open kitchen and living room, draw the dividing line
+on `ROOM-SEPARATION`; it is drawn in the floor plan view of the level. A room with a drawn finish
+outline keeps it, so draw complex rooms, or rooms with a special part, as outlines. The walls must
+be in the model or imported at the same time.
+
 - The model follows the order of the site: slab, walls on the slab, then screed and finish
   between the walls. The storey level is the **top of the slab**; the finished floor lies the
   *storey build-up* (default 7 cm) above it. The screed fills the build-up under each finish

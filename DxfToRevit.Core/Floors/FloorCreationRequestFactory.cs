@@ -51,4 +51,27 @@ public sealed class FloorCreationRequestFactory
 
         return requests;
     }
+
+    /// <summary>
+    /// The finish requests of rooms given a finish by their labels: the room outline at the
+    /// finished floor, with the type of the label's code. Ids are <c>RF-&lt;room id&gt;</c>.
+    /// </summary>
+    /// <param name="assignments">Rooms and their labels (<see cref="RoomFinishMatcher"/>).</param>
+    /// <exception cref="ArgumentNullException"><paramref name="assignments"/> is <c>null</c>.</exception>
+    public IReadOnlyList<FloorCreationRequest> FromRooms(IEnumerable<RoomFinishAssignment> assignments)
+    {
+        ArgumentNullException.ThrowIfNull(assignments);
+        return assignments.Select(a =>
+        {
+            RoomFinishLabel label = a.Finish.Label;
+            return new FloorCreationRequest(
+                RoomFinishId(a.Room.Id), FloorLayerKind.Finish, a.Room.Boundary,
+                FloorTypeProperties.Finish(_options.FinishTypeMap.Resolve(label.Code), label.Code, a.Finish.BuildUp),
+                _session.BaseLevelName, _buildUp.FinishTopOffsetMm, label.SourceLayer, label.Handle);
+        }).ToList();
+    }
+
+    /// <summary>Request id of the finish of a room.</summary>
+    /// <param name="roomId">Host identifier of the room.</param>
+    public static string RoomFinishId(string roomId) => $"RF-{roomId}";
 }

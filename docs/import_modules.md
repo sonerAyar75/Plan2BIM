@@ -37,8 +37,8 @@ commit ─► ImportModuleResult.WithCommitOutcome (removed elements, notes) ─
 | Module | Order | Categories | Provides | Uses |
 |--------|-------|------------|----------|------|
 | `WallImportModule` | 100 | Walls | `HostWallMap` (walls created now or already in the model) | |
-| `FloorImportModule` | 150 | Slabs, Floor finishes | issue sections in the summary | `FloorImportOptions` |
 | `ColumnImportModule` | 200 | Columns | | `ColumnImportOptions` |
+| `FloorImportModule` | 250 | Slabs, Floor finishes | issue sections and room finishes in the summary | `FloorImportOptions`, the rooms of the host (`IRoomHost`) |
 | `OpeningImportModule` | 300 | Doors, Windows, Empty openings | marker sections in the summary | `HostWallMap`, `OpeningImportOptions` |
 
 `Plan` is called for every module, also when none of its categories is chosen: the wall module
