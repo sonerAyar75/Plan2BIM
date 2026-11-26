@@ -44,4 +44,22 @@ public sealed class WallCreationRequestFactoryTests
         Assert.Equal(3000, requests[0].HeightMm);
         Assert.Equal(150, requests[1].ThicknessMm);
     }
+
+    [Fact]
+    public void SlabAbove_TopLevelWallsEndUnderIt_UnconnectedWallsKeepTheirHeight()
+    {
+        var line = new[] { new LineSegment2D(new Vector2(0, 0), new Vector2(1000, 0)) };
+        var thickness = new[] { 200.0 };
+        var bound = new ImportSessionOptions(baseLevelName: "Level 1", topLevelName: "Level 2");
+        var unconnected = ImportSessionOptions.ForLevel("Level 1", heightMm: 3000);
+
+        WallCreationRequest toLevel = new WallCreationRequestFactory(bound, slabAboveMm: 150).FromCenterLines(line, thickness)[0];
+        WallCreationRequest free = new WallCreationRequestFactory(unconnected, slabAboveMm: 150).FromCenterLines(line, thickness)[0];
+
+        Assert.Equal("Level 2", toLevel.Placement.TopLevelName);
+        Assert.Equal(-150, toLevel.Placement.TopOffsetMm, 6);
+        Assert.Equal(0, free.Placement.TopOffsetMm, 6);
+        Assert.Equal(3000, free.HeightMm);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new WallCreationRequestFactory(bound, slabAboveMm: -1));
+    }
 }

@@ -1,0 +1,64 @@
+namespace DxfToRevit.Core.Floors;
+
+/// <summary>
+/// A floor finish read from a <c>FLOOR-FINISH-&lt;code&gt;-&lt;cm&gt;</c> layer. In Revit it becomes
+/// one floor of screed and finish; the screed thickness comes from the storey build-up
+/// (<see cref="FloorBuildUp"/>).
+/// </summary>
+public sealed class FloorFinishModel
+{
+    /// <summary>Creates a finish.</summary>
+    /// <param name="id">Identifier (for example <c>F001</c>).</param>
+    /// <param name="sourceLayer">Source layer name.</param>
+    /// <param name="handle">DXF handle of the outer outline.</param>
+    /// <param name="boundary">Outline with holes.</param>
+    /// <param name="code">Finish code (for example <c>CARPET</c>).</param>
+    /// <param name="finishThicknessMm">Finish thickness without the screed, in millimetres.</param>
+    /// <exception cref="ArgumentException">A text value is empty.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="boundary"/> is <c>null</c>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="finishThicknessMm"/> is not positive.</exception>
+    public FloorFinishModel(
+        string id,
+        string sourceLayer,
+        string handle,
+        FloorBoundary boundary,
+        string code,
+        double finishThicknessMm)
+    {
+        if (string.IsNullOrWhiteSpace(id))
+            throw new ArgumentException("Id cannot be empty.", nameof(id));
+        if (string.IsNullOrWhiteSpace(sourceLayer))
+            throw new ArgumentException("Source layer cannot be empty.", nameof(sourceLayer));
+        if (string.IsNullOrWhiteSpace(handle))
+            throw new ArgumentException("Handle cannot be empty.", nameof(handle));
+        if (string.IsNullOrWhiteSpace(code))
+            throw new ArgumentException("Code cannot be empty.", nameof(code));
+        if (finishThicknessMm <= 0)
+            throw new ArgumentOutOfRangeException(nameof(finishThicknessMm));
+
+        Id = id;
+        SourceLayer = sourceLayer;
+        Handle = handle;
+        Boundary = boundary ?? throw new ArgumentNullException(nameof(boundary));
+        Code = code;
+        FinishThicknessMm = finishThicknessMm;
+    }
+
+    /// <summary>Identifier.</summary>
+    public string Id { get; }
+
+    /// <summary>Source layer name.</summary>
+    public string SourceLayer { get; }
+
+    /// <summary>DXF handle of the outer outline.</summary>
+    public string Handle { get; }
+
+    /// <summary>Outline with holes.</summary>
+    public FloorBoundary Boundary { get; }
+
+    /// <summary>Finish code.</summary>
+    public string Code { get; }
+
+    /// <summary>Finish thickness without the screed, in millimetres.</summary>
+    public double FinishThicknessMm { get; }
+}

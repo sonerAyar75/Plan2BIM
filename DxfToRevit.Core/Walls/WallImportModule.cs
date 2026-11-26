@@ -1,4 +1,5 @@
 using DxfToRevit.Core.Dxf;
+using DxfToRevit.Core.Floors;
 using DxfToRevit.Core.Import;
 
 namespace DxfToRevit.Core.Walls;
@@ -41,6 +42,21 @@ public sealed class WallImportModule : IImportModule
     public int CountInDrawing(ImportCategory category, DxfDrawing drawing) =>
         drawing.Analysis.WallSolids.Count;
 
+    /// <summary>
+    /// Thickness of the slab of the level above, in millimetres: the thickest slab of this storey's
+    /// drawing (storeys usually repeat their slab), or 0 when the drawing has no slabs. Walls bound
+    /// to a top level end under it.
+    /// </summary>
+    /// <param name="drawing">Drawing of the storey.</param>
+    public static double SlabAboveMm(DxfDrawing drawing)
+    {
+        ArgumentNullException.ThrowIfNull(drawing);
+        return new DxfFloorReader().Read(drawing.Document).Slabs
+            .Select(s => s.ThicknessMm)
+            .DefaultIfEmpty(0)
+            .Max();
+    }
+
     /// <inheritdoc />
     public ImportModulePlan Plan(ImportPlanContext context, ImportBag shared)
     {
@@ -48,7 +64,10 @@ public sealed class WallImportModule : IImportModule
         ArgumentNullException.ThrowIfNull(shared);
 
         IReadOnlyList<WallCreationRequest> requests =
-            new WallCreationRequestFactory(context.Session).FromWallSolids(context.Drawing.Analysis.WallSolids);
+            new WallCreationRequestFactory(
+                    context.Session,
+                    context.Options.Get<WallImportOptions>()?.SlabAboveMm ?? SlabAboveMm(context.Drawing))
+                .FromWallSolids(context.Drawing.Analysis.WallSolids);
         ExistingSplit<WallCreationRequest> split =
             ExistingElementMatcher.Split(requests, r => r.Id, context.Existing.FindWall);
 

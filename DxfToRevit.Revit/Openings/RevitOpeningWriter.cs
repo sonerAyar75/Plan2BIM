@@ -119,14 +119,19 @@ internal sealed class RevitOpeningWriter : IRevitBatchParticipant
             location, symbol, wall, level, StructuralType.NonStructural);
 
         string? note = null;
+        bool sillSet = false;
         if (args.Category == OpeningCategory.Window || args.SillHeightFeet > 1e-9)
         {
             Parameter? sill = instance.get_Parameter(BuiltInParameter.INSTANCE_SILL_HEIGHT_PARAM);
             if (sill is { IsReadOnly: false })
-                sill.Set(args.SillHeightFeet);
+                sillSet = sill.Set(args.SillHeightFeet);
             else
                 note = "Sill height parameter is not writable; the family default was kept.";
         }
+
+        // A door on the finished floor: open the wall below it down to the slab, as on site.
+        if (sillSet && args.OpenBelowFeet > 1e-9)
+            note = Combine(note, CutBelow(args, wall, level));
 
         var pending = new PendingHanding(instance.Id, args);
         if (args.Handing is not null)
@@ -215,6 +220,29 @@ internal sealed class RevitOpeningWriter : IRevitBatchParticipant
         tx.Commit();
 
         return OpeningCreationResult.Ok(args.RequestId, opening.Id.Value.ToString());
+    }
+
+    /// <summary>
+    /// Cuts a rectangular wall opening under a door, as wide as the door, from the level up to
+    /// <see cref="OpeningCreateArgs.OpenBelowFeet"/>; returns a note when the wall refuses it.
+    /// </summary>
+    private string? CutBelow(OpeningCreateArgs args, Wall wall, Level level)
+    {
+        double half = args.WidthFeet / 2.0;
+        var first = new XYZ(
+            args.LocationXFeet - args.DirectionX * half, args.LocationYFeet - args.DirectionY * half, level.Elevation);
+        var second = new XYZ(
+            args.LocationXFeet + args.DirectionX * half, args.LocationYFeet + args.DirectionY * half,
+            level.Elevation + args.OpenBelowFeet);
+        try
+        {
+            _document.Create.NewOpening(wall, first, second);
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return $"The wall below the door could not be opened: {ex.Message}";
+        }
     }
 
     /// <summary>Joins two optional notes with a space.</summary>

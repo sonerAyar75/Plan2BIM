@@ -42,6 +42,13 @@ Defaults when an attribute is missing (a warning is reported):
 | window | 150 cm | 90 cm |
 | opening | 210 cm | 0 |
 
+Heights and sills are measured from the **finished floor**, which lies the storey build-up (see
+@ref floors, default 7 cm) above the level, the slab top. Doors and sills are therefore raised by
+the build-up, and under every door the wall is opened down to the slab, as wide as the door
+(`OpeningCreationRequest.OpenBelowMm`), since a door family only cuts the wall from its own
+bottom. An empty opening without a sill is a passage and starts at the slab, its top at the
+finished floor + height (`OpeningCreationRequestFactory`).
+
 ## Processing
 
 ```
@@ -100,7 +107,7 @@ flipped only when they differ from the desired ones, so any door or window famil
 | Building API | `OpeningCreationRequest`, `OpeningCreationRequestFactory`, `OpeningCreationValidator`, `IOpeningCreator`, `OpeningCreationResult`, `InMemoryOpeningCreator`, `BuildingModelService.CreateOpenings` |
 | Type mapping | `OpeningTypeMap`, `OpeningTypeMapFile` |
 | Revit | `OpeningCreateArgs`, `OpeningCreateArgsMapper`, `OpeningOrientationPlanner`, `OpeningOrientationConvention`, `OpeningTypeKey`, `RevitOpeningParameterNames`, `RevitOpeningCreator`, `RevitOpeningWriter`, `RevitOpeningTypeResolver` |
-| Add-in | `OpeningTypeMapForm`, `OpeningSettingsSection`, `ImportSettingsForm`, `ImportDxfCommand`; settings in `OpeningImportSettings` (Core) |
+| Add-in | `OpeningTypeMapEditor`, `OpeningSettingsSection`, `ImportSettingsForm`, `ImportDxfCommand`; settings in `OpeningImportSettings` (Core) |
 
 A new kind (for example a sliding door) is a new `OpeningDefinition` entry, not a new class:
 it declares its block and layer names, Revit category, creation mode, handing mode and defaults.
@@ -126,10 +133,9 @@ Door;*;M_Single-Flush::0915 x 2134mm
 - Empty openings need no type: they are cut as rectangular wall openings.
 
 The Revit import first asks for the DXF and analyses it, then opens the settings dialog, so the
-codes of the drawing are known before mapping. The **Doors, windows and openings** group shows how
-many doors, windows and empty openings the DXF contains and how many codes still have no Revit
-type; it switches the import on or off and opens **Opening types and heights...**. That dialog
-lists only the door and window `TYPE` codes found in the DXF (`OpeningCodeSummary`,
+codes of the drawing are known before mapping. The **Doors, windows and openings** page switches
+the import of each category on or off and holds the default heights and the **Door and window
+types** table (`OpeningTypeMapEditor`). The table lists only the door and window `TYPE` codes found in the DXF (`OpeningCodeSummary`,
 `OpeningTypeMapRows`), with their count and sizes: the drawing groups its openings into types and
 each type gets a Revit family. Rows cannot be added and their category and code are fixed; only the
 Revit type is chosen (deleting a row clears its type). Blocks without a `TYPE` attribute form a
@@ -138,15 +144,15 @@ as *default* in grey); otherwise *not mapped* is shown in red. Saved entries of 
 in this DXF are kept for other drawings but not listed. Right-clicking
 (or double-clicking) a *Revit type* cell offers the loaded door or window types grouped by family,
 and types that are not loaded in the project are shown in red. *Load from file* and *Save to file*
-read and write the format above. The same dialog sets the default heights (cm) used when a block
-has no `HEIGHT` or `SILL_HEIGHT` attribute. Confirming with unmapped codes asks whether to
+read and write the format above. The *Default heights* group of the page sets the heights (cm) used when a block
+has no `HEIGHT` or `SILL_HEIGHT` attribute. Clicking *Import* with unmapped codes asks whether to
 continue; those openings are then not created. The choices are kept for the Revit session.
 
 ## Revit creation
 
 | Kind | Revit |
 |------|-------|
-| Door, window | Family instance hosted by the wall, at the opening centre on the base level; sill height set (windows); flipped to match the circles |
+| Door, window | Family instance hosted by the wall, at the opening centre on the base level; sill height set to the finished floor (doors, with a wall opening below them down to the slab) or the finished floor + sill (windows); flipped to match the circles |
 | Empty opening | Rectangular wall opening from sill to sill + height |
 
 Openings are created after the walls and are hosted by the wall created from the same footprint.

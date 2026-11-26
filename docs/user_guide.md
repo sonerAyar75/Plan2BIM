@@ -3,15 +3,16 @@
 [TOC]
 
 This guide is for the people who prepare drawings in AutoCAD and import them into Revit. It
-explains how to draw walls, columns, doors, windows and openings so that DxfToRevit recognises
+explains how to draw walls, floors, columns, doors, windows and openings so that DxfToRevit recognises
 them, how to run the import and how to read the summary. The other pages of this documentation
 describe how the program works inside.
 
 ## The idea
 
 You draw the plan in AutoCAD, where drawing is fast, and DxfToRevit builds the Revit model from
-it: walls, columns, doors, windows and wall openings, on the levels you choose. The program never
-guesses: an element is created only when the drawing follows the rules below, and everything
+it: walls, slabs and floor finishes, columns, doors, windows and wall openings, on the levels you
+choose. The program never guesses: an element is created only when the drawing follows the rules
+below, and everything
 that does not fit is listed in the summary with its DXF coordinates.
 
 ## 1. Preparing the drawing in AutoCAD
@@ -61,6 +62,33 @@ Draw each column as a **closed** polyline or a circle on a layer `COLUMN`, `COLU
 
 Very small sections are ignored (circles under 10 mm radius, sections under 100 mm²); columns
 smaller than 50 mm per side or 25 mm radius are rejected.
+
+### Floors
+
+Draw each floor as a **closed** polyline (arcs are kept) or a circle:
+
+| Layer | Revit result |
+|-------|--------------|
+| `FLOOR-STRUCTURAL-15` | Structural slab, 15 cm thick |
+| `FLOOR-FINISH-CARPET-2` | Screed and a 2 cm carpet finish, as one floor |
+
+- The model follows the order of the site: slab, walls on the slab, then screed and finish
+  between the walls. The storey level is the **top of the slab**; the finished floor lies the
+  *storey build-up* (default 7 cm) above it. The screed fills the build-up under each finish
+  (7 − 2 = 5 cm under the carpet), so rooms with different finishes keep one slab level.
+- Draw the finishes **between the wall faces**: a finish that runs under a wall gives a warning.
+- Doors stand on the finished floor and window sills are measured from it, so they are raised by
+  the build-up. Under every door the wall is opened down to the slab, as on site; a passage
+  without a sill starts at the slab.
+- With a **Top Constraint** level, walls end under the slab of the level above, so they do not run
+  through it. When that level already has its slab in the model, the walls are attached to it
+  (*Attach Top*); otherwise they end the *Slab above* thickness of the *General* page under the
+  level (by default the thickest slab of the drawing).
+- An outline inside another one on the same layer is a hole (a shaft, a stair). Draw a shaft
+  through slab and finish on both layers.
+- Overlapping slabs or finishes, crossing outlines and finishes thicker than the build-up are not
+  imported; thin screeds, finishes outside the slab and finishes under walls give a warning. See
+  @ref floors.
 
 ### Doors, windows and openings
 
@@ -137,21 +165,30 @@ If you switch the circle position with **visibility states** of a dynamic block 
 
 1. **DxfToRevit** tab → **Import DXF** → choose the DXF file. The drawing is analysed; nothing
    is written yet.
-2. In the settings dialog choose:
-   - **Import**: which categories to import (*Walls*, *Columns*, *Doors*, *Windows*, *Empty
-     openings*, each with the number found in the DXF) and whether to **skip elements that already
-     exist in the model** (see *Importing an updated drawing* below);
-   - **Base Level** and **Top Constraint** (a level, or *Unconnected* with an **Unconnected
-     Height** in mm);
-   - **Circular columns**: a round column family (*Automatic* finds or loads one), round solids,
-     square columns, or do not import;
-   - **Other columns**: import freeform columns, and whether to build them as column families
+2. The settings dialog has one page per kind of element; choose a page on the left (or press
+   **Ctrl+Tab**). Under each page name you see what it will import. Each page lists its categories
+   under **Import**, with the number found in the DXF; untick the ones you do not want.
+   - **General**: **Base Level** and **Top Constraint** (a level, or *Unconnected* with an
+     **Unconnected Height** in mm), the **Slab above** in cm (with a top level: read from the
+     floors of that level, or else from the slabs of the DXF), and whether to **skip elements that already exist in the
+     model** (see *Importing an updated drawing* below);
+   - **Walls and columns**: *Walls* and *Columns*. **Circular columns** can be a round column
+     family (*Automatic* finds or loads one), round solids, square columns, or not imported.
+     **Other columns**: import freeform columns, and whether to build them as column families
      bound to the levels;
-   - **Doors, windows and openings**: shows how many the DXF contains and how many type codes
-     still have no Revit type.
-3. Click **Opening types and heights...** to assign a Revit type to every code (see below) and to
-   set the default heights.
-4. Click **Continue**. All elements are created in one step; the summary appears at the end.
+   - **Doors, windows and openings**: *Doors*, *Windows* and *Empty openings*; the **Default
+     heights** (cm) used when a block has no height attribute, and the **Door and window types**
+     table, where every code of the DXF gets a Revit type (see below);
+   - **Floors**: *Slabs* and *Floor finishes*; the storey build-up and the thinnest screed (cm),
+     the floor type slab types are made from, and for every finish code of the DXF the floor type
+     its finish type is made from (its materials; the row `*` is used for codes without their own
+     row). Floors are placed on the Base Level; the types (for example *CARPET 20 mm + screed 50 mm
+     (Carpet)*) are created.
+
+   The dialog opens just wide enough for its groups, which all end on the same line, and as high
+   as its highest page; it can be resized or maximised, and a page scrolls when it does not fit.
+3. Click **Import**. All elements are created in one step; the summary appears at the end. If a
+   choice is missing (for example no column family), the dialog shows the page concerned.
 
 The choices are remembered until Revit is closed. **Settings** on the ribbon opens the
 same settings without importing.
@@ -166,6 +203,7 @@ elements are created, and the summary lists how many were already in the model.
 |---------|--------------------------------------|
 | Wall | a wall of the same thickness on the same level covers its centreline (within 10 mm) |
 | Column | a column on the same level stands at the same place (within 10 mm) |
+| Slab, floor finish | a structural (slab) or non-structural (finish) floor on the same level has the same centre (within 10 mm) and area (within 2 %) |
 | Door, window, empty opening | an element of the same kind on the same level stands at the same place (within 10 mm) |
 
 - New doors and windows are placed in the walls that are already in the model, so they can be
@@ -176,10 +214,10 @@ elements are created, and the summary lists how many were already in the model.
 - Elements deleted from the drawing are not deleted from the model.
 - Without the option, every chosen element is created again; Revit then reports the overlaps.
 
-### Opening types and heights
+### Door and window types
 
-The dialog lists every door and window `TYPE` code found in the DXF, with how many blocks use
-it and their sizes. For each row:
+The *Door and window types* table on the *Doors, windows and openings* page lists every door and
+window `TYPE` code found in the DXF, with how many blocks use it and their sizes. For each row:
 
 - **Right-click** (or double-click) the *Revit type* cell and choose a type from the loaded
   families. Types that are not loaded in the project are shown in red.
@@ -187,7 +225,7 @@ it and their sizes. For each row:
   need no type.
 - Rows cannot be added; deleting a row only clears its type.
 - *not mapped* (red) means the code has no type: those doors or windows are not created. When
-  you confirm with unmapped codes, the dialog asks whether to continue.
+  you click **Import** with unmapped codes, the dialog asks whether to continue.
 - Blocks without a `TYPE` attribute appear as one *(no TYPE)* row per category. Its type is also
   the default for codes without their own type, shown as *(default: …)* in grey.
 - When the size in the DXF differs from the chosen type, a type of the same family with that
@@ -198,7 +236,7 @@ it and their sizes. For each row:
 
 **Save to file...** writes the current assignments to a text file, **Load from file...** reads
 them back, so the same assignments can be reused in other projects. The easiest way to make a
-file is to choose the types once in the dialog and save them.
+file is to choose the types once in the table and save them.
 
 The file format, one assignment per line:
 
@@ -232,11 +270,11 @@ At the end a summary shows what was created and what needs attention:
 
 | Section | Meaning | What to do |
 |---------|---------|------------|
-| Walls / Columns / Openings created | Created count / requested count | |
+| Walls / Floors / Columns / Openings created | Created count / requested count | |
 | Already in the model, not created again | Elements skipped because they already exist | Nothing; uncheck the option to create them anyway |
 | **Elements overlap existing elements** (title) and *Overlaps* | Revit found walls on top of walls or identical elements in the same place, usually because the drawing was imported twice | Undo (**Ctrl+Z**) removes the whole import in one step |
 | Ambiguous face pairs skipped | A wall face could pair with two lines | Clean up the lines around the given coordinates |
-| Walls / Columns / Openings failed | Elements Revit could not create, with the reason | Check the type, level or geometry named in the message |
+| Walls / Floors / Columns / Openings failed | Elements Revit could not create, with the reason | Check the type, level or geometry named in the message |
 | Column notes, Opening notes | Created, but differently (for example a round solid instead of a family, a family that cannot flip) | Usually nothing |
 | Opening markers not imported | Blocks that broke a rule (no wall, outside the wall, overlapping) | Fix the block at the given DXF coordinates |
 | Opening warnings | Missing attributes, depth mismatch, missing or unclear hinge circle, unmarked gaps in walls | Fix if the default or the orientation is not what you want |
@@ -250,10 +288,12 @@ once, correct the drawing and import again.
 - Units are millimetres; the plan is in model space.
 - Wall faces are `LINE`s on `WALL-<cm>` layers, parallel and exactly the thickness apart.
 - Columns are closed polylines or circles on `COLUMN` layers.
+- Floors are closed polylines or circles on `FLOOR-STRUCTURAL-<cm>` and
+  `FLOOR-FINISH-<code>-<cm>` layers, and no finish is thicker than the storey build-up.
 - Every door, window and opening has a `door`, `window` or `opening` block in its wall,
   stretched from jamb to jamb.
 - Doors and windows have one visible hinge circle, on the opening side, at the hinge end.
 - Every door and window block has a `TYPE`; `HEIGHT` and `SILL_HEIGHT` are set where the
   defaults do not apply.
 - In Revit, the levels exist and the door and window families are loaded.
-- Every code has a Revit type in *Opening types and heights...*.
+- Every code has a Revit type in the *Door and window types* table.

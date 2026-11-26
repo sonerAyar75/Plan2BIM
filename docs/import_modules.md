@@ -3,7 +3,7 @@
 [TOC]
 
 Every kind of building element the import creates is an **import module** (`IImportModule`):
-walls, columns and openings today, floors, rooms or roofs later. The import flow, the category
+walls, floors, columns and openings today, rooms or roofs later. The import flow, the category
 check boxes of the settings dialog and the import summary work with every module the same way, so
 a new kind of element does not touch them.
 
@@ -37,6 +37,7 @@ commit ─► ImportModuleResult.WithCommitOutcome (removed elements, notes) ─
 | Module | Order | Categories | Provides | Uses |
 |--------|-------|------------|----------|------|
 | `WallImportModule` | 100 | Walls | `HostWallMap` (walls created now or already in the model) | |
+| `FloorImportModule` | 150 | Slabs, Floor finishes | issue sections in the summary | `FloorImportOptions` |
 | `ColumnImportModule` | 200 | Columns | | `ColumnImportOptions` |
 | `OpeningImportModule` | 300 | Doors, Windows, Empty openings | marker sections in the summary | `HostWallMap`, `OpeningImportOptions` |
 
@@ -46,7 +47,7 @@ imported alone.
 
 ## Adding a module
 
-For example floors drawn as closed polylines on a `FLOOR-<cm>` layer:
+The floor module (@ref floors) was added this way; the steps below use it as the example:
 
 1. **Read and interpret** the DXF entities in a `Core/Floors` folder: a layer rule (like
    `ColumnLayerRule`, with the names as data), a reader and a model (like `DxfColumnReader` and
@@ -62,8 +63,10 @@ For example floors drawn as closed polylines on a `FLOOR-<cm>` layer:
    requests, use `ExistingElementMatcher` to skip floors already in the model) and `Create`.
 4. **Settings**, when the module has options: a `FloorImportSettings` class in Core with a
    `ToOptions()` method (like `ColumnImportSettings`), a property on `ImportSettings`, and an
-   `IImportSettingsSection` in the add-in (like `ColumnSettingsSection`) that builds its group box,
-   disables it when floors are not chosen, checks the choices and stores them.
+   `IImportSettingsSection` in the add-in (like `ColumnSettingsSection`) that names its page of the
+   dialog (`Page`), builds its group boxes, disables them when floors are not chosen, checks the
+   choices and stores them. A new kind of element gets its page in `ImportSettingsPage` with its
+   categories; a category no page lists is shown on *General*.
 5. **Register** the module in `ImportModuleCatalog.Create`, its section in
    `ImportModuleCatalog.CreateSettingsSections` and its options in
    `ImportModuleCatalog.CreateModuleOptions`.

@@ -53,6 +53,9 @@ public sealed class OpeningCreateArgs
     /// <summary>Swing of hinged openings; <c>null</c> otherwise.</summary>
     public OpeningHanding? Handing { get; }
 
+    /// <summary>Height of the wall opening cut under a door, from the level, in feet; 0 for none.</summary>
+    public double OpenBelowFeet { get; }
+
     /// <summary>Creates the arguments.</summary>
     /// <param name="requestId">Originating request id.</param>
     /// <param name="category">Host category.</param>
@@ -69,6 +72,7 @@ public sealed class OpeningCreateArgs
     /// <param name="heightMm">Height in millimetres.</param>
     /// <param name="levelName">Base level name.</param>
     /// <param name="handing">Swing, for hinged openings.</param>
+    /// <param name="openBelowFeet">Height of the wall opening under a door, in feet (0 for none).</param>
     /// <exception cref="System.ArgumentException">The request id is empty.</exception>
     public OpeningCreateArgs(
         string requestId,
@@ -85,7 +89,8 @@ public sealed class OpeningCreateArgs
         double widthMm,
         double heightMm,
         string? levelName,
-        OpeningHanding? handing)
+        OpeningHanding? handing,
+        double openBelowFeet = 0)
     {
         if (string.IsNullOrWhiteSpace(requestId))
             throw new ArgumentException("Request id cannot be empty.", nameof(requestId));
@@ -105,5 +110,6 @@ public sealed class OpeningCreateArgs
         HeightMm = heightMm;
         LevelName = levelName;
         Handing = handing;
+        OpenBelowFeet = openBelowFeet;
     }
 }

@@ -118,10 +118,12 @@ public sealed class ImportSessionOptions
     }
 
     /// <summary>Creates the <see cref="ElementPlacement"/> shared by every element of this session.</summary>
-    public ElementPlacement CreatePlacement() =>
+    /// <param name="topOffsetMm">Offset of the top from the top level, in millimetres (only used with a top level).</param>
+    public ElementPlacement CreatePlacement(double topOffsetMm = 0) =>
         new(
             levelName: BaseLevelName,
             baseOffsetMm: BaseOffsetMm,
             heightMm: DefaultHeightMm,
-            topLevelName: TopLevelName);
+            topLevelName: TopLevelName,
+            topOffsetMm: TopLevelName is null ? 0 : topOffsetMm);
 }

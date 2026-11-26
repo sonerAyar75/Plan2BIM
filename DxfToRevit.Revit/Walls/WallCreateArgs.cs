@@ -36,6 +36,9 @@ public sealed class WallCreateArgs
     /// <summary>Top level name; <c>null</c> means "Unconnected".</summary>
     public string? TopLevelName { get; }
 
+    /// <summary>Offset of the top from the top level, in feet; used only with a top level.</summary>
+    public double TopOffsetFeet { get; }
+
     /// <summary>Structural flag passed to <c>Wall.Create</c>.</summary>
     public bool IsStructural { get; }
 
@@ -59,6 +62,7 @@ public sealed class WallCreateArgs
     /// <param name="thicknessMm">Thickness in millimetres; must be positive.</param>
     /// <param name="lengthFeet">Centerline length in feet.</param>
     /// <param name="topLevelName">Top level name; blank means "Unconnected".</param>
+    /// <param name="topOffsetFeet">Offset of the top from the top level, in feet.</param>
     /// <exception cref="System.ArgumentException">The request id or type key is empty.</exception>
     /// <exception cref="System.ArgumentOutOfRangeException">The height or thickness is not positive.</exception>
     public WallCreateArgs(
@@ -74,7 +78,8 @@ public sealed class WallCreateArgs
         bool isStructural,
         double thicknessMm,
         double lengthFeet,
-        string? topLevelName = null)
+        string? topLevelName = null,
+        double topOffsetFeet = 0)
     {
         if (string.IsNullOrWhiteSpace(requestId))
             throw new ArgumentException("Request id cannot be empty.", nameof(requestId));
@@ -94,6 +99,7 @@ public sealed class WallCreateArgs
         BaseOffsetFeet = baseOffsetFeet;
         LevelName = levelName;
         TopLevelName = string.IsNullOrWhiteSpace(topLevelName) ? null : topLevelName;
+        TopOffsetFeet = topOffsetFeet;
         WallTypeKey = wallTypeKey;
         IsStructural = isStructural;
         ThicknessMm = thicknessMm;

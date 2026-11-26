@@ -1,0 +1,155 @@
+# Floors: slabs and floor finishes {#floors}
+
+[TOC]
+
+## Goal
+
+A storey has a structural slab and, on top of it, the screed and the finish of every room
+(carpet, ceramic, parquet, marble). In Revit all of them are **Floor** elements laid one above the
+other. The drawing says where each floor is and what it is made of; the program works out the
+heights from one value of the storey, so slab, screed and finish always fit together.
+
+The model follows the order of the site: the slab is cast, the walls are built on it, then screed
+and finish are laid between the walls, set out from the +1 m line on the walls. So the level is
+the slab top, the walls start on it, and the finished floor, from which doors, sills and the
++1 m line are measured, lies one build-up higher. Quantities follow: walls from slab to slab,
+screed and finish over the net room areas.
+
+## Decisions
+
+| # | Topic | Decision |
+|---|-------|----------|
+| 1 | Outline | A closed `LWPOLYLINE` (arcs kept) or a `CIRCLE` on a floor layer. |
+| 2 | Slab | Layer `FLOOR-STRUCTURAL-<cm>`: a structural slab of that thickness, `FLOOR-STRUCTURAL-15` → 150 mm. |
+| 3 | Finish | Layer `FLOOR-FINISH-<code>-<cm>`: a finish with that code and thickness, `FLOOR-FINISH-CARPET-2` → carpet, 20 mm. |
+| 4 | Holes | An outline inside another one on the same layer is a hole (shaft, stair); an outline inside a hole is a floor again. |
+| 5 | Level | The storey level is the **top of the slab**; the walls stand on it. |
+| 6 | Build-up | One value per storey: the height from the slab top to the finished floor (default 7 cm). |
+| 7 | Screed | Not drawn: build-up − finish. It changes with the finish, as on site. |
+| 8 | Screed and finish in Revit | **One floor** per finish outline, with a type of two layers: screed and finish. |
+| 9 | Slab in Revit | One structural floor per slab outline; its top is at the level. |
+| 10 | Finish code | Mapped to a Revit floor type in the settings dialog; the import makes a type of it with the thicknesses of the drawing. |
+| 11 | Level | Floors are placed on the Base Level of the import. |
+| 12 | Finish outline | Drawn between the wall faces; a finish running under a wall is a warning. |
+| 13 | Doors and windows | Stand on the finished floor: doors and sills are raised by the build-up, the wall under a door is opened down to the slab (see @ref openings). |
+| 14 | Wall top | With a top level, walls end under the slab above: attached to it when it is in the model, else by the *Slab above* thickness (default: the thickest slab of the drawing). |
+
+## Heights
+
+```
+ finished floor ═══════════════════════════════  +build-up  top of the finish (+7 cm)
+   finish   carpet 2 cm   │ ceramic 1 cm  ║ wall   layer:   FLOOR-FINISH-<code>-<cm>
+   screed   5 cm          │ 6 cm          ║        worked out: build-up − finish
+ level (storey) ───────────────────────────────  0          top of the slab
+   slab     reinforced concrete 15 cm            layer:   FLOOR-STRUCTURAL-<cm>
+ ─────────────────────────────────────────────  −15 cm
+```
+
+The slab keeps one height for the whole storey; rooms with different finishes get different
+screeds. `FloorBuildUpCalculator` holds this rule (`SlabTopOffsetMm`, `FinishTopOffsetMm`,
+`ForFinish`).
+
+## Layer names
+
+`FloorLayerRule` reads the layer names:
+
+| Layer | Kind | Code | Thickness |
+|-------|------|------|-----------|
+| `FLOOR-STRUCTURAL-15` | slab | | 150 mm |
+| `FLOOR-STRUCTURAL-12.5` | slab | | 125 mm |
+| `FLOOR-FINISH-CARPET-2` | finish | `CARPET` | 20 mm |
+| `FLOOR-FINISH-CERAMIC-ANTISLIP-1` | finish | `CERAMIC-ANTISLIP` | 10 mm |
+| `FLOOR-15`, `FLOOR-FINISH-CARPET` | not readable: error, outlines ignored | | |
+
+The last part is the thickness in centimetres (`.` or `,` for decimals); everything between the
+finish keyword and the thickness is the code. Names are case-insensitive. The base name (`FLOOR`)
+and the keywords (`STRUCTURAL`, `FINISH`) are data, so another office standard is another rule.
+
+## Checks
+
+| Check | Result |
+|-------|--------|
+| floor layer name not readable | `InvalidLayerName`, error, once per layer |
+| open polyline on a floor layer | `NotClosed`, warning, ignored |
+| outline whose normal is not ±Z (not in the plan) | `NotInPlan`, warning, ignored |
+| closed polyline enclosing no area | `NoArea`, warning, ignored |
+| outline crossing or touching itself (figure eight, pinched loop) | `SelfIntersecting`, error, ignored |
+| hole touching the outline of its floor or another hole | `HoleTouchesOutline`, warning (Revit may refuse the floor) |
+| two slabs overlap, or two finishes overlap | `Overlapping`, error, both left out |
+| finish thicker than the build-up | `FinishThickerThanBuildUp`, error |
+| screed thinner than the minimum (3 cm) or none | `ScreedTooThin`, warning |
+| finish not entirely on a slab of the drawing | `FinishOutsideSlab`, warning (not checked when the drawing has no slabs) |
+| finish reaching more than 5 mm into a wall footprint | `FinishUnderWall`, warning |
+
+Floors that only touch along an edge (neighbouring rooms) do not overlap. A vertex repeated in a
+row is dropped before these checks.
+
+Known limits: a hole is recognised only on the layer of its floor, so a shaft through slab and
+finish is drawn on both layers; whether a finish lies on a slab is checked at the finish vertices,
+so a finish covering a slab hole is not reported; outlines inside blocks and xrefs are not read.
+
+Polylines are read in world coordinates (`DxfPlanCoordinates`): one with a −Z normal (drawn in a
+UCS seen from below, or exploded from a mirrored block) stores mirrored vertices, which are turned
+back, and its arcs change direction.
+
+## In Revit
+
+`FloorImportModule` (order 150, after the walls) offers two categories, *Slabs* and *Floor
+finishes*. Every slab and finish that passed the checks becomes a `FloorCreationRequest`:
+
+| | Slab | Finish |
+|-|------|--------|
+| Revit floor | structural | not structural |
+| Height offset from the level | 0 | +build-up |
+| Layers of the type (top to bottom) | structure | finish, screed (only the finish when there is no screed) |
+| Type made from | the slab type of the settings, or the default floor type | the type of its code in the finish type map, the row `*`, or the default floor type |
+| Type name | `Slab 150 mm (Generic 300mm)` | `CARPET 20 mm + screed 50 mm (Carpet)` |
+
+`RevitFloorTypeResolver` uses a type of that name when the project has one (so materials changed
+by hand are kept), otherwise it duplicates the template and replaces its layers: a slab takes the
+structural material of the template; a finish takes the material of its top layer for the finish
+and of its second layer for the screed. The bottom layer is the core of the type. The template
+name in brackets keeps types of different templates apart.
+
+`RevitFloorWriter` builds the outline and the holes as curve loops (a bulge becomes an arc through
+its middle point, `FloorCreateArgsMapper`), creates the floor on the level and sets its height
+offset. A floor that is already in the model (same level, same kind, same centre within 10 mm and
+area within 2 %) is not created again (`ExistingElementMatcher.FindFloor`).
+
+## Settings
+
+The *Floors* page of the settings dialog (`FloorSettingsSection`, kept in `FloorImportSettings`)
+has the *Slabs* and *Floor finishes* check boxes, a *Heights and slab type* group and a *Finish
+types* group:
+
+| Setting | Default |
+|---------|---------|
+| Finished floor above the slab top (storey build-up; also raises doors and sills) | 7 cm |
+| Thinnest screed without a warning | 3 cm |
+| Slab types are made from | the default floor type |
+| Finish types: one row per finish code of the DXF, and `*` | the default floor type |
+
+The summary lists the outlines not imported (errors) and the warnings, grouped by issue code
+with their DXF locations.
+
+## Classes
+
+| Area | Types |
+|------|-------|
+| Layer names | `FloorLayerRule`, `FloorLayerName`, `FloorLayerKind` |
+| Geometry | `FloorLoop` (vertices with bulges, tessellated points for checks), `FloorBoundary` (outer loop and holes) |
+| DXF | `DxfFloorReader`, `DxfFloorReadResult` |
+| Models | `SlabModel`, `FloorFinishModel` |
+| Heights | `FloorBuildUpCalculator`, `FloorBuildUp` |
+| Checks | `FloorInterpreter`, `FloorInterpretation`, `FloorFinishPlan`, `FloorIssue`, `FloorIssueCode`, `FloorIssueSeverity` |
+| Requests | `FloorCreationRequest`, `FloorCreationRequestFactory`, `FloorTypeProperties`, `FloorTypeLayer`, `FloorTypeLayerRole`, `FloorCreationValidator`, `FloorCreationResult`, `IFloorCreator`, `InMemoryFloorCreator` |
+| Module and options | `FloorImportModule`, `FloorImportOptions`, `FloorImportSettings`, `FloorFinishTypeMap`, `ExistingFloor` |
+| Revit | `FloorCreateArgsMapper`, `FloorCreateArgs`, `FloorCurveArgs`, `FloorTypeNaming`, `RevitFloorTypeResolver`, `RevitFloorWriter`, `RevitFloorCreator` |
+| Add-in | `FloorSettingsSection` |
+
+## Status
+
+Done: reading, checks, heights, requests, the module, the Revit writer and type resolver and the
+settings, covered by the tests in `DxfToRevit.Tests/Floors` and `DxfToRevit.Revit.Tests/Mapping`.
+Not yet tried in Revit on a real project. Possible next steps: saving the finish type map to a
+file (like the opening type map), and storeys other than the Base Level.

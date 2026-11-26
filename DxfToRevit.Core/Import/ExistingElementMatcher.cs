@@ -1,4 +1,5 @@
 using DxfToRevit.Core.Columns;
+using DxfToRevit.Core.Floors;
 using DxfToRevit.Core.Openings;
 using DxfToRevit.Core.Walls;
 using netDxf;
@@ -12,7 +13,8 @@ namespace DxfToRevit.Core.Import;
 /// <item>a wall matches an existing wall of the same thickness whose location line covers the
 /// requested centerline;</item>
 /// <item>a column matches an existing column at the same plan location;</item>
-/// <item>a door, window or opening matches an element of the same category at the same location.</item>
+/// <item>a door, window or opening matches an element of the same category at the same location;</item>
+/// <item>a floor matches an existing floor of the same kind with the same centroid and area.</item>
 /// </list>
 /// A wall that was lengthened or moved in the drawing does not match, so it is created again.
 /// </summary>
@@ -67,6 +69,26 @@ public sealed class ExistingElementMatcher
                 o.Category == request.Category &&
                 SameLevel(o.LevelName, request.Placement.LevelName) &&
                 Vector2.Distance(o.LocationMm, request.LocationMm) <= ToleranceMm)
+            ?.ElementId;
+    }
+
+    /// <summary>Largest relative area difference between a requested and an existing floor (default 2 %).</summary>
+    public double AreaToleranceRatio { get; init; } = 0.02;
+
+    /// <summary>
+    /// The existing floor of the same kind (structural or not) on the same level whose outer outline
+    /// has the same centroid and about the same area, if any.
+    /// </summary>
+    /// <param name="request">Floor request.</param>
+    public string? FindFloor(FloorCreationRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        FloorLoop outer = request.Boundary.Outer;
+        return _existing.Floors.FirstOrDefault(f =>
+                f.IsStructural == request.IsStructural &&
+                SameLevel(f.LevelName, request.LevelName) &&
+                Vector2.Distance(f.CentroidMm, outer.Centroid) <= ToleranceMm &&
+                Math.Abs(f.AreaMm2 - outer.Area) <= AreaToleranceRatio * outer.Area)
             ?.ElementId;
     }
 

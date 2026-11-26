@@ -55,6 +55,13 @@ public sealed class OpeningCreationRequest
     /// <summary>DXF handle of the marker, for traceability.</summary>
     public string? SourceHandle { get; }
 
+    /// <summary>
+    /// Height of the wall opening cut under a door, from the level up to the door, in millimetres;
+    /// 0 for none. A door standing on the finished floor would otherwise leave a strip of wall below
+    /// it, where on site the doorway is open down to the slab and the screed runs through.
+    /// </summary>
+    public double OpenBelowMm { get; }
+
     /// <summary>Creates a request.</summary>
     /// <param name="id">Request id.</param>
     /// <param name="category">Host category.</param>
@@ -70,7 +77,9 @@ public sealed class OpeningCreationRequest
     /// <param name="handing">Orientation, for doors and windows.</param>
     /// <param name="placement">Level placement; host default when <c>null</c>.</param>
     /// <param name="sourceHandle">Marker handle.</param>
+    /// <param name="openBelowMm">Height of the wall opening under a door (0 for none).</param>
     /// <exception cref="ArgumentException">The id or host wall id is empty.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="openBelowMm"/> is negative or not a number.</exception>
     public OpeningCreationRequest(
         string id,
         OpeningCategory category,
@@ -85,8 +94,11 @@ public sealed class OpeningCreationRequest
         double sillHeightMm,
         OpeningHanding? handing = null,
         ElementPlacement? placement = null,
-        string? sourceHandle = null)
+        string? sourceHandle = null,
+        double openBelowMm = 0)
     {
+        if (!(openBelowMm >= 0))
+            throw new ArgumentOutOfRangeException(nameof(openBelowMm));
         if (string.IsNullOrWhiteSpace(id))
             throw new ArgumentException("Id cannot be empty.", nameof(id));
         if (string.IsNullOrWhiteSpace(hostWallRequestId))
@@ -106,5 +118,6 @@ public sealed class OpeningCreationRequest
         Handing = handing;
         Placement = placement ?? new ElementPlacement();
         SourceHandle = sourceHandle;
+        OpenBelowMm = openBelowMm;
     }
 }

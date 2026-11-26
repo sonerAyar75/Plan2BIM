@@ -4,6 +4,7 @@ using Autodesk.Revit.UI;
 using DxfToRevit.Addin.Settings;
 using DxfToRevit.Core.Dxf;
 using DxfToRevit.Core.Import;
+using DxfToRevit.Core.Walls;
 using DxfToRevit.Revit.Common;
 using DxfToRevit.Revit.Import;
 using System.Text;
@@ -68,7 +69,7 @@ public sealed class ImportDxfCommand : IExternalCommand
 
         using var settingsForm = new ImportSettingsForm(
             settings, doc, choices, ImportModuleCatalog.CreateSettingsSections(settings, drawing),
-            System.IO.Path.GetFileName(path));
+            System.IO.Path.GetFileName(path), WallImportModule.SlabAboveMm(drawing));
         if (settingsForm.ShowDialog() != System.Windows.Forms.DialogResult.OK)
             return Result.Cancelled;
 
@@ -84,6 +85,7 @@ public sealed class ImportDxfCommand : IExternalCommand
             topLevelName: settingsForm.Levels.SelectedTopLevelName);
 
         ImportBag options = ImportModuleCatalog.CreateModuleOptions(settings);
+        options.Set(new WallImportOptions(settingsForm.Levels.SlabAboveMm ?? 0));
 
         // Compute first: every module builds its requests and sets aside what is already in the
         // model (existing walls also host the new doors and windows). Nothing is written yet.

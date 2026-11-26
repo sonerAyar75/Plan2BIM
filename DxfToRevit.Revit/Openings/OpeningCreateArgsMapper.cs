@@ -35,6 +35,7 @@ public sealed class OpeningCreateArgsMapper
             widthMm: request.WidthMm,
             heightMm: request.HeightMm,
             levelName: request.Placement.LevelName,
-            handing: request.Handing);
+            handing: request.Handing,
+            openBelowFeet: LengthUnitConverter.MmToFeet(request.OpenBelowMm));
     }
 }

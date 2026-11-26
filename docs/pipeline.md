@@ -93,6 +93,12 @@ These footprints are what the Revit add-in turns into walls.
 1 mm) and circles on column layers, skipping sections below 100 mm² or circles below 10 mm radius.
 Columns are numbered `C001`, `C002`, … See @ref columns.
 
+Polyline vertices are stored in the coordinate system of the polyline normal; `DxfPlanCoordinates`
+turns them into world coordinates, so a polyline with a −Z normal (drawn in a UCS seen from below,
+or exploded from a mirrored block) is read where it appears. Entities whose normal is not ±Z are
+skipped. `LINE` end points and `CIRCLE` centres are already world coordinates, so wall lines need
+no conversion.
+
 ## Thickness assignment
 
 After bridging, every centerline gets the thickness of the closest overlapping parallel wall

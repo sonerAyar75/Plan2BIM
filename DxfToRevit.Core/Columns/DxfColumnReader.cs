@@ -1,3 +1,4 @@
+using DxfToRevit.Core.Dxf;
 using DxfToRevit.Core.Geometry;
 using netDxf.Entities;
 using netDxf;
@@ -9,7 +10,9 @@ namespace DxfToRevit.Core.Columns;
 /// closed 2D polylines become polygon columns and circles become circular columns.
 /// </summary>
 /// <remarks>
-/// A polyline counts as closed when its closed flag is set or when its first and last vertices are
+/// Vertices are read in world coordinates, so polylines with a −Z normal land where they are
+/// drawn; polylines and circles whose normal is not ±Z are skipped (see <see cref="DxfPlanCoordinates"/>).
+/// Bulges are ignored. A polyline counts as closed when its closed flag is set or when its first and last vertices are
 /// within <see cref="ClosureToleranceMm"/>. Sections smaller than <see cref="MinAreaMm2"/> (or circles
 /// smaller than <see cref="MinRadiusMm"/>) are ignored as drawing noise. Columns are numbered
 /// <c>C001</c>, <c>C002</c>, ... — polylines first, then circles.
@@ -53,7 +56,8 @@ public sealed class DxfColumnReader
             if (!_layerRule.IsColumnLayer(poly.Layer?.Name))
                 continue;
 
-            var raw = ExtractRawVertices(poly);
+            if (!DxfPlanCoordinates.TryGetPlanVertices(poly, out List<Vector2> raw, out _))
+                continue;
             if (!TryNormalizeClosedOutline(raw, poly.IsClosed, out List<Vector2> verts))
                 continue;
 
@@ -69,7 +73,7 @@ public sealed class DxfColumnReader
 
         foreach (Circle circle in document.Entities.Circles)
         {
-            if (!_layerRule.IsColumnLayer(circle.Layer?.Name))
+            if (!_layerRule.IsColumnLayer(circle.Layer?.Name) || !DxfPlanCoordinates.IsInPlan(circle.Normal))
                 continue;
 
             double radius = circle.Radius;
@@ -91,15 +95,6 @@ public sealed class DxfColumnReader
         }
 
         return result;
-    }
-
-    /// <summary>Returns the polyline vertex positions (bulges are ignored).</summary>
-    private static List<Vector2> ExtractRawVertices(Polyline2D poly)
-    {
-        var list = new List<Vector2>();
-        foreach (Polyline2DVertex v in poly.Vertexes)
-            list.Add(new Vector2(v.Position.X, v.Position.Y));
-        return list;
     }
 
     /// <summary>

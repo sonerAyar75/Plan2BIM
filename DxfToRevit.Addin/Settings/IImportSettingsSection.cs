@@ -9,6 +9,9 @@ namespace DxfToRevit.Addin.Settings;
 /// </summary>
 internal interface IImportSettingsSection
 {
+    /// <summary>The page of the dialog that shows the section.</summary>
+    ImportSettingsPage Page { get; }
+
     /// <summary>Creates the controls of the section (usually group boxes), in display order.</summary>
     /// <param name="context">Shared dialog context.</param>
     IReadOnlyList<Control> CreateControls(ImportSettingsContext context);

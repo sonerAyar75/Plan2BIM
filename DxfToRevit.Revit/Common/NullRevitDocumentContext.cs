@@ -1,4 +1,5 @@
 using DxfToRevit.Core.Columns;
+using DxfToRevit.Core.Floors;
 using DxfToRevit.Core.Openings;
 using DxfToRevit.Core.Walls;
 
@@ -39,6 +40,15 @@ public sealed class NullRevitDocumentContext : IRevitDocumentContext
     {
         ArgumentNullException.ThrowIfNull(request);
         return OpeningCreationResult.Fail(
+            request.Id,
+            "No Revit Document is bound (NullRevitDocumentContext).");
+    }
+
+    /// <inheritdoc />
+    public FloorCreationResult CreateFloor(FloorCreationRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return FloorCreationResult.Fail(
             request.Id,
             "No Revit Document is bound (NullRevitDocumentContext).");
     }

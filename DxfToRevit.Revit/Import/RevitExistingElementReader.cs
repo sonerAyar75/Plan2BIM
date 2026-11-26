@@ -1,5 +1,6 @@
 #if REVIT_API_AVAILABLE
 using Autodesk.Revit.DB;
+using DxfToRevit.Core.Geometry;
 using DxfToRevit.Core.Import;
 using DxfToRevit.Core.Openings;
 using DxfToRevit.Revit.Common;
@@ -7,7 +8,7 @@ using DxfToRevit.Revit.Common;
 namespace DxfToRevit.Revit.Import;
 
 /// <summary>
-/// Reads the straight walls, columns, doors, windows and wall openings of a document into an
+/// Reads the straight walls, columns, doors, windows, wall openings and floors of a document into an
 /// API-free <see cref="ExistingElements"/> snapshot (millimetres), so that
 /// <see cref="ExistingElementMatcher"/> can tell which import requests are already in the model.
 /// </summary>
@@ -23,7 +24,8 @@ public static class RevitExistingElementReader
         List<Level> levels = new FilteredElementCollector(document).OfClass(typeof(Level)).Cast<Level>()
             .OrderBy(l => l.Elevation).ToList();
 
-        return new ExistingElements(ReadWalls(document), ReadColumns(document, levels), ReadOpenings(document));
+        return new ExistingElements(
+            ReadWalls(document), ReadColumns(document, levels), ReadOpenings(document), ReadFloors(document));
     }
 
     private static List<ExistingWall> ReadWalls(Document document)
@@ -102,6 +104,48 @@ public static class RevitExistingElementReader
         }
 
         return openings;
+    }
+
+    /// <summary>
+    /// The floors with the area and centroid of their outer sketch loop (the loop with the largest
+    /// area), as <see cref="ExistingElementMatcher.FindFloor"/> compares them.
+    /// </summary>
+    private static List<ExistingFloor> ReadFloors(Document document)
+    {
+        var floors = new List<ExistingFloor>();
+        foreach (Floor floor in new FilteredElementCollector(document).OfClass(typeof(Floor)).Cast<Floor>())
+        {
+            if (document.GetElement(floor.SketchId) is not Sketch sketch)
+                continue;
+
+            List<netDxf.Vector2>? outer = null;
+            double outerArea = 0;
+            foreach (CurveArray loop in sketch.Profile)
+            {
+                var points = new List<netDxf.Vector2>();
+                foreach (Curve curve in loop)
+                {
+                    IList<XYZ> tessellated = curve.Tessellate();
+                    for (int i = 0; i < tessellated.Count - 1; i++)
+                        points.Add(ToMm(tessellated[i]));
+                }
+
+                double area = PolygonMetrics2D.AbsoluteArea(points);
+                if (area > outerArea)
+                {
+                    outerArea = area;
+                    outer = points;
+                }
+            }
+
+            if (outer is null || !PolygonMetrics2D.TryGetAreaCentroid(outer, out netDxf.Vector2 centroid))
+                continue;
+
+            bool structural = floor.get_Parameter(BuiltInParameter.FLOOR_PARAM_IS_STRUCTURAL)?.AsInteger() == 1;
+            floors.Add(new ExistingFloor(Id(floor), LevelName(document, floor.LevelId), structural, centroid, outerArea));
+        }
+
+        return floors;
     }
 
     private static string Id(Element element) => element.Id.Value.ToString();

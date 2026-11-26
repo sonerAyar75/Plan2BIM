@@ -14,7 +14,7 @@ public sealed class WallCreateArgsMapperTests
     private readonly WallCreateArgsMapper _mapper = new(defaultHeightMm: 3000);
 
     /// <summary>
-    /// 0,0 → 304.8,0 mm (1 ft uzunluk), height 3048 mm (10 ft), Level 1, Basic Wall, 200 mm.
+    /// 0,0 → 304.8,0 mm (1 ft long), height 3048 mm (10 ft), Level 1, Basic Wall, 200 mm.
     /// </summary>
     [Fact]
     public void Map_HorizontalOneFootSegment_ConvertsUnitsAndCopiesNames()
@@ -121,7 +121,8 @@ public sealed class WallCreateArgsMapperTests
     {
         var placement = new ElementPlacement(
             levelName: "Level 1",
-            topLevelName: "Level 3");
+            topLevelName: "Level 3",
+            topOffsetMm: -304.8);
 
         var request = new WallCreationRequest(
             "W005",
@@ -134,6 +135,7 @@ public sealed class WallCreateArgsMapperTests
 
         Assert.Equal("Level 1", args.LevelName);
         Assert.Equal("Level 3", args.TopLevelName);
+        Assert.Equal(-1.0, args.TopOffsetFeet, 9);
     }
 
     [Fact]

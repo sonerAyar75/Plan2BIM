@@ -56,7 +56,7 @@ DxfToRevit builds the Revit model from it.
 | Describe what to build, independent of Revit | `WallCreationRequest`, `ColumnCreationRequest`, `OpeningCreationRequest`, their factories and validators, `BuildingModelService` |
 | Decide Revit details without the API (testable) | `LengthUnitConverter`, the `*CreateArgsMapper`s, `LevelMatchPlanner`, `WallTypeMatchPlanner`, `ColumnTypeMatchPlanner`, `OpeningOrientationPlanner`, `OpeningTypeKey` |
 | Write to Revit | `RevitApiDocumentContext`, the writers and type resolvers of each feature, `RevitColumnPlacement`, `RevitFreeformColumnFamilyBuilder`, `RevitImportBatch` |
-| User interface | `DxfToRevitApplication`, `ImportDxfCommand`, `ImportSettingsForm`, `OpeningTypeMapForm`, the preferences classes |
+| User interface | `DxfToRevitApplication`, `ImportDxfCommand`, `ImportSettingsForm`, `OpeningTypeMapEditor`, the preferences classes |
 
 ---
 
@@ -486,6 +486,127 @@ behaves as before.
 - On *Continue* the column checks now run before the door and window check (the sections are
   checked in display order); otherwise the dialog behaves as before.
 
+## Stage 22 - Floors: reading slabs and finishes
+
+**Requirement.** Import floors. A storey has a structural slab and, per room, screed and a finish
+(carpet, ceramic, parquet); in Revit they are all Floor elements laid one above the other, and the
+screed thickness depends on the finish.
+
+**Decision.** Slabs and finishes are drawn on their own layers, `FLOOR-STRUCTURAL-<cm>` and
+`FLOOR-FINISH-<code>-<cm>`; the storey level is the top of the finished floor and one build-up
+depth per storey links the rest: slab top = level − build-up, screed = build-up − finish. Screed
+and finish become one Revit floor (see @ref floors). This stage adds the host-independent part:
+
+- `FloorLayerRule` reads kind, code and thickness from the layer name (names and keywords as data).
+- `FloorLoop` keeps polyline arcs (bulges) and a tessellated outline for checks; `FloorBoundary`
+  adds holes. `DxfFloorReader` nests the outlines of each layer: inside → hole, inside a hole →
+  floor again.
+- `FloorBuildUpCalculator` works out the screed; `FloorInterpreter` reports overlaps, finishes that
+  do not fit the build-up, thin screeds and finishes off the slabs.
+- `DxfPlanCoordinates` reads polyline vertices in world coordinates. A polyline with a −Z normal
+  stores mirrored vertices; the column reader read them raw, so such a column landed on the other
+  side of the plan. The floor and column readers now use it; wall lines (`LINE`) and circle
+  centres are already world coordinates (checked by round-trip tests in `DxfPlanCoordinatesTests`).
+- Outlines Revit cannot use are caught early: `FloorLoop.IsSelfIntersecting` rejects crossing or
+  pinched outlines (also a symmetric figure eight, whose net area is zero), holes touching their
+  floor or each other are reported (`FloorLoop.DistanceTo`), and a closed polyline without area
+  gets its own message instead of "not closed".
+
+## Stage 23 - Floors in Revit
+
+**Requirement.** Create the slabs and finishes of Stage 22 in Revit, with types that match the
+drawing, and let the user choose the build-up and the types.
+
+**Decision.** A floor module like the others (@ref import_modules), so the dialog, the batch and
+the summary needed no change:
+
+- `FloorImportModule` (order 150) with the categories *Slabs* and *Floor finishes*; it reads the
+  floor layers from the drawing itself and reports the checks as summary sections.
+- `FloorCreationRequest` carries the outline with holes, the height offset (slab −build-up,
+  finish 0) and a `FloorTypeProperties`: the layers from top to bottom and the template type.
+- `FloorFinishTypeMap` maps finish codes to the Revit floor type a finish type is made from; the
+  settings dialog lists the codes of the DXF (`FloorSettingsSection`).
+- In Revit, `RevitFloorTypeResolver` duplicates the template and replaces its layers (named by
+  `FloorTypeNaming`, reused when the name exists); `RevitFloorWriter` turns bulges into arcs and
+  sets the height offset. Floors already in the model are matched by kind, level, centroid and
+  area (`ExistingFloor`, `ExistingElementMatcher.FindFloor`).
+
+## Stage 24 - Settings dialog with pages
+
+**Requirement.** With the floor settings the dialog stacked every group in one column and grew
+taller than the screen, so the buttons could not be reached.
+
+**Decision.** One page per kind of element, in a landscape dialog:
+
+- `PagedSettingsForm` (no Revit dependency) is the frame: a sidebar with the title and the page
+  navigation (`SettingsNavigationButton`), the page on the right, a button bar; `SettingsTheme`
+  holds the colours, fonts and button styles. The dialog takes 80 % of the screen working area,
+  so it has the aspect ratio of the screen, and is resizable; a page scrolls (in both directions)
+  instead of cutting off a group.
+- `ImportSettingsPage` defines the pages (*General*, *Walls and columns*, *Doors, windows and
+  openings*, *Floors*) and which categories each shows; `IImportSettingsSection.Page` puts a
+  section on its page. A page shows its category check boxes on the left and the groups of its
+  sections on the right, flowing from left to right.
+- The navigation shows under every page what it will import (*Walls 42 · Columns 18*, or *Not
+  imported*). A section that refuses the choices on *Import* brings its page to the front.
+- The floor section was split into *Heights and slab type* and *Finish types*.
+
+## Stage 25 - Compact pages, opening types on the page
+
+**Requirement.** The landscape dialog was wider than its content; the column family buttons sat
+far from their lists; the door and window types were still edited in a separate dialog, and the
+page showed a red line counting the codes without a type.
+
+**Decision.**
+
+- The category check boxes form a row at the top of every page (`SetPageTop`), the groups stand
+  below it. Every group is as wide as the widest group of all pages, so their right edges line
+  up; the dialog opens just wide enough for them and as high as its highest page
+  (`PagedSettingsForm.FitToPages`), within the screen.
+- *Load circular Family* and *Load square Family* sit right after their type lists.
+- `OpeningTypeMapForm` became `OpeningTypeMapEditor`, which builds two groups of the *Doors,
+  windows and openings* page: *Default heights* and *Door and window types* (the table and the
+  file buttons). Like the floor page, the choices are checked and stored with the dialog
+  (`OpeningSettingsSection.Confirm`, `Save`); when the chosen categories change the table lists
+  the codes of the new choice and keeps the types already given. The red count line was removed:
+  the table itself shows the codes without a type.
+
+## Stage 26 - Heights in the order of the site
+
+**Requirement.** The first try in Revit failed: floor types were refused with a wrong end cap.
+Then the heights were reconsidered: with the level at the finished floor the walls started 7 cm
+above the slab, and setting out, quantities and the +1 m line follow the order of the site:
+slab, walls on the slab, screed and finish between the walls.
+
+**Decision.**
+
+- Floor types get no end wrapping (`EndCapCondition.NoEndCap`, `OpeningWrappingCondition.None`),
+  which Revit requires for floors; `CreateSimpleCompoundStructure` makes wall-like structures.
+- The storey level is the **slab top**: the slab has no offset, screed and finish have their top
+  at level + build-up, the finished floor (`FloorBuildUpCalculator`). The old convention (level =
+  finished floor) was removed, not kept as an option.
+- Doors stand on the finished floor and sills are measured from it: `OpeningCreationRequestFactory`
+  raises them by the build-up (passed in `OpeningImportOptions.FinishedFloorMm`); an empty opening
+  without a sill starts at the slab, its top at the finished floor + height.
+- Finishes are drawn between the walls: `FloorInterpreter` warns about a finish reaching more than
+  5 mm into a wall footprint (`FinishUnderWall`).
+- Walls bound to a top level end under the slab above: Top Offset = − the thickest slab of the
+  drawing (`WallImportModule.SlabAboveMm`, `ElementPlacement.TopOffsetMm`), so wall quantities run
+  from slab to slab.
+
+After the second try in Revit (doors and wall tops right, but a 7 cm strip of wall under every
+door, and the slab thickness of a level known nowhere):
+
+- Under every door a rectangular wall opening runs from the level up to the door
+  (`OpeningCreationRequest.OpenBelowMm`, `RevitOpeningWriter.CutBelow`): a door family only cuts
+  the wall from its own bottom, on site the doorway is open down to the slab.
+- The slab of a level is not stored on the level (Revit has no such property, and a stored copy
+  could disagree with the model); it is read from the model. *Slab above* on the *General* page
+  (`LevelSettingsSection`, passed as `WallImportOptions`) takes the deepest floor of the top
+  level (`RevitFloorDepth`), else the thickest slab of the drawing. When the top level has a slab
+  over the wall, the wall is attached to it (`Wall.AddAttachment`, Attach Top), so it follows a
+  later change of that slab.
+
 ---
 
 # Part 3 - Class reference by need
@@ -559,11 +680,12 @@ the generated API reference.
 | `WallCreationRequestFactory` | Footprints → wall requests | `FromWallSolids`, `FromCenterLines`, `WallIdForIndex` |
 | `ColumnCreationRequestFactory` | Column sections → requests, classified | `FromColumnModels`: circular / rectangular (also rotated) / freeform |
 | `OpeningCreationRequestFactory` | Openings → requests with Revit type and host wall | `FromOpeningModels` |
+| `FloorCreationRequestFactory` | Checked slabs and finishes → requests with heights and layers | `FromInterpretation` |
 | `*CreationValidator` | Business rules before anything reaches a host | `Validate(request)` |
 | `OpeningTypeMap`, `OpeningTypeMapFile`, `OpeningTypeMapRows` | `TYPE` code → Revit type, from the UI or a file | `Resolve(category, code)`, `Read`, `Write`, `Build`, `Unmapped` |
-| `BuildingModelService` | Validate and forward to the host creators | `CreateWalls`, `CreateColumns`, `CreateOpenings(requests, hostWallIds)` |
-| `IWallCreator`, `IColumnCreator`, `IOpeningCreator` | Hosts are interchangeable | implemented by in-memory and Revit creators |
-| `InMemoryBuildingModel` and in-memory creators | Test the whole flow without Revit | `Walls`, `Columns`, `Openings` |
+| `BuildingModelService` | Validate and forward to the host creators | `CreateWalls`, `CreateColumns`, `CreateOpenings(requests, hostWallIds)`, `CreateFloors` |
+| `IWallCreator`, `IColumnCreator`, `IOpeningCreator`, `IFloorCreator` | Hosts are interchangeable | implemented by in-memory and Revit creators |
+| `InMemoryBuildingModel` and in-memory creators | Test the whole flow without Revit | `Walls`, `Columns`, `Openings`, `Floors` |
 | `ServiceCollectionExtensions` | Dependency injection registration | `AddDxfToRevitCore`, `AddDxfToRevitBuildingInMemory` |
 
 ## Revit decisions without the API (unit-tested)
@@ -571,25 +693,26 @@ the generated API reference.
 | Class | Why it exists | Important members |
 |-------|---------------|-------------------|
 | `LengthUnitConverter` | Millimetres ↔ Revit feet | `MmToFeet`, `FeetToMm` |
-| `WallCreateArgsMapper`, `ColumnCreateArgsMapper`, `PlacementCreateArgsMapper`, `OpeningCreateArgsMapper`, `RevitElementCreatePlanner` | The exact values sent to Revit, testable | `Map`, `PlanWall`, `PlanColumn` |
+| `WallCreateArgsMapper`, `ColumnCreateArgsMapper`, `PlacementCreateArgsMapper`, `OpeningCreateArgsMapper`, `FloorCreateArgsMapper`, `RevitElementCreatePlanner` | The exact values sent to Revit, testable | `Map`, `PlanWall`, `PlanColumn` |
 | `LevelMatchPlanner` | Level by name, else the lowest | `Plan(candidates, name, out error)` |
 | `WallTypeMatchPlanner`, `ColumnTypeMatchPlanner` | Type name → family with matching size → duplicate | `Plan(...)`, `BuildUniqueName(...)` |
 | `LibraryFileSearch`, `RoundColumnFamilyLocator` | Find family files, English metric first | `FindFirst`, `Find` |
 | `FreeformColumnFamilyNaming` | One family per shape | `FamilyName(outline)` |
 | `OpeningOrientationPlanner`, `OpeningOrientationConvention` | Door and window flips for any family, one convention per category | `NeedsFacingFlip`, `NeedsHandFlip`, `ConventionFor` |
 | `OpeningTypeKey` | Parse `Family::Type` keys | `TryParse`, `Format`, `Matches` |
+| `FloorTypeNaming` | One floor type per layers and template | `LayerName(type)`, `Name(layerName, templateName)` |
 
 ## Writing to Revit
 
 | Class | Why it exists | Important members |
 |-------|---------------|-------------------|
-| `IRevitDocumentContext`, `NullRevitDocumentContext` | Creators work with or without a document | `CreateBasicWall`, `CreateColumn`, `CreateOpening` |
+| `IRevitDocumentContext`, `NullRevitDocumentContext` | Creators work with or without a document | `CreateBasicWall`, `CreateColumn`, `CreateOpening`, `CreateFloor` |
 | `RevitApiDocumentContext` | Facade over the writers; runs the import batch and notifies its participants | the create methods, `BeginBatch(name)` |
-| `RevitWallWriter`, `RevitColumnWriter`, `RevitColumnSolidWriter`, `RevitOpeningWriter` | One writer per kind of element; the opening writer defers door and window flips to the end of the batch (`IRevitBatchParticipant`) | `Create`, `BeforeCommit` |
-| `RevitLevelResolver`, `RevitWallTypeResolver`, `RevitColumnTypeResolver`, `RevitOpeningTypeResolver` | Levels and types, created when missing, cached | `TryResolve`, `Resolve` |
+| `RevitWallWriter`, `RevitColumnWriter`, `RevitColumnSolidWriter`, `RevitOpeningWriter`, `RevitFloorWriter` | One writer per kind of element; the opening writer defers door and window flips to the end of the batch (`IRevitBatchParticipant`) | `Create`, `BeforeCommit` |
+| `RevitLevelResolver`, `RevitWallTypeResolver`, `RevitColumnTypeResolver`, `RevitOpeningTypeResolver`, `RevitFloorTypeResolver` | Levels and types, created when missing, cached | `TryResolve`, `Resolve` |
 | `RevitColumnPlacement` | Column level constraints | `TryApplyHeight` |
 | `RevitFreeformColumnFamilyBuilder` | Level-bound families for freeform sections | `GetOrCreate(profile, out error)` |
-| `RevitWallCreator`, `RevitColumnCreator`, `RevitOpeningCreator` | Building API → document context | `CreateWall`, `CreateColumn`, `CreateOpening` |
+| `RevitWallCreator`, `RevitColumnCreator`, `RevitOpeningCreator`, `RevitFloorCreator` | Building API → document context | `CreateWall`, `CreateColumn`, `CreateOpening`, `CreateFloor` |
 | `RevitImportBatch`, `RevitChangeScope`, `RevitBatchFailureHandler` | Fast, single-undo import that survives failing elements | `Regenerate`, `Commit`, `Start`, `PreprocessFailures` |
 | `RevitWarningLog`, `RevitWarningGroup` | Keeps the warnings Revit raises at commit, so overlaps (a drawing imported twice) reach the summary | `Add`, `Groups`, `RevitBatchResult.HasOverlaps` |
 | `IImportModule`, `ImportCoordinator`, `ImportModuleCatalog` | One kind of element per module; the flow, the settings check boxes and the summary work with any module | `Plan`, `Create`, `CountInDrawing`, `WithCommitOutcome` |
@@ -601,7 +724,8 @@ the generated API reference.
 | `DxfToRevitApplication` | Ribbon tab with themed icons | `OnStartup` |
 | `ImportDxfCommand` | The import: DXF → analysis → settings → requests → batch → summary | `Execute` |
 | `SettingsCommand`, `AboutCommand` | Settings without importing; about box | `Execute` |
-| `ImportSettingsForm` | Categories to import, levels, column modes, DXF summary | `IncludedCategoryKeys`, `SkipExisting`, `SelectedBaseLevelName`, … |
-| `OpeningTypeMapForm` | Map DXF codes to Revit types, default heights | right-click type menu, load/save file |
-| `ImportSettings`, `ImportSelectionSettings`, `ColumnImportSettings`, `OpeningImportSettings` | Remember choices for the Revit session; turn them into module options | `ToOptions()`, `CreateRegistry()` |
-| `IImportSettingsSection`, `LevelSettingsSection`, `ColumnSettingsSection`, `OpeningSettingsSection` | One part of the settings dialog each; the dialog arranges them | `CreateControls`, `Refresh`, `Confirm`, `Save` |
+| `ImportSettingsForm` | Categories to import, levels, column modes, DXF summary, one page per kind of element | `IncludedCategoryKeys`, `SkipExisting`, `SelectedBaseLevelName`, … |
+| `PagedSettingsForm`, `SettingsNavigationButton`, `SettingsTheme`, `ImportSettingsPage` | Dialog frame with page navigation, no Revit dependency; the pages and their categories | `AddPage`, `SetPageTop`, `AddToPage`, `ShowPage` |
+| `OpeningTypeMapEditor` | Map DXF codes to Revit types, default heights, on the doors and windows page | right-click type menu, load/save file, `TryReadMap` |
+| `ImportSettings`, `ImportSelectionSettings`, `ColumnImportSettings`, `OpeningImportSettings`, `FloorImportSettings` | Remember choices for the Revit session; turn them into module options | `ToOptions()`, `CreateRegistry()` |
+| `IImportSettingsSection`, `LevelSettingsSection`, `ColumnSettingsSection`, `FloorSettingsSection`, `OpeningSettingsSection` | One part of the settings dialog each; the dialog arranges them | `CreateControls`, `Refresh`, `Confirm`, `Save` |

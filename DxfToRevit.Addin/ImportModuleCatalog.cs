@@ -1,11 +1,13 @@
 using DxfToRevit.Addin.Settings;
 using DxfToRevit.Core.Columns;
 using DxfToRevit.Core.Dxf;
+using DxfToRevit.Core.Floors;
 using DxfToRevit.Core.Import;
 using DxfToRevit.Core.Openings;
 using DxfToRevit.Core.Walls;
 using DxfToRevit.Revit.Columns;
 using DxfToRevit.Revit.Common;
+using DxfToRevit.Revit.Floors;
 using DxfToRevit.Revit.Openings;
 using DxfToRevit.Revit.Walls;
 
@@ -25,11 +27,13 @@ internal static class ImportModuleCatalog
         var service = new BuildingModelService(
             new RevitWallCreator(context),
             new RevitColumnCreator(context),
-            openingCreator: new RevitOpeningCreator(context));
+            openingCreator: new RevitOpeningCreator(context),
+            floorCreator: new RevitFloorCreator(context));
 
         return new IImportModule[]
         {
             new WallImportModule(service),
+            new FloorImportModule(service),
             new ColumnImportModule(service),
             new OpeningImportModule(service)
         };
@@ -45,6 +49,8 @@ internal static class ImportModuleCatalog
         new IImportSettingsSection[]
         {
             new ColumnSettingsSection(settings.Columns),
+            new FloorSettingsSection(settings.Floors,
+                drawing is null ? Array.Empty<string>() : FloorImportModule.FinishCodes(drawing)),
             new OpeningSettingsSection(settings.Openings,
                 drawing is null ? Array.Empty<OpeningCodeUsage>() : OpeningCodeSummary.Build(drawing.Analysis.Openings))
         };
@@ -55,7 +61,8 @@ internal static class ImportModuleCatalog
     {
         var options = new ImportBag();
         options.Set(settings.Columns.ToOptions());
-        options.Set(settings.Openings.ToOptions());
+        options.Set(settings.Openings.ToOptions(settings.Floors.BuildUpDepthCm * 10.0));
+        options.Set(settings.Floors.ToOptions());
         return options;
     }
 

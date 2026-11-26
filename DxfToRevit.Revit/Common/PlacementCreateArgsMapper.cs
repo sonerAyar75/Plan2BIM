@@ -38,6 +38,7 @@ public sealed class PlacementCreateArgsMapper
             baseOffsetFeet: LengthUnitConverter.MmToFeet(baseMm),
             heightMm: heightMm,
             baseOffsetMm: baseMm,
-            topLevelName: placement.TopLevelName);
+            topLevelName: placement.TopLevelName,
+            topOffsetFeet: LengthUnitConverter.MmToFeet(placement.TopOffsetMm));
     }
 }

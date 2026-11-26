@@ -8,18 +8,32 @@ namespace DxfToRevit.Core.Openings;
 /// from the type map, links each opening to the request id of its host wall and applies the
 /// session's level.
 /// </summary>
+/// <remarks>
+/// The level is the slab top and the finished floor lies <c>finishedFloorMm</c> above it. Doors
+/// stand on the finished floor and window sills are measured from it, so both are raised by that
+/// height. An empty opening without a sill is a passage: it starts at the slab, where the screed
+/// runs through, and keeps its height above the finished floor.
+/// </remarks>
 public sealed class OpeningCreationRequestFactory
 {
     private readonly ImportSessionOptions _session;
     private readonly OpeningTypeMap _typeMap;
+    private readonly double _finishedFloorMm;
 
     /// <summary>Creates the factory.</summary>
     /// <param name="session">Import policy (base level); default options when <c>null</c>.</param>
     /// <param name="typeMap">Type code → Revit type map; empty when <c>null</c>.</param>
-    public OpeningCreationRequestFactory(ImportSessionOptions? session = null, OpeningTypeMap? typeMap = null)
+    /// <param name="finishedFloorMm">Height of the finished floor above the level, in millimetres (0 or more).</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="finishedFloorMm"/> is negative or not a number.</exception>
+    public OpeningCreationRequestFactory(
+        ImportSessionOptions? session = null, OpeningTypeMap? typeMap = null, double finishedFloorMm = 0)
     {
+        if (!(finishedFloorMm >= 0))
+            throw new ArgumentOutOfRangeException(nameof(finishedFloorMm));
+
         _session = session ?? new ImportSessionOptions();
         _typeMap = typeMap ?? OpeningTypeMap.Empty;
+        _finishedFloorMm = finishedFloorMm;
     }
 
     /// <summary>Creates one request per opening.</summary>
@@ -39,6 +53,7 @@ public sealed class OpeningCreationRequestFactory
             string? typeKey = def.CreationMode == OpeningCreationMode.HostedFamily
                 ? _typeMap.Resolve(def.Category, o.Attributes.TypeCode)
                 : null;
+            (double sillMm, double heightMm) = Heights(def.Category, o.Attributes);
 
             return new OpeningCreationRequest(
                 id: o.Id,
@@ -50,11 +65,21 @@ public sealed class OpeningCreationRequestFactory
                 locationMm: o.Placement.CenterOnWallMm,
                 wallDirection: o.Placement.WallDirection,
                 widthMm: o.Placement.WidthMm,
-                heightMm: o.Attributes.HeightMm,
-                sillHeightMm: o.Attributes.SillHeightMm,
+                heightMm: heightMm,
+                sillHeightMm: sillMm,
                 handing: o.Handing,
                 placement: placement,
-                sourceHandle: o.Marker.Handle);
+                sourceHandle: o.Marker.Handle,
+                openBelowMm: def.Category == OpeningCategory.Door ? sillMm : 0);
         }).ToList();
+    }
+
+    /// <summary>Sill above the level and height of an opening, from its heights above the finished floor.</summary>
+    private (double SillMm, double HeightMm) Heights(OpeningCategory category, OpeningAttributes attributes)
+    {
+        if (category == OpeningCategory.EmptyOpening && attributes.SillHeightMm <= 0)
+            return (0, attributes.HeightMm + _finishedFloorMm);
+
+        return (attributes.SillHeightMm + _finishedFloorMm, attributes.HeightMm);
     }
 }

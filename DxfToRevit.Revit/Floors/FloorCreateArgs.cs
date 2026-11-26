@@ -1,0 +1,22 @@
+using DxfToRevit.Core.Floors;
+
+namespace DxfToRevit.Revit.Floors;
+
+/// <summary>A floor request converted to Revit units (feet), ready for the writer.</summary>
+/// <param name="RequestId">Request identifier.</param>
+/// <param name="IsStructural">Whether the floor is structural.</param>
+/// <param name="LevelName">Level name, or <c>null</c> for the lowest level.</param>
+/// <param name="TopOffsetFeet">Offset of the floor top from the level (feet).</param>
+/// <param name="Outer">Edges of the outer outline.</param>
+/// <param name="Holes">Edges of each hole.</param>
+/// <param name="Type">Floor type in millimetres.</param>
+/// <param name="LayerName">Layer part of the name of its floor type (see <see cref="FloorTypeNaming"/>).</param>
+public sealed record FloorCreateArgs(
+    string RequestId,
+    bool IsStructural,
+    string? LevelName,
+    double TopOffsetFeet,
+    IReadOnlyList<FloorCurveArgs> Outer,
+    IReadOnlyList<IReadOnlyList<FloorCurveArgs>> Holes,
+    FloorTypeProperties Type,
+    string LayerName);

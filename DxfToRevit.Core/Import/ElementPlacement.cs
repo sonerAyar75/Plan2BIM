@@ -24,17 +24,25 @@ public sealed class ElementPlacement
     /// </summary>
     public double? HeightMm { get; }
 
+    /// <summary>
+    /// Offset of the top from the top level, in millimetres (Revit's Top Offset); used only with a
+    /// top level. Walls end below the slab of the level above with a negative offset.
+    /// </summary>
+    public double TopOffsetMm { get; }
+
     /// <summary>Creates a placement.</summary>
     /// <param name="levelName">Base level name, or <c>null</c> for the host default.</param>
     /// <param name="baseOffsetMm">Base offset in millimetres.</param>
     /// <param name="heightMm">Unconnected height in millimetres; must be positive when given.</param>
     /// <param name="topLevelName">Top level name; blank values are treated as "Unconnected".</param>
+    /// <param name="topOffsetMm">Offset of the top from the top level, in millimetres.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="heightMm"/> is zero or negative.</exception>
     public ElementPlacement(
         string? levelName = null,
         double baseOffsetMm = 0,
         double? heightMm = null,
-        string? topLevelName = null)
+        string? topLevelName = null,
+        double topOffsetMm = 0)
     {
         if (heightMm is <= 0)
             throw new ArgumentOutOfRangeException(nameof(heightMm));
@@ -46,5 +54,6 @@ public sealed class ElementPlacement
         TopLevelName = topLevelName;
         BaseOffsetMm = baseOffsetMm;
         HeightMm = heightMm;
+        TopOffsetMm = topOffsetMm;
     }
 }

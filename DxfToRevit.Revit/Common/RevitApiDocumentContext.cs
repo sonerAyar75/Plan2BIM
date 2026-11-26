@@ -1,7 +1,9 @@
 using DxfToRevit.Core.Columns;
+using DxfToRevit.Core.Floors;
 using DxfToRevit.Core.Openings;
 using DxfToRevit.Core.Walls;
 using DxfToRevit.Revit.Columns;
+using DxfToRevit.Revit.Floors;
 using DxfToRevit.Revit.Openings;
 using DxfToRevit.Revit.Walls;
 #if REVIT_API_AVAILABLE
@@ -12,7 +14,8 @@ namespace DxfToRevit.Revit.Common;
 
 /// <summary>
 /// <see cref="IRevitDocumentContext"/> bound to a real Revit document: a facade over one writer per
-/// kind of element (<c>RevitWallWriter</c>, <c>RevitColumnWriter</c>, <c>RevitOpeningWriter</c>),
+/// kind of element (<c>RevitWallWriter</c>, <c>RevitColumnWriter</c>, <c>RevitOpeningWriter</c>,
+/// <c>RevitFloorWriter</c>),
 /// which share the level resolver of the document. It also runs the import batch
 /// (<c>BeginBatch</c>) and lets writers defer work to the end of it.
 /// </summary>
@@ -24,12 +27,14 @@ public sealed class RevitApiDocumentContext : IRevitDocumentContext
 {
     private readonly RevitElementCreatePlanner _planner = new();
     private readonly OpeningCreateArgsMapper _openingMapper = new();
+    private readonly FloorCreateArgsMapper _floorMapper = new();
 
 #if REVIT_API_AVAILABLE
     private readonly Autodesk.Revit.DB.Document _document;
     private readonly RevitWallWriter _walls;
     private readonly RevitColumnWriter _columns;
     private readonly RevitOpeningWriter _openings;
+    private readonly RevitFloorWriter _floors;
     private readonly IReadOnlyList<IRevitBatchParticipant> _batchParticipants;
     private RevitImportBatch? _batch;
 
@@ -47,6 +52,7 @@ public sealed class RevitApiDocumentContext : IRevitDocumentContext
             new RevitColumnSolidWriter(document, levels));
         _openings = new RevitOpeningWriter(document, _openingMapper, levels, new RevitOpeningTypeResolver(document),
             orientationPlanner ?? new OpeningOrientationPlanner());
+        _floors = new RevitFloorWriter(document, _floorMapper, levels, new RevitFloorTypeResolver(document));
         _batchParticipants = new IRevitBatchParticipant[] { _openings };
     }
 
@@ -122,6 +128,15 @@ public sealed class RevitApiDocumentContext : IRevitDocumentContext
             ? _openings.Create(request, hostWallElementId)
             : OpeningCreationResult.Fail(request.Id, "Revit Document is not available or is read-only.");
     }
+
+    /// <inheritdoc />
+    public FloorCreationResult CreateFloor(FloorCreationRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return IsAvailable
+            ? _floors.Create(request)
+            : FloorCreationResult.Fail(request.Id, "Revit Document is not available or is read-only.");
+    }
 #else
     /// <summary>Stub constructor used when the Revit API is not available; the context is never available.</summary>
     /// <param name="document">Ignored.</param>
@@ -189,6 +204,19 @@ public sealed class RevitApiDocumentContext : IRevitDocumentContext
         {
             return OpeningCreationResult.Fail(request.Id, ex.Message);
         }
+    }
+
+    /// <summary>Fails and reports the planned floor values (no Revit API in this build).</summary>
+    /// <param name="request">Floor request.</param>
+    public FloorCreationResult CreateFloor(FloorCreationRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        FloorCreateArgs args = _floorMapper.Map(request);
+        return FloorCreationResult.Fail(
+            request.Id,
+            "No REVIT_API_AVAILABLE. " +
+            $"Planned floor: Type={args.LayerName}, Level={args.LevelName ?? "(default)"}, " +
+            $"Offset={args.TopOffsetFeet:F4} ft, Edges={args.Outer.Count}, Holes={args.Holes.Count}.");
     }
 #endif
 }

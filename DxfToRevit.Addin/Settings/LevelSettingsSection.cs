@@ -1,12 +1,14 @@
 using Autodesk.Revit.DB;
 using Control = System.Windows.Forms.Control;
+using DxfToRevit.Revit.Floors;
 using System.Windows.Forms;
 
 namespace DxfToRevit.Addin.Settings;
 
 /// <summary>
 /// The "Import Level" section: base level, top constraint (a level above the base, or
-/// <c>Unconnected</c>) and the unconnected height. Shared by every module.
+/// <c>Unconnected</c>), the unconnected height and the slab above, under which walls bound to the
+/// top level end. Shared by every module.
 /// </summary>
 internal sealed class LevelSettingsSection : IImportSettingsSection
 {
@@ -24,7 +26,39 @@ internal sealed class LevelSettingsSection : IImportSettingsSection
         Width = 120
     };
 
+    private readonly NumericUpDown _slabAbove = new()
+    {
+        Minimum = 0,
+        Maximum = 200,
+        Increment = 1,
+        DecimalPlaces = 1,
+        Width = 120
+    };
+
+    private readonly Label _slabSource = new()
+    {
+        AutoSize = true,
+        ForeColor = System.Drawing.SystemColors.GrayText,
+        Anchor = AnchorStyles.Left,
+        Margin = new Padding(6, 7, 3, 3)
+    };
+
     private readonly List<LevelItem> _availableLevels = new();
+    private readonly double? _drawingSlabMm;
+    private Document? _document;
+
+    /// <summary>Creates the section.</summary>
+    /// <param name="drawingSlabMm">Thickest slab of the DXF in millimetres, used as the slab above when the model has none there.</param>
+    public LevelSettingsSection(double? drawingSlabMm = null)
+    {
+        _drawingSlabMm = drawingSlabMm is > 0 ? drawingSlabMm : null;
+    }
+
+    /// <summary>
+    /// Thickness of the slab of the top level in millimetres: walls bound to the top level end
+    /// under it. <c>null</c> when the top constraint is Unconnected.
+    /// </summary>
+    public double? SlabAboveMm => SelectedTopLevelName is null ? null : (double)_slabAbove.Value * 10.0;
 
     /// <summary>Selected base level name.</summary>
     public string? SelectedBaseLevelName => (_baseLevels.SelectedItem as LevelItem)?.Name;
@@ -34,6 +68,9 @@ internal sealed class LevelSettingsSection : IImportSettingsSection
 
     /// <summary>Unconnected height in millimetres (used when no top level is selected).</summary>
     public double UnconnectedHeightMm => (double)_unconnectedHeight.Value;
+
+    /// <inheritdoc />
+    public ImportSettingsPage Page => ImportSettingsPage.General;
 
     /// <inheritdoc />
     public IReadOnlyList<Control> CreateControls(ImportSettingsContext context)
@@ -50,11 +87,15 @@ internal sealed class LevelSettingsSection : IImportSettingsSection
         var layout = new TableLayoutPanel
         {
             ColumnCount = 2,
-            RowCount = 3,
+            RowCount = 4,
             AutoSize = true,
             Dock = DockStyle.Fill,
             AutoSizeMode = AutoSizeMode.GrowAndShrink
         };
+
+        var slabRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
+        slabRow.Controls.Add(_slabAbove);
+        slabRow.Controls.Add(_slabSource);
 
         layout.Controls.Add(Caption("Base Level:"), 0, 0);
         layout.Controls.Add(_baseLevels, 1, 0);
@@ -62,8 +103,11 @@ internal sealed class LevelSettingsSection : IImportSettingsSection
         layout.Controls.Add(_topLevels, 1, 1);
         layout.Controls.Add(Caption("Unconnected Height (mm):"), 0, 2);
         layout.Controls.Add(_unconnectedHeight, 1, 2);
+        layout.Controls.Add(Caption("Slab above (cm):"), 0, 3);
+        layout.Controls.Add(slabRow, 1, 3);
         group.Controls.Add(layout);
 
+        _document = context.Document;
         PopulateLevels(context.Document);
 
         _baseLevels.SelectedIndexChanged += (_, _) =>
@@ -105,8 +149,28 @@ internal sealed class LevelSettingsSection : IImportSettingsSection
     private static Label Caption(string text) =>
         new() { Text = text, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 7, 10, 3) };
 
-    /// <summary>Height is editable only when Top Constraint is Unconnected.</summary>
-    private void UpdateEnabledState() => _unconnectedHeight.Enabled = SelectedTopLevelName is null;
+    /// <summary>
+    /// The height is editable only when Top Constraint is Unconnected, the slab above only with a
+    /// top level; the slab above is read from the floors of that level, or else from the DXF.
+    /// </summary>
+    private void UpdateEnabledState()
+    {
+        string? top = SelectedTopLevelName;
+        _unconnectedHeight.Enabled = top is null;
+        _slabAbove.Enabled = top is not null;
+        if (top is null)
+        {
+            _slabSource.Text = "with a top level";
+            return;
+        }
+
+        double? fromModel = _document is null ? null : RevitFloorDepth.DeepestBelowLevelMm(_document, top);
+        double slabMm = fromModel ?? _drawingSlabMm ?? 0;
+        _slabAbove.Value = Math.Min(_slabAbove.Maximum, Math.Max(_slabAbove.Minimum, (decimal)(slabMm / 10.0)));
+        _slabSource.Text = fromModel is not null
+            ? $"from the floors of {top}; walls are attached to them"
+            : _drawingSlabMm is not null ? "from the slabs of this DXF" : "no slab in the model or the DXF";
+    }
 
     /// <summary>Fills the base level list (sorted by elevation) and selects the lowest level.</summary>
     private void PopulateLevels(Document document)
