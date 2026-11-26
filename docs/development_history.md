@@ -630,7 +630,9 @@ describe them; `RevitRoomHost` draws the separation lines in a floor plan view, 
 `NewRooms2` and reads their outlines at the wall faces, `InMemoryRoomHost` stands in for tests.
 The room finishes are worked out in `Create`, not `Plan`, as the rooms only exist once the walls
 do; to see the columns too, the floor module now runs after them (order 250). Each room gets a
-finish floor (`RF-<room id>`) and its name, *Floor Finish* and *Base Offset* (the finished floor).
+finish floor (`RF-<room id>`), its name and its *Floor Finish*. The first try in Revit set the
+room base at the finished floor too; the rooms had no area, as the template level computes rooms at
+height 0 ("Room's lower offset is above the Computation Height"), so the room base stays at the level.
 
 ---
 

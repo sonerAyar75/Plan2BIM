@@ -177,7 +177,7 @@ public sealed class FloorImportModuleTests
         FloorCreationRequest living = model.Floors.Single(f => f.Request.Id == "RF-101").Request;
         Assert.Equal(("CARPET", 80.0), (living.Type.FinishCode, living.TopOffsetMm));
         Assert.Equal(25_000_000, living.Boundary.Area, 3);
-        Assert.Equal(new RoomDescription("Kitchen", "TILE", 80), rooms.Descriptions["102"]);
+        Assert.Equal(new RoomDescription("Kitchen", "TILE"), rooms.Descriptions["102"]);
         Assert.False(rooms.Descriptions.ContainsKey("103")); // keeps its drawn finish
         Assert.Equal("Level 1", rooms.LevelName);
         Assert.Single(rooms.Separations);

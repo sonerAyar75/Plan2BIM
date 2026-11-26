@@ -115,7 +115,7 @@ public sealed class FloorImportModule : IImportModule
         if (finishes && interpretation.RoomFinishes.Count > 0)
         {
             _roomWork = new RoomFinishWork(
-                interpretation, read.Finishes, factory, context.Session.BaseLevelName, options.BuildUpDepthMm,
+                interpretation, read.Finishes, factory, context.Session.BaseLevelName,
                 context.SkipExisting ? context.Existing : null);
             roomFinishes = interpretation.RoomFinishes.Count;
         }
@@ -140,8 +140,8 @@ public sealed class FloorImportModule : IImportModule
     /// <remarks>
     /// After the drawn floors, room labels are laid over their rooms: the host places the rooms of
     /// the level (the walls are in the model by now), <see cref="RoomFinishMatcher"/> gives them
-    /// their labels, and each room gets a finish floor over its outline, its name, its floor finish
-    /// and its base at the finished floor.
+    /// their labels, and each room gets a finish floor over its outline, its name and its floor
+    /// finish.
     /// </remarks>
     public ImportModuleResult Create(ImportBag shared)
     {
@@ -191,7 +191,7 @@ public sealed class FloorImportModule : IImportModule
                 continue;
 
             string? note = _rooms.DescribeRoom(assignment.Room.Id, new RoomDescription(
-                assignment.RoomName, assignment.Finish.Label.Code, work.FinishedFloorMm));
+                assignment.RoomName, assignment.Finish.Label.Code));
             if (note is not null)
                 notes.Add($"Room {assignment.Room.Id}: {note}");
         }
@@ -214,7 +214,6 @@ public sealed class FloorImportModule : IImportModule
         IReadOnlyList<FloorFinishModel> DrawnFinishes,
         FloorCreationRequestFactory Factory,
         string? LevelName,
-        double FinishedFloorMm,
         ExistingElementMatcher? Existing);
 
     /// <summary>The import category of a floor kind.</summary>

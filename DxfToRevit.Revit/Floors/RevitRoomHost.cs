@@ -89,8 +89,6 @@ internal sealed class RevitRoomHost : IRoomHost
                 failed.Add("name");
             if (!Set(room, BuiltInParameter.ROOM_FINISH_FLOOR, description.FinishCode))
                 failed.Add("floor finish");
-            if (!Set(room, BuiltInParameter.ROOM_LOWER_OFFSET, LengthUnitConverter.MmToFeet(description.FinishedFloorMm)))
-                failed.Add("base offset");
             scope.Commit();
             return failed.Count == 0 ? null : $"could not set its {string.Join(", ", failed)}.";
         }
@@ -233,13 +231,6 @@ internal sealed class RevitRoomHost : IRoomHost
 
     /// <summary>Sets a parameter; <c>false</c> when the room has no such writable parameter.</summary>
     private static bool Set(Room room, BuiltInParameter id, string value)
-    {
-        Parameter? parameter = room.get_Parameter(id);
-        return parameter is { IsReadOnly: false } && parameter.Set(value);
-    }
-
-    /// <summary>Sets a length parameter; <c>false</c> when the room has no such writable parameter.</summary>
-    private static bool Set(Room room, BuiltInParameter id, double value)
     {
         Parameter? parameter = room.get_Parameter(id);
         return parameter is { IsReadOnly: false } && parameter.Set(value);

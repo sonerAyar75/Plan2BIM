@@ -94,8 +94,10 @@ In the import (`FloorImportModule.Create`, after the walls and columns):
    `RF-<room id>`), at the finished floor, with the type of the label's code; a finish already in
    the model is not created again.
 4. A room whose finish is in the model is described (`IRoomHost.DescribeRoom`): its name (the
-   label text, when not empty), *Floor Finish* (the code) and *Base Offset* (the finished floor, so
-   room heights and volumes start there).
+   label text, when not empty) and *Floor Finish* (the code). Its base stays at the level: a
+   *Base Offset* above the *Computation Height* of the level (0 in many templates) makes Revit
+   refuse the room ("Room's lower offset is above the Computation Height"), which then shows no
+   area.
 
 The summary shows a *Room finishes* section (rooms on the level, placed now, separation lines,
 rooms given a finish) and the room issues. Still to come: thresholds under doors and the settings.

@@ -15,7 +15,7 @@ public interface IRoomHost
     /// <param name="separations">Lines that close rooms where there is no wall.</param>
     RoomPlacement PlaceRooms(string? levelName, IReadOnlyList<RoomSeparationLine> separations);
 
-    /// <summary>Gives a room its name, its floor finish and its base at the finished floor.</summary>
+    /// <summary>Gives a room its name and its floor finish.</summary>
     /// <param name="roomId">Host identifier of the room (<see cref="RoomOutline.Id"/>).</param>
     /// <param name="description">What to write.</param>
     /// <returns>A note when something could not be written; <c>null</c> otherwise.</returns>
@@ -36,5 +36,8 @@ public sealed record RoomPlacement(
 /// <summary>What a room is given by its label.</summary>
 /// <param name="Name">Room name; an empty name keeps the room's own name.</param>
 /// <param name="FinishCode">Floor finish code (Revit's <c>Floor Finish</c>).</param>
-/// <param name="FinishedFloorMm">Height of the finished floor above the level: the base of the room.</param>
-public sealed record RoomDescription(string Name, string FinishCode, double FinishedFloorMm);
+/// <remarks>
+/// The base of the room stays at the level: a base offset above the computation height of the
+/// level (often 0) makes Revit refuse the room, which then has no area.
+/// </remarks>
+public sealed record RoomDescription(string Name, string FinishCode);
