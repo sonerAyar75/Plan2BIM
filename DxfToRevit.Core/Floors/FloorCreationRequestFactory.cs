@@ -71,6 +71,23 @@ public sealed class FloorCreationRequestFactory
         }).ToList();
     }
 
+    /// <summary>
+    /// The threshold requests of doorways: the doorway at the finished floor, with a threshold
+    /// type of the finish's code (<see cref="FloorTypeProperties.Threshold"/>). Ids are
+    /// <c>TH-&lt;opening id&gt;</c>.
+    /// </summary>
+    /// <param name="thresholds">Doorways with their finish code and build-up.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="thresholds"/> is <c>null</c>.</exception>
+    public IReadOnlyList<FloorCreationRequest> FromThresholds(
+        IEnumerable<(ThresholdModel Doorway, string Code, FloorBuildUp BuildUp)> thresholds)
+    {
+        ArgumentNullException.ThrowIfNull(thresholds);
+        return thresholds.Select(t => new FloorCreationRequest(
+            $"TH-{t.Doorway.OpeningId}", FloorLayerKind.Finish, t.Doorway.Boundary,
+            FloorTypeProperties.Threshold(_options.FinishTypeMap.Resolve(t.Code), t.Code, t.BuildUp),
+            _session.BaseLevelName, _buildUp.FinishTopOffsetMm, "threshold", t.Doorway.Handle)).ToList();
+    }
+
     /// <summary>Request id of the finish of a room.</summary>
     /// <param name="roomId">Host identifier of the room.</param>
     public static string RoomFinishId(string roomId) => $"RF-{roomId}";

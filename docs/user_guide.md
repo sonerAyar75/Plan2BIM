@@ -84,6 +84,10 @@ on `ROOM-SEPARATION`; it is drawn in the floor plan view of the level. A room wi
 outline keeps it, so draw complex rooms, or rooms with a special part, as outlines. The walls must
 be in the model or imported at the same time.
 
+Every door and passage gets a **threshold**: screed and finish in the doorway, with the finish of
+the room the door opens into. Thresholds have a type of their own (*Threshold CARPET 20 mm + …*),
+so to make them all marble, select one in Revit, *Select All Instances* and change the type.
+
 - The model follows the order of the site: slab, walls on the slab, then screed and finish
   between the walls. The storey level is the **top of the slab**; the finished floor lies the
   *storey build-up* (default 7 cm) above it. The screed fills the build-up under each finish

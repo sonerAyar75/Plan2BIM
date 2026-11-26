@@ -642,6 +642,12 @@ Also in this stage:
 - Default door and window types: two lists under the type table set the `*` rows of the map
   (`OpeningTypeMap.DefaultOf`, `WithDefault`), kept in step with the *(no TYPE)* rows.
 
+Step 3, thresholds: `ThresholdPlanner` finds the doorways of doors and passages (width × wall
+thickness) and takes the finish of the room the leaf opens into, else the other side, or one fixed
+finish (`FloorImportOptions.ThresholdCode`). Each is a floor of its own with a threshold type
+(`FloorTypeProperties.Threshold`, named `Threshold ...`), so all thresholds can be turned into
+marble in Revit at once, as decided.
+
 ---
 
 # Part 3 - Class reference by need

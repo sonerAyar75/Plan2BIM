@@ -66,6 +66,8 @@ public sealed class FloorMappingTests
         Assert.Equal("Slab 125 mm", FloorTypeNaming.LayerName(FloorTypeProperties.Slab(null, 125)));
         Assert.Equal("CARPET 20 mm + screed 50 mm", FloorTypeNaming.LayerName(carpet));
         Assert.Equal("STONE 70 mm", FloorTypeNaming.LayerName(stone));
+        Assert.Equal("Threshold CARPET 20 mm + screed 50 mm", FloorTypeNaming.LayerName(
+            FloorTypeProperties.Threshold(null, "CARPET", new FloorBuildUpCalculator(70).ForFinish(20))));
         Assert.Equal("Slab 150 mm (Generic 300mm)", FloorTypeNaming.Name("Slab 150 mm", "Generic 300mm"));
         Assert.Equal("Slab 150 mm (A-B)", FloorTypeNaming.Name("Slab 150 mm", "A:B"));
     }

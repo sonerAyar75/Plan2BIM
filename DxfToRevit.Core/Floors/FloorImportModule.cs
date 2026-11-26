@@ -1,5 +1,6 @@
 using DxfToRevit.Core.Dxf;
 using DxfToRevit.Core.Import;
+using netDxf;
 
 namespace DxfToRevit.Core.Floors;
 
@@ -110,20 +111,31 @@ public sealed class FloorImportModule : IImportModule
             .Where(r => r.Kind == FloorLayerKind.Slab ? slabs : finishes)
             .ToList();
 
-        // The rooms are only known once the walls are in the model: room finishes are worked out in Create.
-        int roomFinishes = 0;
-        if (finishes && interpretation.RoomFinishes.Count > 0)
+        // The rooms are only known once the walls are in the model: room finishes and the thresholds
+        // that take their finish are worked out in Create.
+        int later = 0;
+        if (finishes)
         {
+            IReadOnlyList<ThresholdModel> doorways = options.CreateThresholds
+                ? new ThresholdPlanner().Doorways(
+                    context.Drawing.Analysis.Openings,
+                    context.IsIncluded(ImportCategories.Doors),
+                    context.IsIncluded(ImportCategories.EmptyOpenings))
+                : Array.Empty<ThresholdModel>();
             _roomWork = new RoomFinishWork(
                 interpretation, read.Finishes, factory, context.Session.BaseLevelName,
-                context.SkipExisting ? context.Existing : null);
-            roomFinishes = interpretation.RoomFinishes.Count;
+                context.SkipExisting ? context.Existing : null, doorways,
+                new FloorBuildUpCalculator(options.BuildUpDepthMm, options.MinScreedMm),
+                string.IsNullOrWhiteSpace(options.ThresholdCode)
+                    ? null
+                    : (options.ThresholdCode.Trim().ToUpperInvariant(), options.ThresholdThicknessMm));
+            later = interpretation.RoomFinishes.Count + doorways.Count;
         }
 
         if (!context.SkipExisting)
         {
             _toCreate = requests;
-            return new ImportModulePlan(requests.Count + roomFinishes, new Dictionary<ImportCategory, int>());
+            return new ImportModulePlan(requests.Count + later, new Dictionary<ImportCategory, int>());
         }
 
         ExistingSplit<FloorCreationRequest> split =
@@ -133,7 +145,7 @@ public sealed class FloorImportModule : IImportModule
             .Where(r => split.Existing.ContainsKey(r.Id))
             .GroupBy(r => CategoryOf(r.Kind))
             .ToDictionary(g => g.Key, g => g.Count());
-        return new ImportModulePlan(_toCreate.Count + (_roomWork?.Interpretation.RoomFinishes.Count ?? 0), skipped);
+        return new ImportModulePlan(_toCreate.Count + later, skipped);
     }
 
     /// <inheritdoc />
@@ -141,28 +153,37 @@ public sealed class FloorImportModule : IImportModule
     /// After the drawn floors, room labels are laid over their rooms: the host places the rooms of
     /// the level (the walls are in the model by now), <see cref="RoomFinishMatcher"/> gives them
     /// their labels, and each room gets a finish floor over its outline, its name and its floor
-    /// finish.
+    /// finish. Then the doorways get their thresholds (<see cref="ThresholdPlanner"/>).
     /// </remarks>
     public ImportModuleResult Create(ImportBag shared)
     {
         var results = new List<FloorCreationResult>(_service.CreateFloors(_toCreate));
         var sections = new List<ImportReportSection>(_sections);
         if (_roomWork is not null)
-            CreateRoomFinishes(_roomWork, results, sections);
+        {
+            IReadOnlyList<RoomFinishAssignment> rooms = _roomWork.Interpretation.RoomFinishes.Count > 0
+                ? CreateRoomFinishes(_roomWork, results, sections)
+                : Array.Empty<RoomFinishAssignment>();
+            CreateThresholds(_roomWork, rooms, results, sections);
+        }
 
         return new ImportModuleResult(Name, NoteTitle, _included,
             results.Select(r => new ImportEntry(r.RequestId, r.Success, r.HostElementId, r.Message)).ToList(),
             sections);
     }
 
-    /// <summary>Places the rooms, matches the labels and creates the finish floors of the rooms.</summary>
-    private void CreateRoomFinishes(RoomFinishWork work, List<FloorCreationResult> results, List<ImportReportSection> sections)
+    /// <summary>
+    /// Places the rooms, matches the labels and creates the finish floors of the rooms; returns the
+    /// rooms that have a finish now.
+    /// </summary>
+    private IReadOnlyList<RoomFinishAssignment> CreateRoomFinishes(
+        RoomFinishWork work, List<FloorCreationResult> results, List<ImportReportSection> sections)
     {
         if (_rooms is null)
         {
             sections.Add(new ImportReportSection("Room finishes", work.Interpretation.RoomFinishes.Count,
                 new[] { "Rooms are not available here; the room labels were not used." }, IsError: true));
-            return;
+            return Array.Empty<RoomFinishAssignment>();
         }
 
         RoomPlacement placement = _rooms.PlaceRooms(work.LevelName, work.Interpretation.Separations);
@@ -206,15 +227,79 @@ public sealed class FloorImportModule : IImportModule
         lines.AddRange(notes);
         sections.Add(new ImportReportSection("Room finishes", match.Assignments.Count, lines, IsError: false));
         sections.AddRange(IssueSections(match.Issues).Select(s => s with { Title = "Room " + s.Title.ToLowerInvariant() }));
+        return match.Assignments.Where(a => finished.Contains(FloorCreationRequestFactory.RoomFinishId(a.Room.Id))).ToList();
     }
 
-    /// <summary>What <see cref="Plan"/> prepared for the room finishes, used in <see cref="Create"/>.</summary>
+    /// <summary>
+    /// Creates the thresholds of the doorways: each takes the fixed threshold finish, or the finish
+    /// of the room on its swing side (a drawn finish or a room given one by its label), or of the
+    /// other side. Doorways without a finish on either side get none.
+    /// </summary>
+    private void CreateThresholds(
+        RoomFinishWork work, IReadOnlyList<RoomFinishAssignment> rooms,
+        List<FloorCreationResult> results, List<ImportReportSection> sections)
+    {
+        if (work.Doorways.Count == 0)
+            return;
+
+        (string Code, double ThicknessMm)? FinishAt(Vector2 point)
+        {
+            FloorFinishPlan? drawn = work.Interpretation.Finishes.FirstOrDefault(f => f.Finish.Boundary.Contains(point));
+            if (drawn is not null)
+                return (drawn.Finish.Code, drawn.Finish.FinishThicknessMm);
+            RoomFinishAssignment? room = rooms.FirstOrDefault(r => r.Room.Boundary.Contains(point));
+            return room is null ? null : (room.Finish.Label.Code, room.Finish.Label.FinishThicknessMm);
+        }
+
+        var planned = new List<(ThresholdModel Doorway, string Code, FloorBuildUp BuildUp)>();
+        var lines = new List<string>();
+        int bare = 0;
+        foreach (ThresholdModel doorway in work.Doorways)
+        {
+            (string Code, double ThicknessMm)? finish = ThresholdPlanner.FinishOf(doorway, FinishAt, work.ThresholdFinish);
+            if (finish is null)
+            {
+                bare++;
+                continue;
+            }
+
+            FloorBuildUp buildUp = work.BuildUp.ForFinish(finish.Value.ThicknessMm);
+            if (!buildUp.Fits)
+            {
+                lines.Add($"{doorway.OpeningId}: the threshold finish {finish.Value.Code} is thicker than the build-up; no threshold.");
+                continue;
+            }
+
+            planned.Add((doorway, finish.Value.Code, buildUp));
+        }
+
+        IReadOnlyList<FloorCreationRequest> requests = work.Factory.FromThresholds(planned);
+        int existing = 0;
+        if (work.Existing is not null)
+        {
+            ExistingSplit<FloorCreationRequest> split = ExistingElementMatcher.Split(requests, r => r.Id, work.Existing.FindFloor);
+            existing = split.Existing.Count;
+            requests = split.New;
+        }
+
+        results.AddRange(_service.CreateFloors(requests));
+        lines.Insert(0,
+            $"Doorways: {work.Doorways.Count}, given a threshold: {planned.Count}" +
+            (existing > 0 ? $" ({existing} already in the model)" : string.Empty) +
+            (bare > 0 ? $", without a finish on either side: {bare}." : "."));
+        sections.Add(new ImportReportSection("Thresholds", planned.Count, lines, IsError: false));
+    }
+
+    /// <summary>What <see cref="Plan"/> prepared for the room finishes and thresholds, used in <see cref="Create"/>.</summary>
     private sealed record RoomFinishWork(
         FloorInterpretation Interpretation,
         IReadOnlyList<FloorFinishModel> DrawnFinishes,
         FloorCreationRequestFactory Factory,
         string? LevelName,
-        ExistingElementMatcher? Existing);
+        ExistingElementMatcher? Existing,
+        IReadOnlyList<ThresholdModel> Doorways,
+        FloorBuildUpCalculator BuildUp,
+        (string Code, double ThicknessMm)? ThresholdFinish);
 
     /// <summary>The import category of a floor kind.</summary>
     /// <param name="kind">Slab or finish.</param>

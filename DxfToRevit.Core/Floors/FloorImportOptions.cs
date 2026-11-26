@@ -16,4 +16,16 @@ public sealed class FloorImportOptions
 
     /// <summary>Finish code → host floor type that finish types are made from.</summary>
     public FloorFinishTypeMap FinishTypeMap { get; init; } = FloorFinishTypeMap.Empty;
+
+    /// <summary>Whether the doorways (doors and passages) get a threshold of screed and finish.</summary>
+    public bool CreateThresholds { get; init; } = true;
+
+    /// <summary>
+    /// Finish of every threshold, for example <c>MARBLE</c>; <c>null</c> to take the finish of the
+    /// room the door opens into.
+    /// </summary>
+    public string? ThresholdCode { get; init; }
+
+    /// <summary>Thickness of <see cref="ThresholdCode"/> without the screed, in millimetres.</summary>
+    public double ThresholdThicknessMm { get; init; } = 20;
 }

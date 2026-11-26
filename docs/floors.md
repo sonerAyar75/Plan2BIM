@@ -100,7 +100,23 @@ In the import (`FloorImportModule.Create`, after the walls and columns):
    area.
 
 The summary shows a *Room finishes* section (rooms on the level, placed now, separation lines,
-rooms given a finish) and the room issues. Still to come: thresholds under doors and the settings.
+rooms given a finish) and the room issues. Still to come: the settings of room finishes.
+
+## Thresholds
+
+The wall under a door is open down to the slab (see @ref openings), and so is a passage (an empty
+opening without a sill); screed and finish run through the doorway. Each doorway gets a threshold
+(`ThresholdPlanner`, after the room finishes):
+
+| | |
+|-|-|
+| Outline | The doorway: opening width × wall thickness, at the finished floor |
+| Finish | The finish of the room the leaf opens into (the side of the hinge circle), else of the other side; a drawn finish or a room given one by its label. Or one fixed finish for all (`FloorImportOptions.ThresholdCode`, for example marble) |
+| Type | A threshold type of its own, `Threshold CARPET 20 mm + screed 50 mm (Carpet)`: select one threshold in Revit, *Select All Instances*, and give them all another type |
+| Id | `TH-<opening id>`; a threshold already in the model is not created again |
+
+Doorways without a finish on either side get no threshold; the summary (*Thresholds*) counts them.
+`FloorImportOptions.CreateThresholds` switches thresholds off.
 
 ## Checks
 
@@ -186,6 +202,7 @@ with their DXF locations.
 | Models | `SlabModel`, `FloorFinishModel`, `RoomFinishLabel`, `RoomSeparationLine` |
 | Heights | `FloorBuildUpCalculator`, `FloorBuildUp` |
 | Checks | `FloorInterpreter`, `FloorInterpretation`, `FloorFinishPlan`, `RoomFinishPlan`, `FloorIssue`, `FloorIssueCode`, `FloorIssueSeverity` |
+| Thresholds | `ThresholdPlanner`, `ThresholdModel` |
 | Rooms | `RoomOutline`, `RoomFinishMatcher`, `RoomFinishMatch`, `RoomFinishAssignment`, `IRoomHost`, `RoomPlacement`, `RoomDescription`, `InMemoryRoomHost`, `RevitRoomHost` |
 | Requests | `FloorCreationRequest`, `FloorCreationRequestFactory`, `FloorTypeProperties`, `FloorTypeLayer`, `FloorTypeLayerRole`, `FloorCreationValidator`, `FloorCreationResult`, `IFloorCreator`, `InMemoryFloorCreator` |
 | Module and options | `FloorImportModule`, `FloorImportOptions`, `FloorImportSettings`, `FloorFinishTypeMap`, `ExistingFloor` |
