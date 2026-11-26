@@ -69,7 +69,8 @@ public sealed class OpeningCreationRequestFactory
                 sillHeightMm: sillMm,
                 handing: o.Handing,
                 placement: placement,
-                sourceHandle: o.Marker.Handle);
+                sourceHandle: o.Marker.Handle,
+                openBelowMm: def.Category == OpeningCategory.Door ? sillMm : 0);
         }).ToList();
     }
 

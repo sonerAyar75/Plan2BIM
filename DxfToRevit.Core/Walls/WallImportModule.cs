@@ -64,7 +64,9 @@ public sealed class WallImportModule : IImportModule
         ArgumentNullException.ThrowIfNull(shared);
 
         IReadOnlyList<WallCreationRequest> requests =
-            new WallCreationRequestFactory(context.Session, SlabAboveMm(context.Drawing))
+            new WallCreationRequestFactory(
+                    context.Session,
+                    context.Options.Get<WallImportOptions>()?.SlabAboveMm ?? SlabAboveMm(context.Drawing))
                 .FromWallSolids(context.Drawing.Analysis.WallSolids);
         ExistingSplit<WallCreationRequest> split =
             ExistingElementMatcher.Split(requests, r => r.Id, context.Existing.FindWall);

@@ -594,6 +594,19 @@ slab, walls on the slab, screed and finish between the walls.
   drawing (`WallImportModule.SlabAboveMm`, `ElementPlacement.TopOffsetMm`), so wall quantities run
   from slab to slab.
 
+After the second try in Revit (doors and wall tops right, but a 7 cm strip of wall under every
+door, and the slab thickness of a level known nowhere):
+
+- Under every door a rectangular wall opening runs from the level up to the door
+  (`OpeningCreationRequest.OpenBelowMm`, `RevitOpeningWriter.CutBelow`): a door family only cuts
+  the wall from its own bottom, on site the doorway is open down to the slab.
+- The slab of a level is not stored on the level (Revit has no such property, and a stored copy
+  could disagree with the model); it is read from the model. *Slab above* on the *General* page
+  (`LevelSettingsSection`, passed as `WallImportOptions`) takes the deepest floor of the top
+  level (`RevitFloorDepth`), else the thickest slab of the drawing. When the top level has a slab
+  over the wall, the wall is attached to it (`Wall.AddAttachment`, Attach Top), so it follows a
+  later change of that slab.
+
 ---
 
 # Part 3 - Class reference by need

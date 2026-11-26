@@ -97,8 +97,11 @@ works outside a batch (it then opens its own transaction).
 ### Walls
 
 Basic Walls are created on the base level with the unconnected height and base offset; with a
-top level, the Top Constraint is set to it and the Top Offset to minus the thickest slab of the
-drawing, so the walls end under the slab of the level above (`WallImportModule.SlabAboveMm`). Wall types are found by thickness in the requested
+top level, the Top Constraint is set to it and the Top Offset to minus the *Slab above* of the
+settings (`WallImportOptions`; by default the deepest floor of the top level in the model, else
+the thickest slab of the drawing, `WallImportModule.SlabAboveMm`), so the walls end under the slab
+of the level above. When the top level has a slab over the middle of the wall, the wall is also
+attached to it (`Wall.AddAttachment`, Attach Top) and follows it. Wall types are found by thickness in the requested
 family (`Basic Wall` by default); when no type matches, a type is duplicated and its widest layer
 resized (`RevitWallTypeResolver`).
 

@@ -27,7 +27,8 @@ public sealed class OpeningMappingTests
             heightMm: 2133.6,
             sillHeightMm: 304.8,
             handing: handing,
-            placement: new ElementPlacement(levelName: "Level 1"));
+            placement: new ElementPlacement(levelName: "Level 1"),
+            openBelowMm: category == OpeningCategory.Door ? 304.8 : 0);
 
     [Fact]
     public void Map_ConvertsToFeetAndNormalisesDirection()
@@ -41,6 +42,7 @@ public sealed class OpeningMappingTests
         Assert.Equal(3.0, args.WidthFeet, 9);
         Assert.Equal(7.0, args.HeightFeet, 9);
         Assert.Equal(1.0, args.SillHeightFeet, 9);
+        Assert.Equal(1.0, args.OpenBelowFeet, 9);
         Assert.Equal(914.4, args.WidthMm, 9);
         Assert.Equal("Level 1", args.LevelName);
         Assert.Equal("M_Single-Flush::0915 x 2134mm", args.TypeKey);

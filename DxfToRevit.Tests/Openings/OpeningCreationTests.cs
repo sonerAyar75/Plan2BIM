@@ -115,7 +115,8 @@ public sealed class OpeningCreationTests
     }
 
     /// <summary>
-    /// The level is the slab top: doors stand on the finished floor and sills are measured from it;
+    /// The level is the slab top: doors stand on the finished floor (the wall below them is opened)
+    /// and sills are measured from it;
     /// a passage without a sill starts at the slab and keeps its height above the finished floor.
     /// </summary>
     [Fact]
@@ -142,6 +143,9 @@ public sealed class OpeningCreationTests
         Assert.Equal((970, 1500), (requests[1].SillHeightMm, requests[1].HeightMm));
         Assert.Equal((0, 2170), (requests[2].SillHeightMm, requests[2].HeightMm));
         Assert.Equal((1070, 600), (requests[3].SillHeightMm, requests[3].HeightMm));
+
+        // Only the door opens the wall below it, down to the slab.
+        Assert.Equal(new[] { 70.0, 0, 0, 0 }, requests.Select(r => r.OpenBelowMm));
         Assert.Throws<ArgumentOutOfRangeException>(() => new OpeningCreationRequestFactory(finishedFloorMm: -1));
     }
 

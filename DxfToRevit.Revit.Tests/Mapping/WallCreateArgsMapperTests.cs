@@ -121,7 +121,8 @@ public sealed class WallCreateArgsMapperTests
     {
         var placement = new ElementPlacement(
             levelName: "Level 1",
-            topLevelName: "Level 3");
+            topLevelName: "Level 3",
+            topOffsetMm: -304.8);
 
         var request = new WallCreationRequest(
             "W005",
@@ -134,6 +135,7 @@ public sealed class WallCreateArgsMapperTests
 
         Assert.Equal("Level 1", args.LevelName);
         Assert.Equal("Level 3", args.TopLevelName);
+        Assert.Equal(-1.0, args.TopOffsetFeet, 9);
     }
 
     [Fact]

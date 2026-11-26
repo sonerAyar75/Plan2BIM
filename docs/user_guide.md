@@ -78,9 +78,12 @@ Draw each floor as a **closed** polyline (arcs are kept) or a circle:
   (7 − 2 = 5 cm under the carpet), so rooms with different finishes keep one slab level.
 - Draw the finishes **between the wall faces**: a finish that runs under a wall gives a warning.
 - Doors stand on the finished floor and window sills are measured from it, so they are raised by
-  the build-up; a passage without a sill starts at the slab.
-- With a **Top Constraint** level, walls end under the slab of the level above (as thick as the
-  thickest slab of the drawing), so they do not run through it.
+  the build-up. Under every door the wall is opened down to the slab, as on site; a passage
+  without a sill starts at the slab.
+- With a **Top Constraint** level, walls end under the slab of the level above, so they do not run
+  through it. When that level already has its slab in the model, the walls are attached to it
+  (*Attach Top*); otherwise they end the *Slab above* thickness of the *General* page under the
+  level (by default the thickest slab of the drawing).
 - An outline inside another one on the same layer is a hole (a shaft, a stair). Draw a shaft
   through slab and finish on both layers.
 - Overlapping slabs or finishes, crossing outlines and finishes thicker than the build-up are not
@@ -166,7 +169,8 @@ If you switch the circle position with **visibility states** of a dynamic block 
    **Ctrl+Tab**). Under each page name you see what it will import. Each page lists its categories
    under **Import**, with the number found in the DXF; untick the ones you do not want.
    - **General**: **Base Level** and **Top Constraint** (a level, or *Unconnected* with an
-     **Unconnected Height** in mm), and whether to **skip elements that already exist in the
+     **Unconnected Height** in mm), the **Slab above** in cm (with a top level: read from the
+     floors of that level, or else from the slabs of the DXF), and whether to **skip elements that already exist in the
      model** (see *Importing an updated drawing* below);
    - **Walls and columns**: *Walls* and *Columns*. **Circular columns** can be a round column
      family (*Automatic* finds or loads one), round solids, square columns, or not imported.

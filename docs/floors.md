@@ -31,8 +31,8 @@ screed and finish over the net room areas.
 | 10 | Finish code | Mapped to a Revit floor type in the settings dialog; the import makes a type of it with the thicknesses of the drawing. |
 | 11 | Level | Floors are placed on the Base Level of the import. |
 | 12 | Finish outline | Drawn between the wall faces; a finish running under a wall is a warning. |
-| 13 | Doors and windows | Stand on the finished floor: doors and sills are raised by the build-up (see @ref openings). |
-| 14 | Wall top | With a top level, walls end under the slab above (the thickest slab of the drawing). |
+| 13 | Doors and windows | Stand on the finished floor: doors and sills are raised by the build-up, the wall under a door is opened down to the slab (see @ref openings). |
+| 14 | Wall top | With a top level, walls end under the slab above: attached to it when it is in the model, else by the *Slab above* thickness (default: the thickest slab of the drawing). |
 
 ## Heights
 
