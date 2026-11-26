@@ -60,12 +60,17 @@ and the keywords (`STRUCTURAL`, `FINISH`) are data, so another office standard i
 |-------|--------|
 | floor layer name not readable | `InvalidLayerName`, error, once per layer |
 | open polyline on a floor layer | `NotClosed`, warning, ignored |
+| outline whose normal is not ±Z (not in the plan) | `NotInPlan`, warning, ignored |
 | two slabs overlap, or two finishes overlap | `Overlapping`, error, both left out |
 | finish thicker than the build-up | `FinishThickerThanBuildUp`, error |
 | screed thinner than the minimum (3 cm) or none | `ScreedTooThin`, warning |
 | finish not entirely on a slab of the drawing | `FinishOutsideSlab`, warning (not checked when the drawing has no slabs) |
 
 Floors that only touch along an edge (neighbouring rooms) do not overlap.
+
+Polylines are read in world coordinates (`DxfPlanCoordinates`): one with a −Z normal (drawn in a
+UCS seen from below, or exploded from a mirrored block) stores mirrored vertices, which are turned
+back, and its arcs change direction.
 
 ## Classes
 

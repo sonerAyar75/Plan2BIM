@@ -1,3 +1,4 @@
+using DxfToRevit.Core.Dxf;
 using netDxf.Entities;
 using netDxf;
 
@@ -5,7 +6,7 @@ namespace DxfToRevit.Core.Floors;
 
 /// <summary>
 /// Reads slabs and floor finishes from the floor layers (see <see cref="FloorLayerRule"/>):
-/// closed 2D polylines (arcs kept) and circles.
+/// closed 2D polylines (arcs kept) and circles, in world coordinates (see <see cref="DxfPlanCoordinates"/>).
 /// </summary>
 /// <remarks>
 /// Outlines are grouped by layer. Within a layer, an outline inside another one is a hole of it
@@ -45,15 +46,26 @@ public sealed class DxfFloorReader
 
         foreach (Polyline2D poly in document.Entities.Polylines2D)
         {
-            if (!TryGetLayer(poly.Layer?.Name, poly.Handle, FirstVertex(poly), issues, invalidLayers, out FloorLayerName? layer))
+            if (!_layerRule.IsFloorLayer(poly.Layer?.Name))
                 continue;
 
-            if (!TryBuildLoop(poly, out FloorLoop? loop))
+            bool inPlan = DxfPlanCoordinates.TryGetPlanVertices(poly, out List<Vector2> vertices, out List<double> bulges);
+            Vector2 location = vertices.Count > 0 ? vertices[0] : RawFirstVertex(poly);
+            if (!TryGetLayer(poly.Layer?.Name, poly.Handle, location, issues, invalidLayers, out FloorLayerName? layer))
+                continue;
+
+            if (!inPlan)
+            {
+                issues.Add(NotInPlan(poly.Handle, location, poly.Layer!.Name));
+                continue;
+            }
+
+            if (!TryBuildLoop(vertices, bulges, poly.IsClosed, out FloorLoop? loop))
             {
                 issues.Add(FloorIssue.Warning(
                     FloorIssueCode.NotClosed,
                     poly.Handle,
-                    FirstVertex(poly),
+                    location,
                     $"Polyline on layer {poly.Layer!.Name} is not closed and was ignored."));
                 continue;
             }
@@ -67,6 +79,12 @@ public sealed class DxfFloorReader
             var center = new Vector2(circle.Center.X, circle.Center.Y);
             if (!TryGetLayer(circle.Layer?.Name, circle.Handle, center, issues, invalidLayers, out FloorLayerName? layer))
                 continue;
+            if (!DxfPlanCoordinates.IsInPlan(circle.Normal))
+            {
+                issues.Add(NotInPlan(circle.Handle, center, circle.Layer!.Name));
+                continue;
+            }
+
             if (circle.Radius <= 0)
                 continue;
 
@@ -131,17 +149,26 @@ public sealed class DxfFloorReader
         return false;
     }
 
-    /// <summary>Builds the loop of a closed polyline, without a repeated closing vertex.</summary>
-    private bool TryBuildLoop(Polyline2D poly, out FloorLoop? loop)
+    /// <summary>Reports an entity whose normal is not ±Z.</summary>
+    private static FloorIssue NotInPlan(string handle, Vector2 location, string layerName) =>
+        FloorIssue.Warning(
+            FloorIssueCode.NotInPlan,
+            handle,
+            location,
+            $"Outline on layer {layerName} does not lie in the plan (its normal is not Z) and was ignored.");
+
+    /// <summary>
+    /// Builds the loop of a closed polyline from its plan vertices and bulges, without a repeated
+    /// closing vertex.
+    /// </summary>
+    private bool TryBuildLoop(List<Vector2> vertices, List<double> bulges, bool flaggedClosed, out FloorLoop? loop)
     {
         loop = null;
-        var vertices = poly.Vertexes.Select(v => new Vector2(v.Position.X, v.Position.Y)).ToList();
-        var bulges = poly.Vertexes.Select(v => v.Bulge).ToList();
         if (vertices.Count < 2)
             return false;
 
         bool geometricallyClosed = Vector2.Distance(vertices[0], vertices[^1]) <= ClosureToleranceMm;
-        if (!poly.IsClosed && !geometricallyClosed)
+        if (!flaggedClosed && !geometricallyClosed)
             return false;
 
         while (vertices.Count > 2 && Vector2.Distance(vertices[0], vertices[^1]) <= ClosureToleranceMm)
@@ -203,8 +230,8 @@ public sealed class DxfFloorReader
             .ToList();
     }
 
-    /// <summary>First vertex of the polyline, for reporting.</summary>
-    private static Vector2 FirstVertex(Polyline2D poly) =>
+    /// <summary>First vertex of the polyline in its own coordinates, for reporting one that is not in the plan.</summary>
+    private static Vector2 RawFirstVertex(Polyline2D poly) =>
         poly.Vertexes.Count > 0 ? new Vector2(poly.Vertexes[0].Position.X, poly.Vertexes[0].Position.Y) : Vector2.Zero;
 
     /// <summary>One closed outline on a floor layer, with its drawing order.</summary>

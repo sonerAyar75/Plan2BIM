@@ -8,6 +8,11 @@ namespace DxfToRevit.Core.Dxf;
 /// Converts the LINE entities of a DXF document into <see cref="DxfLineModel"/>s, keeping the
 /// layer name and entity handle of each line. Z coordinates are dropped (plan view).
 /// </summary>
+/// <remarks>
+/// LINE end points are stored in world coordinates whatever the normal of the line (it only sets
+/// the direction of the line thickness), so mirrored lines need no conversion, unlike polylines
+/// (see <see cref="DxfPlanCoordinates"/>).
+/// </remarks>
 public sealed class DxfGeometryReader
 {
     /// <summary>Reads every LINE entity of the document.</summary>

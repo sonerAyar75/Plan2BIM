@@ -9,6 +9,9 @@ public enum FloorIssueCode
     /// <summary>An open polyline on a floor layer (warning; it is ignored).</summary>
     NotClosed,
 
+    /// <summary>An outline on a floor layer whose normal is not ±Z, so it does not lie in the plan (warning; it is ignored).</summary>
+    NotInPlan,
+
     /// <summary>Two slabs, or two finishes, overlap (error, both).</summary>
     Overlapping,
 

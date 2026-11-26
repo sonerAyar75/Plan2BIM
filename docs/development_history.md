@@ -503,6 +503,10 @@ and finish become one Revit floor (see @ref floors). This stage adds the host-in
   floor again.
 - `FloorBuildUpCalculator` works out the screed; `FloorInterpreter` reports overlaps, finishes that
   do not fit the build-up, thin screeds and finishes off the slabs.
+- `DxfPlanCoordinates` reads polyline vertices in world coordinates. A polyline with a −Z normal
+  stores mirrored vertices; the column reader read them raw, so such a column landed on the other
+  side of the plan. The floor and column readers now use it; wall lines (`LINE`) and circle
+  centres are already world coordinates (checked by round-trip tests in `DxfPlanCoordinatesTests`).
 
 ---
 
