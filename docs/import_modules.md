@@ -63,8 +63,10 @@ The floor module (@ref floors) was added this way; the steps below use it as the
    requests, use `ExistingElementMatcher` to skip floors already in the model) and `Create`.
 4. **Settings**, when the module has options: a `FloorImportSettings` class in Core with a
    `ToOptions()` method (like `ColumnImportSettings`), a property on `ImportSettings`, and an
-   `IImportSettingsSection` in the add-in (like `ColumnSettingsSection`) that builds its group box,
-   disables it when floors are not chosen, checks the choices and stores them.
+   `IImportSettingsSection` in the add-in (like `ColumnSettingsSection`) that names its page of the
+   dialog (`Page`), builds its group boxes, disables them when floors are not chosen, checks the
+   choices and stores them. A new kind of element gets its page in `ImportSettingsPage` with its
+   categories; a category no page lists is shown on *General*.
 5. **Register** the module in `ImportModuleCatalog.Create`, its section in
    `ImportModuleCatalog.CreateSettingsSections` and its options in
    `ImportModuleCatalog.CreateModuleOptions`.

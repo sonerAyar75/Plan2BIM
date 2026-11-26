@@ -36,6 +36,9 @@ internal sealed class LevelSettingsSection : IImportSettingsSection
     public double UnconnectedHeightMm => (double)_unconnectedHeight.Value;
 
     /// <inheritdoc />
+    public ImportSettingsPage Page => ImportSettingsPage.General;
+
+    /// <inheritdoc />
     public IReadOnlyList<Control> CreateControls(ImportSettingsContext context)
     {
         var group = new GroupBox

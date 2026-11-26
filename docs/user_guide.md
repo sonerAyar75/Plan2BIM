@@ -155,26 +155,30 @@ If you switch the circle position with **visibility states** of a dynamic block 
 
 1. **DxfToRevit** tab → **Import DXF** → choose the DXF file. The drawing is analysed; nothing
    is written yet.
-2. In the settings dialog choose:
-   - **Import**: which categories to import (*Walls*, *Slabs*, *Floor finishes*, *Columns*,
-     *Doors*, *Windows*, *Empty openings*, each with the number found in the DXF) and whether to
-     **skip elements that already
-     exist in the model** (see *Importing an updated drawing* below);
-   - **Base Level** and **Top Constraint** (a level, or *Unconnected* with an **Unconnected
-     Height** in mm);
-   - **Circular columns**: a round column family (*Automatic* finds or loads one), round solids,
-     square columns, or do not import;
-   - **Other columns**: import freeform columns, and whether to build them as column families
+2. The settings dialog has one page per kind of element; choose a page on the left (or press
+   **Ctrl+Tab**). Under each page name you see what it will import. Each page lists its categories
+   under **Import**, with the number found in the DXF; untick the ones you do not want.
+   - **General**: **Base Level** and **Top Constraint** (a level, or *Unconnected* with an
+     **Unconnected Height** in mm), and whether to **skip elements that already exist in the
+     model** (see *Importing an updated drawing* below);
+   - **Walls and columns**: *Walls* and *Columns*. **Circular columns** can be a round column
+     family (*Automatic* finds or loads one), round solids, square columns, or not imported.
+     **Other columns**: import freeform columns, and whether to build them as column families
      bound to the levels;
-   - **Floors**: the storey build-up and the thinnest screed (cm), the floor type slab types are
-     made from, and for every finish code of the DXF the floor type its finish type is made from
-     (its materials; the row `*` is used for codes without their own row). Floors are placed on the
-     Base Level; the types (for example *CARPET 20 mm + screed 50 mm (Carpet)*) are created;
-   - **Doors, windows and openings**: shows how many the DXF contains and how many type codes
-     still have no Revit type.
-3. Click **Opening types and heights...** to assign a Revit type to every code (see below) and to
-   set the default heights.
-4. Click **Continue**. All elements are created in one step; the summary appears at the end.
+   - **Doors, windows and openings**: *Doors*, *Windows* and *Empty openings*; the page shows how
+     many the DXF contains and how many type codes still have no Revit type. Click **Opening types
+     and heights...** to assign a Revit type to every code (see below) and to set the default
+     heights;
+   - **Floors**: *Slabs* and *Floor finishes*; the storey build-up and the thinnest screed (cm),
+     the floor type slab types are made from, and for every finish code of the DXF the floor type
+     its finish type is made from (its materials; the row `*` is used for codes without their own
+     row). Floors are placed on the Base Level; the types (for example *CARPET 20 mm + screed 50 mm
+     (Carpet)*) are created.
+
+   The dialog opens in landscape at the proportions of your screen and can be resized or
+   maximised; a page scrolls when it does not fit.
+3. Click **Import**. All elements are created in one step; the summary appears at the end. If a
+   choice is missing (for example no column family), the dialog shows the page concerned.
 
 The choices are remembered until Revit is closed. **Settings** on the ribbon opens the
 same settings without importing.

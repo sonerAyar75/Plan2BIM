@@ -54,6 +54,9 @@ internal sealed class ColumnSettingsSection : IImportSettingsSection
     private string? SelectedSquareTypeKey => (_squareTypes.SelectedItem as ColumnTypeItem)?.Key;
 
     /// <inheritdoc />
+    public ImportSettingsPage Page => ImportSettingsPage.WallsAndColumns;
+
+    /// <inheritdoc />
     public IReadOnlyList<Control> CreateControls(ImportSettingsContext context)
     {
         Document document = context.Document;

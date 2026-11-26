@@ -107,7 +107,9 @@ area within 2 %) is not created again (`ExistingElementMatcher.FindFloor`).
 
 ## Settings
 
-The *Floors* group of the settings dialog (`FloorSettingsSection`, kept in `FloorImportSettings`):
+The *Floors* page of the settings dialog (`FloorSettingsSection`, kept in `FloorImportSettings`)
+has the *Slabs* and *Floor finishes* check boxes, a *Heights and slab type* group and a *Finish
+types* group:
 
 | Setting | Default |
 |---------|---------|

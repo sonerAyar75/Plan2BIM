@@ -531,6 +531,26 @@ the summary needed no change:
   sets the height offset. Floors already in the model are matched by kind, level, centroid and
   area (`ExistingFloor`, `ExistingElementMatcher.FindFloor`).
 
+## Stage 24 - Settings dialog with pages
+
+**Requirement.** With the floor settings the dialog stacked every group in one column and grew
+taller than the screen, so the buttons could not be reached.
+
+**Decision.** One page per kind of element, in a landscape dialog:
+
+- `PagedSettingsForm` (no Revit dependency) is the frame: a sidebar with the title and the page
+  navigation (`SettingsNavigationButton`), the page on the right, a button bar; `SettingsTheme`
+  holds the colours, fonts and button styles. The dialog takes 80 % of the screen working area,
+  so it has the aspect ratio of the screen, and is resizable; a page scrolls (in both directions)
+  instead of cutting off a group.
+- `ImportSettingsPage` defines the pages (*General*, *Walls and columns*, *Doors, windows and
+  openings*, *Floors*) and which categories each shows; `IImportSettingsSection.Page` puts a
+  section on its page. A page shows its category check boxes on the left and the groups of its
+  sections on the right, flowing from left to right.
+- The navigation shows under every page what it will import (*Walls 42 · Columns 18*, or *Not
+  imported*). A section that refuses the choices on *Import* brings its page to the front.
+- The floor section was split into *Heights and slab type* and *Finish types*.
+
 ---
 
 # Part 3 - Class reference by need
@@ -648,7 +668,8 @@ the generated API reference.
 | `DxfToRevitApplication` | Ribbon tab with themed icons | `OnStartup` |
 | `ImportDxfCommand` | The import: DXF → analysis → settings → requests → batch → summary | `Execute` |
 | `SettingsCommand`, `AboutCommand` | Settings without importing; about box | `Execute` |
-| `ImportSettingsForm` | Categories to import, levels, column modes, DXF summary | `IncludedCategoryKeys`, `SkipExisting`, `SelectedBaseLevelName`, … |
+| `ImportSettingsForm` | Categories to import, levels, column modes, DXF summary, one page per kind of element | `IncludedCategoryKeys`, `SkipExisting`, `SelectedBaseLevelName`, … |
+| `PagedSettingsForm`, `SettingsNavigationButton`, `SettingsTheme`, `ImportSettingsPage` | Landscape dialog frame with page navigation, no Revit dependency; the pages and their categories | `AddPage`, `SetPageSide`, `AddToPage`, `ShowPage` |
 | `OpeningTypeMapForm` | Map DXF codes to Revit types, default heights | right-click type menu, load/save file |
 | `ImportSettings`, `ImportSelectionSettings`, `ColumnImportSettings`, `OpeningImportSettings`, `FloorImportSettings` | Remember choices for the Revit session; turn them into module options | `ToOptions()`, `CreateRegistry()` |
 | `IImportSettingsSection`, `LevelSettingsSection`, `ColumnSettingsSection`, `FloorSettingsSection`, `OpeningSettingsSection` | One part of the settings dialog each; the dialog arranges them | `CreateControls`, `Refresh`, `Confirm`, `Save` |

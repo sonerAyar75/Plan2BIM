@@ -5,16 +5,19 @@ using System.Windows.Forms;
 namespace DxfToRevit.Addin.Settings;
 
 /// <summary>
-/// Import settings dialog. It shows the "Import" group (one check box per category of the modules,
-/// and whether elements already in the model are skipped), then the level section and the settings
-/// sections of the modules, which it only arranges (Composite). On confirmation every section
-/// checks its choices, then the choices are stored in the session <see cref="ImportSettings"/>.
+/// Import settings dialog, with one page per kind of element (<see cref="ImportSettingsPage"/>):
+/// <i>General</i> (level, existing elements), <i>Walls and columns</i>, <i>Doors, windows and
+/// openings</i> and <i>Floors</i>. Every page shows the check boxes of its import categories, then
+/// the controls of the settings sections that name it; the dialog only arranges the sections
+/// (Composite). On confirmation every section checks its choices (the page of a section that
+/// refuses is shown), then the choices are stored in the session <see cref="ImportSettings"/>.
 /// </summary>
-internal sealed class ImportSettingsForm : System.Windows.Forms.Form
+internal sealed class ImportSettingsForm : PagedSettingsForm
 {
     private readonly ImportSettings _settings;
     private readonly ImportSettingsContext _context;
     private readonly IReadOnlyList<IImportSettingsSection> _sections;
+    private readonly IReadOnlyList<ImportCategoryChoice> _choices;
 
     /// <summary>One check box per import category of the modules, by category key.</summary>
     private readonly Dictionary<string, (ImportCategory Category, CheckBox Box)> _categoryBoxes = new(StringComparer.Ordinal);
@@ -24,7 +27,7 @@ internal sealed class ImportSettingsForm : System.Windows.Forms.Form
         Text = "Skip elements that already exist in the model\n" +
                "(same kind at the same place on the same level; doors and windows are placed in existing walls)",
         AutoSize = true,
-        Margin = new Padding(3, 8, 3, 3)
+        Margin = new Padding(3, 3, 3, 3)
     };
 
     /// <summary>Builds the dialog.</summary>
@@ -40,10 +43,16 @@ internal sealed class ImportSettingsForm : System.Windows.Forms.Form
         IReadOnlyList<ImportCategoryChoice> categories,
         IReadOnlyList<IImportSettingsSection> moduleSections,
         string? dxfFileName = null)
+        : base(
+            "Import settings",
+            dxfFileName is null
+                ? "Options for the next imports, kept until Revit is closed."
+                : $"DXF file: {dxfFileName}",
+            dxfFileName is null ? "Save" : "Import")
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         ArgumentNullException.ThrowIfNull(document);
-        ArgumentNullException.ThrowIfNull(categories);
+        _choices = categories ?? throw new ArgumentNullException(nameof(categories));
         ArgumentNullException.ThrowIfNull(moduleSections);
 
         _context = new ImportSettingsContext(document, dxfFileName is not null, IsIncluded);
@@ -55,55 +64,42 @@ internal sealed class ImportSettingsForm : System.Windows.Forms.Form
             var box = new CheckBox
             {
                 AutoSize = true,
-                Margin = new Padding(3, 3, 14, 3),
+                Margin = new Padding(3, 3, 3, 3),
                 Text = choice.Count is int n ? $"{choice.Category.Name} ({n})" : choice.Category.Name,
                 Checked = settings.Selection.IsIncluded(choice.Category)
             };
+            box.CheckedChanged += (_, _) => OnCategoriesChanged();
             _categoryBoxes[choice.Category.Key] = (choice.Category, box);
         }
 
         _skipExisting.Checked = settings.Selection.SkipExisting;
 
         Text = dxfFileName is null ? "DxfToRevit - Import Settings" : $"DxfToRevit - Import Settings - {dxfFileName}";
-        FormBorderStyle = FormBorderStyle.FixedDialog;
-        StartPosition = FormStartPosition.CenterScreen;
-        MinimizeBox = false;
-        MaximizeBox = false;
-        ShowInTaskbar = false;
-        AutoSize = true;
-        AutoSizeMode = AutoSizeMode.GrowAndShrink;
-        Padding = new Padding(16);
 
-        var layout = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, Dock = DockStyle.Fill };
-        layout.Controls.Add(new Label
+        SuspendLayout();
+        foreach (ImportSettingsPage page in ImportSettingsPage.All)
         {
-            Text = "Choose what to import, the level, how columns are imported and how doors and windows are mapped.",
-            AutoSize = true,
-            Margin = new Padding(0, 0, 0, 12)
-        });
-        layout.Controls.Add(CreateImportGroup());
-        foreach (IImportSettingsSection section in _sections)
-        {
-            foreach (System.Windows.Forms.Control control in section.CreateControls(_context))
-                layout.Controls.Add(control);
+            List<CheckBox> boxes = BoxesOn(page);
+            List<IImportSettingsSection> sections = _sections.Where(s => s.Page == page).ToList();
+            if (page != ImportSettingsPage.General && boxes.Count == 0 && sections.Count == 0)
+                continue;
+
+            AddPage(page);
+            if (boxes.Count > 0)
+                SetPageSide(page, CategoryGroup(boxes));
+            foreach (IImportSettingsSection section in sections)
+            {
+                foreach (System.Windows.Forms.Control control in section.CreateControls(_context))
+                    AddToPage(page, control);
+            }
+
+            if (page == ImportSettingsPage.General)
+                AddToPage(page, ExistingElementsGroup());
         }
 
-        var buttons = new FlowLayoutPanel
-        {
-            FlowDirection = FlowDirection.RightToLeft,
-            AutoSize = true,
-            Dock = DockStyle.Bottom,
-            Margin = new Padding(0, 16, 0, 0)
-        };
-        var ok = new Button { Text = "Continue", DialogResult = DialogResult.OK, AutoSize = true };
-        var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, AutoSize = true };
-        buttons.Controls.Add(ok);
-        buttons.Controls.Add(cancel);
-        layout.Controls.Add(buttons);
-        Controls.Add(layout);
+        UpdatePageDetails();
+        ResumeLayout();
 
-        AcceptButton = ok;
-        CancelButton = cancel;
         FormClosing += OnFormClosing;
     }
 
@@ -122,40 +118,80 @@ internal sealed class ImportSettingsForm : System.Windows.Forms.Form
     public bool IsIncluded(ImportCategory category) =>
         _categoryBoxes.TryGetValue(category.Key, out var entry) && entry.Box.Checked;
 
-    /// <summary>The "Import" group: the category check boxes and the skip option.</summary>
-    private GroupBox CreateImportGroup()
+    /// <summary>The check boxes of the categories a page shows, in module order.</summary>
+    private List<CheckBox> BoxesOn(ImportSettingsPage page) =>
+        _categoryBoxes.Values
+            .Where(c => ImportSettingsPage.Of(c.Category) == page)
+            .Select(c => c.Box)
+            .ToList();
+
+    /// <summary>The "Import" group of a page: the check boxes of its categories.</summary>
+    private static GroupBox CategoryGroup(IReadOnlyList<CheckBox> boxes)
     {
         var group = new GroupBox
         {
             Text = "Import",
             AutoSize = true,
             AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            Padding = new Padding(10),
-            Dock = DockStyle.Top
+            Padding = new Padding(10)
         };
         var layout = new FlowLayoutPanel
         {
             FlowDirection = FlowDirection.TopDown,
             AutoSize = true,
             Dock = DockStyle.Fill,
-            WrapContents = false
+            WrapContents = false,
+            MinimumSize = new System.Drawing.Size(160, 0)
         };
-        var categoryPanel = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = false };
-        categoryPanel.Controls.AddRange(_categoryBoxes.Values.Select(c => (System.Windows.Forms.Control)c.Box).ToArray());
-        layout.Controls.Add(categoryPanel);
+        layout.Controls.AddRange(boxes.Cast<System.Windows.Forms.Control>().ToArray());
+        group.Controls.Add(layout);
+        return group;
+    }
+
+    /// <summary>The "Existing elements" group of the General page: the skip option.</summary>
+    private GroupBox ExistingElementsGroup()
+    {
+        var group = new GroupBox
+        {
+            Text = "Existing elements",
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Padding = new Padding(10)
+        };
+        var layout = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false };
         layout.Controls.Add(_skipExisting);
         group.Controls.Add(layout);
-
-        foreach (CheckBox box in _categoryBoxes.Values.Select(c => c.Box))
-        {
-            box.CheckedChanged += (_, _) =>
-            {
-                foreach (IImportSettingsSection section in _sections)
-                    section.Refresh(_context);
-            };
-        }
-
         return group;
+    }
+
+    /// <summary>The chosen categories changed: the sections update themselves, the navigation shows the new choice.</summary>
+    private void OnCategoriesChanged()
+    {
+        foreach (IImportSettingsSection section in _sections)
+            section.Refresh(_context);
+        UpdatePageDetails();
+    }
+
+    /// <summary>Shows under every page title what it imports, for example <c>Walls 12 · Columns 3</c>.</summary>
+    private void UpdatePageDetails()
+    {
+        foreach (ImportSettingsPage page in ImportSettingsPage.All.Where(HasPage))
+        {
+            List<ImportCategoryChoice> choices = _choices.Where(c => ImportSettingsPage.Of(c.Category) == page).ToList();
+            SetPageDetail(page, choices.Count > 0
+                ? Describe(choices)
+                : page == ImportSettingsPage.General ? "Level and existing elements" : string.Empty);
+        }
+    }
+
+    /// <summary>The chosen categories with their counts, or "Not imported".</summary>
+    private string Describe(IEnumerable<ImportCategoryChoice> choices)
+    {
+        List<string> parts = choices
+            .Where(c => IsIncluded(c.Category))
+            .Select(c => c.Count is int n ? $"{c.Category.Name} {n}" : c.Category.Name)
+            .ToList();
+        return parts.Count == 0 ? "Not imported" : string.Join(" · ", parts);
     }
 
     /// <summary>On confirmation: every section checks its choices, then they are stored in the session settings.</summary>
@@ -166,6 +202,7 @@ internal sealed class ImportSettingsForm : System.Windows.Forms.Form
 
         if (!Levels.Confirm(this, _context))
         {
+            ShowPage(Levels.Page);
             e.Cancel = true;
             return;
         }
@@ -178,8 +215,12 @@ internal sealed class ImportSettingsForm : System.Windows.Forms.Form
             return;
         }
 
-        if (_sections.Skip(1).Any(section => !section.Confirm(this, _context)))
+        foreach (IImportSettingsSection section in _sections.Skip(1))
         {
+            if (section.Confirm(this, _context))
+                continue;
+
+            ShowPage(section.Page);
             e.Cancel = true;
             return;
         }

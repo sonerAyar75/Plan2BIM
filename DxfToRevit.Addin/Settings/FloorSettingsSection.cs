@@ -10,7 +10,7 @@ namespace DxfToRevit.Addin.Settings;
 /// The floor settings of <see cref="FloorImportModule"/>: the storey build-up (level to slab top)
 /// and the thinnest screed, the floor type slabs are made from, and the finish types: one row per
 /// finish code of the DXF and a default row (<c>*</c>), each with the floor type its finish type is
-/// made from. Disabled when neither slabs nor finishes are imported.
+/// made from. The groups are disabled when their floors are not imported.
 /// </summary>
 internal sealed class FloorSettingsSection : IImportSettingsSection
 {
@@ -24,8 +24,10 @@ internal sealed class FloorSettingsSection : IImportSettingsSection
     private readonly ComboBox _slabType = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 300 };
     private readonly DataGridView _finishTypes = new()
     {
-        Width = 520,
-        Height = 130,
+        Width = 480,
+        Height = 180,
+        BackgroundColor = System.Drawing.SystemColors.Window,
+        AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
         AllowUserToAddRows = false,
         AllowUserToDeleteRows = false,
         AllowUserToResizeRows = false,
@@ -34,7 +36,8 @@ internal sealed class FloorSettingsSection : IImportSettingsSection
         EditMode = DataGridViewEditMode.EditOnEnter
     };
 
-    private GroupBox? _group;
+    private GroupBox? _heightsGroup;
+    private GroupBox? _finishGroup;
 
     /// <summary>Creates the section.</summary>
     /// <param name="settings">Session floor settings, read for the initial state and written by <see cref="Save"/>.</param>
@@ -48,6 +51,9 @@ internal sealed class FloorSettingsSection : IImportSettingsSection
     }
 
     /// <inheritdoc />
+    public ImportSettingsPage Page => ImportSettingsPage.Floors;
+
+    /// <inheritdoc />
     public IReadOnlyList<Control> CreateControls(ImportSettingsContext context)
     {
         IReadOnlyList<string> types = FloorTypeNames(context.Document);
@@ -58,11 +64,11 @@ internal sealed class FloorSettingsSection : IImportSettingsSection
         int slabIndex = _settings.SlabTypeKey is null ? -1 : _slabType.Items.IndexOf(_settings.SlabTypeKey);
         _slabType.SelectedIndex = slabIndex >= 0 ? slabIndex : 0;
 
-        var codeColumn = new DataGridViewTextBoxColumn { HeaderText = "Finish code", ReadOnly = true, Width = 170 };
+        var codeColumn = new DataGridViewTextBoxColumn { HeaderText = "Finish code", ReadOnly = true, FillWeight = 40 };
         var typeColumn = new DataGridViewComboBoxColumn
         {
             HeaderText = "Made from floor type",
-            Width = 330,
+            FillWeight = 60,
             FlatStyle = FlatStyle.Flat,
             DisplayStyle = DataGridViewComboBoxDisplayStyle.DropDownButton
         };
@@ -82,39 +88,39 @@ internal sealed class FloorSettingsSection : IImportSettingsSection
             _finishTypes.Rows.Add(code, shown);
         }
 
-        _group = new GroupBox
-        {
-            Text = "Floors",
-            AutoSize = true,
-            AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            Padding = new Padding(10),
-            Dock = DockStyle.Top
-        };
-        var layout = new TableLayoutPanel { ColumnCount = 2, RowCount = 6, AutoSize = true, Dock = DockStyle.Fill };
-        layout.Controls.Add(Text("Storey build-up, level to slab top (cm):"), 0, 0);
-        layout.Controls.Add(_buildUp, 1, 0);
-        layout.Controls.Add(Text("Thinnest screed without a warning (cm):"), 0, 1);
-        layout.Controls.Add(_minScreed, 1, 1);
-        layout.Controls.Add(Text("Slab types are made from:"), 0, 2);
-        layout.Controls.Add(_slabType, 1, 2);
-        var finishLabel = Text(
-            "Finish types (finish and screed as one floor) are made from these floor types.\n" +
-            "The row * is used for codes without their own row.");
-        layout.Controls.Add(finishLabel, 0, 3);
-        layout.SetColumnSpan(finishLabel, 2);
-        layout.Controls.Add(_finishTypes, 0, 4);
-        layout.SetColumnSpan(_finishTypes, 2);
-        _group.Controls.Add(layout);
+        _heightsGroup = Group("Heights and slab type");
+        var heights = new TableLayoutPanel { ColumnCount = 2, RowCount = 4, AutoSize = true, Dock = DockStyle.Fill };
+        heights.Controls.Add(Text("Storey build-up, level to slab top (cm):"), 0, 0);
+        heights.Controls.Add(_buildUp, 1, 0);
+        heights.Controls.Add(Text("Thinnest screed without a warning (cm):"), 0, 1);
+        heights.Controls.Add(_minScreed, 1, 1);
+        heights.Controls.Add(Text("Slab types are made from:"), 0, 2);
+        heights.Controls.Add(_slabType, 0, 3);
+        heights.SetColumnSpan(_slabType, 2);
+        _heightsGroup.Controls.Add(heights);
+
+        _finishGroup = Group("Finish types");
+        var finishes = new TableLayoutPanel { ColumnCount = 1, RowCount = 2, AutoSize = true, Dock = DockStyle.Fill };
+        finishes.Controls.Add(Text(
+            "Finish and screed become one floor; its type is made from the floor type of its code.\n" +
+            "The row * is used for codes without their own row."), 0, 0);
+        finishes.Controls.Add(_finishTypes, 0, 1);
+        _finishGroup.Controls.Add(finishes);
 
         Refresh(context);
-        return new Control[] { _group };
+        return new Control[] { _heightsGroup, _finishGroup };
     }
 
     /// <inheritdoc />
     public void Refresh(ImportSettingsContext context)
     {
-        if (_group is not null)
-            _group.Enabled = context.IsIncluded(ImportCategories.Slabs) || context.IsIncluded(ImportCategories.FloorFinishes);
+        bool slabs = context.IsIncluded(ImportCategories.Slabs);
+        bool finishes = context.IsIncluded(ImportCategories.FloorFinishes);
+        if (_heightsGroup is not null)
+            _heightsGroup.Enabled = slabs || finishes;
+        _slabType.Enabled = slabs;
+        if (_finishGroup is not null)
+            _finishGroup.Enabled = finishes;
     }
 
     /// <inheritdoc />
@@ -164,4 +170,12 @@ internal sealed class FloorSettingsSection : IImportSettingsSection
         Math.Min(box.Maximum, Math.Max(box.Minimum, (decimal)value));
 
     private static Label Text(string text) => new() { Text = text, AutoSize = true, Margin = new Padding(3, 6, 3, 3) };
+
+    private static GroupBox Group(string text) => new()
+    {
+        Text = text,
+        AutoSize = true,
+        AutoSizeMode = AutoSizeMode.GrowAndShrink,
+        Padding = new Padding(10)
+    };
 }

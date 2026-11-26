@@ -30,11 +30,14 @@ internal sealed class OpeningSettingsSection : IImportSettingsSection
     }
 
     /// <inheritdoc />
+    public ImportSettingsPage Page => ImportSettingsPage.Openings;
+
+    /// <inheritdoc />
     public IReadOnlyList<Control> CreateControls(ImportSettingsContext context)
     {
         var group = new GroupBox
         {
-            Text = "Doors, windows and openings",
+            Text = "Revit types and heights",
             AutoSize = true,
             AutoSizeMode = AutoSizeMode.GrowAndShrink,
             Padding = new Padding(10),
