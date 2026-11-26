@@ -17,6 +17,12 @@ public sealed class FloorImportOptions
     /// <summary>Finish code → host floor type that finish types are made from.</summary>
     public FloorFinishTypeMap FinishTypeMap { get; init; } = FloorFinishTypeMap.Empty;
 
+    /// <summary>
+    /// Whether texts on finish layers lay their finish over the rooms of the model (see
+    /// <see cref="RoomFinishMatcher"/>); without it they are not used.
+    /// </summary>
+    public bool UseRoomLabels { get; init; } = true;
+
     /// <summary>Whether the doorways (doors and passages) get a threshold of screed and finish.</summary>
     public bool CreateThresholds { get; init; } = true;
 

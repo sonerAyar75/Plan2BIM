@@ -128,8 +128,9 @@ public sealed class FloorImportModule : IImportModule
                 new FloorBuildUpCalculator(options.BuildUpDepthMm, options.MinScreedMm),
                 string.IsNullOrWhiteSpace(options.ThresholdCode)
                     ? null
-                    : (options.ThresholdCode.Trim().ToUpperInvariant(), options.ThresholdThicknessMm));
-            later = interpretation.RoomFinishes.Count + doorways.Count;
+                    : (options.ThresholdCode.Trim().ToUpperInvariant(), options.ThresholdThicknessMm),
+                options.UseRoomLabels);
+            later = (options.UseRoomLabels ? interpretation.RoomFinishes.Count : 0) + doorways.Count;
         }
 
         if (!context.SkipExisting)
@@ -161,9 +162,16 @@ public sealed class FloorImportModule : IImportModule
         var sections = new List<ImportReportSection>(_sections);
         if (_roomWork is not null)
         {
-            IReadOnlyList<RoomFinishAssignment> rooms = _roomWork.Interpretation.RoomFinishes.Count > 0
+            int labels = _roomWork.Interpretation.RoomFinishes.Count;
+            IReadOnlyList<RoomFinishAssignment> rooms = labels > 0 && _roomWork.UseRoomLabels
                 ? CreateRoomFinishes(_roomWork, results, sections)
                 : Array.Empty<RoomFinishAssignment>();
+            if (labels > 0 && !_roomWork.UseRoomLabels)
+            {
+                sections.Add(new ImportReportSection("Room finishes", 0,
+                    new[] { $"{labels} room label(s) were not used: room finishes are switched off in the settings." }, IsError: false));
+            }
+
             CreateThresholds(_roomWork, rooms, results, sections);
         }
 
@@ -263,6 +271,12 @@ public sealed class FloorImportModule : IImportModule
                 continue;
             }
 
+            if (!(finish.Value.ThicknessMm > 0))
+            {
+                lines.Add($"{doorway.OpeningId}: the threshold finish {finish.Value.Code} has no thickness; no threshold.");
+                continue;
+            }
+
             FloorBuildUp buildUp = work.BuildUp.ForFinish(finish.Value.ThicknessMm);
             if (!buildUp.Fits)
             {
@@ -299,7 +313,8 @@ public sealed class FloorImportModule : IImportModule
         ExistingElementMatcher? Existing,
         IReadOnlyList<ThresholdModel> Doorways,
         FloorBuildUpCalculator BuildUp,
-        (string Code, double ThicknessMm)? ThresholdFinish);
+        (string Code, double ThicknessMm)? ThresholdFinish,
+        bool UseRoomLabels);
 
     /// <summary>The import category of a floor kind.</summary>
     /// <param name="kind">Slab or finish.</param>

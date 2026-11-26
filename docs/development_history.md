@@ -648,6 +648,11 @@ finish (`FloorImportOptions.ThresholdCode`). Each is a floor of its own with a t
 (`FloorTypeProperties.Threshold`, named `Threshold ...`), so all thresholds can be turned into
 marble in Revit at once, as decided.
 
+Step 4, settings: the *Floors* page got a *Rooms and thresholds* group (`FloorImportSettings.UseRoomLabels`,
+`CreateThresholds`, `ThresholdCode`, `ThresholdThicknessCm`). The room option is locked, with a
+note, while there are no walls in the model and none chosen for the import, as the rooms are
+bounded by them.
+
 ---
 
 # Part 3 - Class reference by need

@@ -100,7 +100,7 @@ In the import (`FloorImportModule.Create`, after the walls and columns):
    area.
 
 The summary shows a *Room finishes* section (rooms on the level, placed now, separation lines,
-rooms given a finish) and the room issues. Still to come: the settings of room finishes.
+rooms given a finish) and the room issues. The *Floors* page switches room finishes off (see *Settings*).
 
 ## Thresholds
 
@@ -116,7 +116,7 @@ opening without a sill); screed and finish run through the doorway. Each doorway
 | Id | `TH-<opening id>`; a threshold already in the model is not created again |
 
 Doorways without a finish on either side get no threshold; the summary (*Thresholds*) counts them.
-`FloorImportOptions.CreateThresholds` switches thresholds off.
+The *Floors* page switches thresholds off or gives them one fixed finish (see *Settings*).
 
 ## Checks
 
@@ -179,8 +179,8 @@ area within 2 %) is not created again (`ExistingElementMatcher.FindFloor`).
 ## Settings
 
 The *Floors* page of the settings dialog (`FloorSettingsSection`, kept in `FloorImportSettings`)
-has the *Slabs* and *Floor finishes* check boxes, a *Heights and slab type* group and a *Finish
-types* group:
+has the *Slabs* and *Floor finishes* check boxes, a *Heights and slab type* group, a *Finish
+types* group and a *Rooms and thresholds* group:
 
 | Setting | Default |
 |---------|---------|
@@ -188,6 +188,10 @@ types* group:
 | Thinnest screed without a warning | 3 cm |
 | Slab types are made from | the default floor type |
 | Finish types: one row per finish code of the DXF, and `*` | the default floor type |
+| Lay the finish of a text on a finish layer over its whole room (locked, with a note, when there are no walls in the model and none in the import) | on |
+| Thresholds under doors and passages (only with doors or empty openings imported) | on |
+| Threshold finish: *(room the door opens into)*, a code of the DXF, or a code typed in (for example `MARBLE`; its type comes from the row `*`) | the room the door opens into |
+| Thickness of a fixed threshold finish | 2 cm |
 
 The summary lists the outlines not imported (errors) and the warnings, grouped by issue code
 with their DXF locations.

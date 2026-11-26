@@ -199,7 +199,9 @@ If you switch the circle position with **visibility states** of a dynamic block 
      the floor type slab types are made from, and for every finish code of the DXF the floor type
      its finish type is made from (its materials; the row `*` is used for codes without their own
      row). Floors are placed on the Base Level; the types (for example *CARPET 20 mm + screed 50 mm
-     (Carpet)*) are created.
+     (Carpet)*) are created. **Rooms and thresholds**: whether texts give whole rooms their finish
+     (locked until there are walls), and the thresholds under doors with their finish (the room the
+     door opens into, or one code such as `MARBLE`).
 
    The dialog opens just wide enough for its groups, which all end on the same line, and as high
    as its highest page; it can be resized or maximised, and a page scrolls when it does not fit.

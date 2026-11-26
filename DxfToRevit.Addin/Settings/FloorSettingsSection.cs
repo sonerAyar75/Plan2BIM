@@ -10,7 +10,8 @@ namespace DxfToRevit.Addin.Settings;
 /// The floor settings of <see cref="FloorImportModule"/>: the storey build-up (slab top, the level, to the finished floor)
 /// and the thinnest screed, the floor type slabs are made from, and the finish types: one row per
 /// finish code of the DXF and a default row (<c>*</c>), each with the floor type its finish type is
-/// made from. The groups are disabled when their floors are not imported.
+/// made from; and the room finishes and thresholds. The groups are disabled when their floors are
+/// not imported.
 /// </summary>
 internal sealed class FloorSettingsSection : IImportSettingsSection
 {
@@ -36,8 +37,30 @@ internal sealed class FloorSettingsSection : IImportSettingsSection
         EditMode = DataGridViewEditMode.EditOnEnter
     };
 
+    /// <summary>List entry for "the finish of the room the door opens into".</summary>
+    private const string SwingRoomText = "(room the door opens into)";
+
+    private readonly CheckBox _useRooms = new()
+    {
+        Text = "Lay the finish of a text on a finish layer over its whole room",
+        AutoSize = true
+    };
+
+    private readonly Label _roomsNote = new()
+    {
+        AutoSize = true,
+        ForeColor = System.Drawing.Color.Firebrick,
+        Margin = new Padding(20, 0, 3, 6)
+    };
+
+    private readonly CheckBox _thresholds = new() { Text = "Thresholds under doors and passages", AutoSize = true };
+    private readonly ComboBox _thresholdCode = new() { DropDownStyle = ComboBoxStyle.DropDown, Width = 230 };
+    private readonly NumericUpDown _thresholdThickness = Number(0, 20);
+
     private GroupBox? _heightsGroup;
     private GroupBox? _finishGroup;
+    private GroupBox? _roomsGroup;
+    private bool _modelHasWalls;
 
     /// <summary>Creates the section.</summary>
     /// <param name="settings">Session floor settings, read for the initial state and written by <see cref="Save"/>.</param>
@@ -48,6 +71,10 @@ internal sealed class FloorSettingsSection : IImportSettingsSection
         _finishCodes = finishCodes;
         _buildUp.Value = Clamp(_buildUp, settings.BuildUpDepthCm);
         _minScreed.Value = Clamp(_minScreed, settings.MinScreedCm);
+        _useRooms.Checked = settings.UseRoomLabels;
+        _thresholds.Checked = settings.CreateThresholds;
+        _thresholdThickness.Minimum = 0.5m;
+        _thresholdThickness.Value = Clamp(_thresholdThickness, settings.ThresholdThicknessCm);
     }
 
     /// <inheritdoc />
@@ -107,11 +134,39 @@ internal sealed class FloorSettingsSection : IImportSettingsSection
         finishes.Controls.Add(_finishTypes, 0, 1);
         _finishGroup.Controls.Add(finishes);
 
+        _modelHasWalls = new FilteredElementCollector(context.Document).OfClass(typeof(Wall)).GetElementCount() > 0;
+        _thresholdCode.Items.Add(SwingRoomText);
+        foreach (string code in _finishCodes)
+            _thresholdCode.Items.Add(code);
+        if (string.IsNullOrWhiteSpace(_settings.ThresholdCode))
+            _thresholdCode.SelectedIndex = 0;
+        else
+            _thresholdCode.Text = _settings.ThresholdCode;
+        _thresholdCode.TextChanged += (_, _) => UpdateThresholdState();
+        _thresholds.CheckedChanged += (_, _) => UpdateThresholdState();
+
+        _roomsGroup = Group("Rooms and thresholds");
+        var rooms = new TableLayoutPanel { ColumnCount = 1, RowCount = 4, AutoSize = true, Dock = DockStyle.Fill };
+        rooms.Controls.Add(_useRooms, 0, 0);
+        rooms.Controls.Add(_roomsNote, 0, 1);
+        rooms.Controls.Add(_thresholds, 0, 2);
+        var threshold = new TableLayoutPanel { ColumnCount = 2, RowCount = 2, AutoSize = true, Margin = new Padding(20, 0, 3, 3) };
+        threshold.Controls.Add(Text("Threshold finish:"), 0, 0);
+        threshold.Controls.Add(_thresholdCode, 1, 0);
+        threshold.Controls.Add(Text("Its thickness (cm):"), 0, 1);
+        threshold.Controls.Add(_thresholdThickness, 1, 1);
+        rooms.Controls.Add(threshold, 0, 3);
+        _roomsGroup.Controls.Add(rooms);
+
         Refresh(context);
-        return new Control[] { _heightsGroup, _finishGroup };
+        return new Control[] { _heightsGroup, _finishGroup, _roomsGroup };
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Room finishes need the walls that bound the rooms: without walls in the model and without
+    /// walls in this import, the option is locked and says so.
+    /// </remarks>
     public void Refresh(ImportSettingsContext context)
     {
         bool slabs = context.IsIncluded(ImportCategories.Slabs);
@@ -121,6 +176,33 @@ internal sealed class FloorSettingsSection : IImportSettingsSection
         _slabType.Enabled = slabs;
         if (_finishGroup is not null)
             _finishGroup.Enabled = finishes;
+        if (_roomsGroup is not null)
+            _roomsGroup.Enabled = finishes;
+
+        bool walls = _modelHasWalls || context.IsIncluded(ImportCategories.Walls);
+        _useRooms.Enabled = walls;
+        _roomsNote.Text = walls
+            ? string.Empty
+            : "Create the walls first: the rooms are bounded by them (import walls now, or before).";
+        _roomsNote.Visible = !walls;
+
+        _thresholds.Enabled = context.IsIncluded(ImportCategories.Doors) || context.IsIncluded(ImportCategories.EmptyOpenings);
+        UpdateThresholdState();
+    }
+
+    /// <summary>The threshold finish is chosen only with thresholds; its thickness only for a fixed finish.</summary>
+    private void UpdateThresholdState()
+    {
+        bool on = _thresholds.Enabled && _thresholds.Checked;
+        _thresholdCode.Enabled = on;
+        _thresholdThickness.Enabled = on && FixedThresholdCode() is not null;
+    }
+
+    /// <summary>The fixed threshold code typed or chosen; <c>null</c> for the room the door opens into.</summary>
+    private string? FixedThresholdCode()
+    {
+        string text = _thresholdCode.Text.Trim();
+        return text.Length == 0 || text == SwingRoomText ? null : text.ToUpperInvariant();
     }
 
     /// <inheritdoc />
@@ -133,6 +215,10 @@ internal sealed class FloorSettingsSection : IImportSettingsSection
         _settings.BuildUpDepthCm = (double)_buildUp.Value;
         _settings.MinScreedCm = (double)_minScreed.Value;
         _settings.SlabTypeKey = _slabType.SelectedItem is string slab && slab != DefaultTypeText ? slab : null;
+        _settings.UseRoomLabels = _useRooms.Checked;
+        _settings.CreateThresholds = _thresholds.Checked;
+        _settings.ThresholdCode = FixedThresholdCode();
+        _settings.ThresholdThicknessCm = (double)_thresholdThickness.Value;
 
         var rows = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         foreach (DataGridViewRow row in _finishTypes.Rows)

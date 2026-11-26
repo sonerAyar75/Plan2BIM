@@ -88,6 +88,26 @@ public sealed class ThresholdTests
     }
 
     [Fact]
+    public void Settings_RoomsAndThresholds_ToOptions_RoomLabelsCanBeSwitchedOff()
+    {
+        FloorImportOptions options = new FloorImportSettings
+        {
+            UseRoomLabels = false, CreateThresholds = true, ThresholdCode = " marble ", ThresholdThicknessCm = 3
+        }.ToOptions();
+
+        Assert.False(options.UseRoomLabels);
+        Assert.Equal(("MARBLE", 30.0), (options.ThresholdCode, options.ThresholdThicknessMm));
+        Assert.Null(new FloorImportSettings { ThresholdCode = " " }.ToOptions().ThresholdCode);
+
+        (ImportModuleResult result, InMemoryBuildingModel model) = Import(options);
+
+        Assert.DoesNotContain(model.Floors, f => f.Request.Id.StartsWith("RF-", StringComparison.Ordinal));
+        Assert.Contains(result.Sections, s => s.Title == "Room finishes" && s.Lines[0].Contains("switched off"));
+        // Only the bath is drawn: the door into it still gets the fixed marble threshold, so do the others.
+        Assert.Equal(3, model.Floors.Count(f => f.Request.Id.StartsWith("TH-", StringComparison.Ordinal)));
+    }
+
+    [Fact]
     public void FinishOf_FixedThenSwingThenOtherSide()
     {
         var doorway = new ThresholdModel("D1", "H", Rect(0, 0, 900, 100), new Vector2(450, 300), new Vector2(450, -200));
