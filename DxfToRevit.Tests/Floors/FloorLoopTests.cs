@@ -75,4 +75,46 @@ public sealed class FloorLoopTests
         Assert.False(boundary.Contains(new Vector2(500, 500)));
         Assert.True(boundary.Contains(new Vector2(400, 500)));
     }
+
+    [Fact]
+    public void IsSelfIntersecting_SimpleShapes_False()
+    {
+        Assert.False(Square(0, 0, 1000).IsSelfIntersecting());
+        Assert.False(FloorLoop.FromCircle(new Vector2(0, 0), 500).IsSelfIntersecting());
+        Assert.False(new FloorLoop(
+            new[] { new Vector2(0, 0), new Vector2(2000, 0), new Vector2(2000, 1000), new Vector2(0, 1000) },
+            new[] { 0.0, 0.0, 1.0, 0.0 }).IsSelfIntersecting());
+        Assert.False(new FloorLoop(new[]
+        {
+            new Vector2(0, 0), new Vector2(400, 0), new Vector2(400, 100),
+            new Vector2(100, 100), new Vector2(100, 400), new Vector2(0, 400)
+        }).IsSelfIntersecting());
+    }
+
+    [Fact]
+    public void IsSelfIntersecting_FigureEight_True()
+    {
+        // Lopsided, so its parts do not cancel and it forms a loop.
+        var loop = new FloorLoop(new[]
+        {
+            new Vector2(0, 0), new Vector2(3000, 1000), new Vector2(3000, 0), new Vector2(0, 2000)
+        });
+
+        Assert.True(loop.IsSelfIntersecting());
+        Assert.True(FloorLoop.IsSelfIntersecting(new[]
+        {
+            new Vector2(0, 0), new Vector2(1000, 1000), new Vector2(1000, 0), new Vector2(0, 1000)
+        }));
+    }
+
+    [Fact]
+    public void DistanceTo_SeparateTouchingAndCrossing()
+    {
+        FloorLoop a = Square(0, 0, 1000);
+
+        Assert.Equal(500, a.DistanceTo(Square(1500, 0, 1000)), 6);
+        Assert.Equal(0, a.DistanceTo(Square(1000, 200, 500)), 6);
+        Assert.Equal(0, a.DistanceTo(Square(500, 500, 1000)), 6);
+        Assert.Equal(200, a.DistanceTo(Square(200, 200, 600)), 6);
+    }
 }

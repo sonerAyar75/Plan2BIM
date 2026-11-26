@@ -507,6 +507,10 @@ and finish become one Revit floor (see @ref floors). This stage adds the host-in
   stores mirrored vertices; the column reader read them raw, so such a column landed on the other
   side of the plan. The floor and column readers now use it; wall lines (`LINE`) and circle
   centres are already world coordinates (checked by round-trip tests in `DxfPlanCoordinatesTests`).
+- Outlines Revit cannot use are caught early: `FloorLoop.IsSelfIntersecting` rejects crossing or
+  pinched outlines (also a symmetric figure eight, whose net area is zero), holes touching their
+  floor or each other are reported (`FloorLoop.DistanceTo`), and a closed polyline without area
+  gets its own message instead of "not closed".
 
 ---
 

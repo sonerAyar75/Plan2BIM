@@ -109,6 +109,96 @@ public sealed class FloorLoop
         return other.Area < Area && other.Points.All(p => Contains(p, toleranceMm));
     }
 
+    /// <summary>
+    /// Whether the outline crosses or touches itself: two edges that are not neighbours cross,
+    /// or a vertex lies within <paramref name="toleranceMm"/> of an edge it does not belong to
+    /// (a figure eight, or a loop pinched at one point). Revit cannot create such a floor.
+    /// </summary>
+    /// <param name="toleranceMm">Distance at which a vertex counts as touching an edge.</param>
+    public bool IsSelfIntersecting(double toleranceMm = 0.01) => IsSelfIntersecting(Points, toleranceMm);
+
+    /// <summary>
+    /// Whether a closed outline of straight edges crosses or touches itself (see the instance
+    /// method). Also works for outlines that cannot form a loop, such as a symmetric figure eight
+    /// whose net area is zero.
+    /// </summary>
+    /// <param name="points">Vertices; the closing vertex is not repeated.</param>
+    /// <param name="toleranceMm">Distance at which a vertex counts as touching an edge.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="points"/> is <c>null</c>.</exception>
+    public static bool IsSelfIntersecting(IReadOnlyList<Vector2> points, double toleranceMm = 0.01)
+    {
+        ArgumentNullException.ThrowIfNull(points);
+        int n = points.Count;
+        for (int i = 0; i < n; i++)
+        {
+            Vector2 a = points[i];
+            Vector2 b = points[(i + 1) % n];
+            for (int j = i + 1; j < n; j++)
+            {
+                bool neighbours = j == i + 1 || (i == 0 && j == n - 1);
+                if (neighbours)
+                    continue;
+
+                Vector2 c = points[j];
+                Vector2 d = points[(j + 1) % n];
+                if (SegmentsCross(a, b, c, d) ||
+                    PolygonMetrics2D.DistanceToSegment(c, a, b) <= toleranceMm ||
+                    PolygonMetrics2D.DistanceToSegment(d, a, b) <= toleranceMm ||
+                    PolygonMetrics2D.DistanceToSegment(a, c, d) <= toleranceMm ||
+                    PolygonMetrics2D.DistanceToSegment(b, c, d) <= toleranceMm)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Shortest distance between the outlines of the two loops (0 when they cross).
+    /// </summary>
+    /// <param name="other">Other loop.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="other"/> is <c>null</c>.</exception>
+    public double DistanceTo(FloorLoop other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+
+        double best = double.MaxValue;
+        for (int i = 0; i < Points.Count; i++)
+        {
+            Vector2 a = Points[i];
+            Vector2 b = Points[(i + 1) % Points.Count];
+            for (int j = 0; j < other.Points.Count; j++)
+            {
+                Vector2 c = other.Points[j];
+                Vector2 d = other.Points[(j + 1) % other.Points.Count];
+                if (SegmentsCross(a, b, c, d))
+                    return 0;
+
+                best = Math.Min(best, Math.Min(
+                    Math.Min(PolygonMetrics2D.DistanceToSegment(a, c, d), PolygonMetrics2D.DistanceToSegment(b, c, d)),
+                    Math.Min(PolygonMetrics2D.DistanceToSegment(c, a, b), PolygonMetrics2D.DistanceToSegment(d, a, b))));
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>Whether the segments a–b and c–d cross at a point inside both.</summary>
+    private static bool SegmentsCross(Vector2 a, Vector2 b, Vector2 c, Vector2 d)
+    {
+        double d1 = Cross(b - a, c - a);
+        double d2 = Cross(b - a, d - a);
+        double d3 = Cross(d - c, a - c);
+        double d4 = Cross(d - c, b - c);
+        return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) &&
+               ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
+    }
+
+    /// <summary>2D cross product.</summary>
+    private static double Cross(Vector2 u, Vector2 v) => u.X * v.Y - u.Y * v.X;
+
     /// <summary>Approximates the arcs by segments.</summary>
     private static List<Vector2> Tessellate(IReadOnlyList<Vector2> vertices, IReadOnlyList<double> bulges)
     {

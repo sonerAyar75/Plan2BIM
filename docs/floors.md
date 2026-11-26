@@ -61,12 +61,20 @@ and the keywords (`STRUCTURAL`, `FINISH`) are data, so another office standard i
 | floor layer name not readable | `InvalidLayerName`, error, once per layer |
 | open polyline on a floor layer | `NotClosed`, warning, ignored |
 | outline whose normal is not ±Z (not in the plan) | `NotInPlan`, warning, ignored |
+| closed polyline enclosing no area | `NoArea`, warning, ignored |
+| outline crossing or touching itself (figure eight, pinched loop) | `SelfIntersecting`, error, ignored |
+| hole touching the outline of its floor or another hole | `HoleTouchesOutline`, warning (Revit may refuse the floor) |
 | two slabs overlap, or two finishes overlap | `Overlapping`, error, both left out |
 | finish thicker than the build-up | `FinishThickerThanBuildUp`, error |
 | screed thinner than the minimum (3 cm) or none | `ScreedTooThin`, warning |
 | finish not entirely on a slab of the drawing | `FinishOutsideSlab`, warning (not checked when the drawing has no slabs) |
 
-Floors that only touch along an edge (neighbouring rooms) do not overlap.
+Floors that only touch along an edge (neighbouring rooms) do not overlap. A vertex repeated in a
+row is dropped before these checks.
+
+Known limits: a hole is recognised only on the layer of its floor, so a shaft through slab and
+finish is drawn on both layers; whether a finish lies on a slab is checked at the finish vertices,
+so a finish covering a slab hole is not reported; outlines inside blocks and xrefs are not read.
 
 Polylines are read in world coordinates (`DxfPlanCoordinates`): one with a −Z normal (drawn in a
 UCS seen from below, or exploded from a mirrored block) stores mirrored vertices, which are turned

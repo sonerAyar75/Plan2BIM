@@ -12,6 +12,15 @@ public enum FloorIssueCode
     /// <summary>An outline on a floor layer whose normal is not ±Z, so it does not lie in the plan (warning; it is ignored).</summary>
     NotInPlan,
 
+    /// <summary>A closed outline that encloses no area, for example only two straight vertices (warning; it is ignored).</summary>
+    NoArea,
+
+    /// <summary>An outline that crosses or touches itself (error; it is ignored).</summary>
+    SelfIntersecting,
+
+    /// <summary>A hole that touches the outline of its floor or another hole; Revit may refuse the floor (warning).</summary>
+    HoleTouchesOutline,
+
     /// <summary>Two slabs, or two finishes, overlap (error, both).</summary>
     Overlapping,
 

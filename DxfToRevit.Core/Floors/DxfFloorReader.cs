@@ -12,8 +12,9 @@ namespace DxfToRevit.Core.Floors;
 /// Outlines are grouped by layer. Within a layer, an outline inside another one is a hole of it
 /// (a shaft or a stair), an outline inside a hole is a new floor again, and so on. A polyline
 /// counts as closed when its closed flag is set or its first and last vertices are within
-/// <see cref="ClosureToleranceMm"/>. Open polylines and layers whose name cannot be read are
-/// reported; outlines smaller than <see cref="MinAreaMm2"/> are ignored as drawing noise.
+/// <see cref="ClosureToleranceMm"/>. Open polylines, polylines without area, outlines that cross
+/// themselves and layers whose name cannot be read are reported, as are holes touching the outline
+/// of their floor; outlines smaller than <see cref="MinAreaMm2"/> are ignored as drawing noise.
 /// Slabs are numbered <c>S001</c>, <c>S002</c>, ... and finishes <c>F001</c>, ... in drawing order.
 /// </remarks>
 public sealed class DxfFloorReader
@@ -60,18 +61,33 @@ public sealed class DxfFloorReader
                 continue;
             }
 
-            if (!TryBuildLoop(vertices, bulges, poly.IsClosed, out FloorLoop? loop))
+            LoopResult built = TryBuildLoop(vertices, bulges, poly.IsClosed, out FloorLoop? loop);
+            if (built == LoopResult.SelfIntersecting || (built == LoopResult.Built && loop!.Area >= MinAreaMm2 && loop.IsSelfIntersecting()))
             {
-                issues.Add(FloorIssue.Warning(
-                    FloorIssueCode.NotClosed,
+                issues.Add(FloorIssue.Error(
+                    FloorIssueCode.SelfIntersecting,
                     poly.Handle,
                     location,
-                    $"Polyline on layer {poly.Layer!.Name} is not closed and was ignored."));
+                    $"Polyline on layer {poly.Layer!.Name} crosses or touches itself and was ignored."));
                 continue;
             }
 
-            if (loop!.Area >= MinAreaMm2)
-                outlines.Add(new Outline(outlines.Count, poly.Layer!.Name, poly.Handle, layer!, loop));
+            if (built != LoopResult.Built)
+            {
+                issues.Add(FloorIssue.Warning(
+                    built == LoopResult.NotClosed ? FloorIssueCode.NotClosed : FloorIssueCode.NoArea,
+                    poly.Handle,
+                    location,
+                    built == LoopResult.NotClosed
+                        ? $"Polyline on layer {poly.Layer!.Name} is not closed and was ignored."
+                        : $"Polyline on layer {poly.Layer!.Name} encloses no area and was ignored."));
+                continue;
+            }
+
+            if (loop!.Area < MinAreaMm2)
+                continue;
+
+            outlines.Add(new Outline(outlines.Count, poly.Layer!.Name, poly.Handle, layer!, loop));
         }
 
         foreach (Circle circle in document.Entities.Circles)
@@ -95,9 +111,10 @@ public sealed class DxfFloorReader
 
         var slabs = new List<SlabModel>();
         var finishes = new List<FloorFinishModel>();
-        foreach ((Outline outer, List<FloorLoop> holes) in BuildBoundaries(outlines))
+        foreach ((Outline outer, List<Outline> holeOutlines) in BuildBoundaries(outlines))
         {
-            var boundary = new FloorBoundary(outer.Loop, holes);
+            ReportTouchingHoles(outer, holeOutlines, issues);
+            var boundary = new FloorBoundary(outer.Loop, holeOutlines.Select(h => h.Loop).ToList());
             if (outer.Layer.Kind == FloorLayerKind.Slab)
             {
                 slabs.Add(new SlabModel($"S{slabs.Count + 1:D3}", outer.LayerName, outer.Handle, boundary, outer.Layer.ThicknessMm));
@@ -158,18 +175,41 @@ public sealed class DxfFloorReader
             $"Outline on layer {layerName} does not lie in the plan (its normal is not Z) and was ignored.");
 
     /// <summary>
-    /// Builds the loop of a closed polyline from its plan vertices and bulges, without a repeated
-    /// closing vertex.
+    /// Warns about holes that touch the outline of their floor or another hole of it: the
+    /// boundary is then not made of separate loops, which Revit may refuse.
     /// </summary>
-    private bool TryBuildLoop(List<Vector2> vertices, List<double> bulges, bool flaggedClosed, out FloorLoop? loop)
+    private void ReportTouchingHoles(Outline outer, List<Outline> holes, List<FloorIssue> issues)
+    {
+        for (int i = 0; i < holes.Count; i++)
+        {
+            Outline hole = holes[i];
+            bool touches = hole.Loop.DistanceTo(outer.Loop) <= ClosureToleranceMm ||
+                           holes.Where((_, j) => j != i).Any(other => hole.Loop.DistanceTo(other.Loop) <= ClosureToleranceMm);
+            if (!touches)
+                continue;
+
+            issues.Add(FloorIssue.Warning(
+                FloorIssueCode.HoleTouchesOutline,
+                hole.Handle,
+                hole.Loop.Centroid,
+                $"Hole on layer {hole.LayerName} touches the outline of its floor or another hole; " +
+                "Revit may refuse the floor. Keep holes apart from the outline."));
+        }
+    }
+
+    /// <summary>
+    /// Builds the loop of a closed polyline from its plan vertices and bulges, without a repeated
+    /// closing vertex or repeated vertices.
+    /// </summary>
+    private LoopResult TryBuildLoop(List<Vector2> vertices, List<double> bulges, bool flaggedClosed, out FloorLoop? loop)
     {
         loop = null;
         if (vertices.Count < 2)
-            return false;
+            return LoopResult.NotClosed;
 
         bool geometricallyClosed = Vector2.Distance(vertices[0], vertices[^1]) <= ClosureToleranceMm;
         if (!flaggedClosed && !geometricallyClosed)
-            return false;
+            return LoopResult.NotClosed;
 
         while (vertices.Count > 2 && Vector2.Distance(vertices[0], vertices[^1]) <= ClosureToleranceMm)
         {
@@ -177,25 +217,42 @@ public sealed class DxfFloorReader
             bulges.RemoveAt(bulges.Count - 1);
         }
 
+        // A vertex repeated in a row starts a zero-length segment; the next vertex carries the bulge on.
+        for (int k = vertices.Count - 2; k >= 0 && vertices.Count > 2; k--)
+        {
+            if (Vector2.Distance(vertices[k], vertices[k + 1]) <= RepeatedVertexToleranceMm)
+            {
+                vertices.RemoveAt(k);
+                bulges.RemoveAt(k);
+            }
+        }
+
         try
         {
             loop = new FloorLoop(vertices, bulges);
-            return true;
+            return LoopResult.Built;
         }
         catch (ArgumentException)
         {
-            return false;
+            // A symmetric figure eight has no net area but is a crossing outline, not an empty one.
+            bool straight = bulges.All(b => Math.Abs(b) < 1e-12);
+            return straight && vertices.Count >= 4 && FloorLoop.IsSelfIntersecting(vertices)
+                ? LoopResult.SelfIntersecting
+                : LoopResult.NoArea;
         }
     }
+
+    /// <summary>Distance (mm) within which consecutive vertices count as one.</summary>
+    private const double RepeatedVertexToleranceMm = 0.01;
 
     /// <summary>
     /// Nests the outlines of each layer: an outline's parent is the smallest outline of the same
     /// layer enclosing it. Outlines at an even depth are floors; those at an odd depth are holes
     /// of their parent.
     /// </summary>
-    private List<(Outline Outer, List<FloorLoop> Holes)> BuildBoundaries(List<Outline> outlines)
+    private List<(Outline Outer, List<Outline> Holes)> BuildBoundaries(List<Outline> outlines)
     {
-        var floors = new Dictionary<Outline, List<FloorLoop>>();
+        var floors = new Dictionary<Outline, List<Outline>>();
         foreach (IGrouping<string, Outline> layer in outlines.GroupBy(o => o.LayerName, StringComparer.OrdinalIgnoreCase))
         {
             List<Outline> bySize = layer.OrderByDescending(o => o.Loop.Area).ToList();
@@ -217,11 +274,11 @@ public sealed class DxfFloorReader
                 parent[current] = enclosing;
                 depth[current] = enclosing is null ? 0 : depth[enclosing] + 1;
                 if (depth[current] % 2 == 0)
-                    floors[current] = new List<FloorLoop>();
+                    floors[current] = new List<Outline>();
             }
 
             foreach (Outline outline in bySize.Where(o => depth[o] % 2 == 1))
-                floors[parent[outline]!].Add(outline.Loop);
+                floors[parent[outline]!].Add(outline);
         }
 
         return floors
@@ -233,6 +290,22 @@ public sealed class DxfFloorReader
     /// <summary>First vertex of the polyline in its own coordinates, for reporting one that is not in the plan.</summary>
     private static Vector2 RawFirstVertex(Polyline2D poly) =>
         poly.Vertexes.Count > 0 ? new Vector2(poly.Vertexes[0].Position.X, poly.Vertexes[0].Position.Y) : Vector2.Zero;
+
+    /// <summary>How building the loop of a polyline ended.</summary>
+    private enum LoopResult
+    {
+        /// <summary>A loop was built.</summary>
+        Built,
+
+        /// <summary>The polyline is not closed.</summary>
+        NotClosed,
+
+        /// <summary>The closed polyline encloses no area.</summary>
+        NoArea,
+
+        /// <summary>The closed polyline crosses itself and its parts cancel out.</summary>
+        SelfIntersecting
+    }
 
     /// <summary>One closed outline on a floor layer, with its drawing order.</summary>
     private sealed record Outline(int Order, string LayerName, string Handle, FloorLayerName Layer, FloorLoop Loop);

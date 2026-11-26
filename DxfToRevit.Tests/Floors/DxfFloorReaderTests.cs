@@ -137,4 +137,104 @@ public sealed class DxfFloorReaderTests
         Assert.True(slab.Boundary.Outer.HasArcs);
         Assert.Equal(1.0, slab.Boundary.Outer.Bulges[2]);
     }
+
+    private static Polyline2D Polyline(DxfDocument doc, string layer, params Vector2[] points)
+    {
+        if (!doc.Layers.Contains(layer))
+            doc.Layers.Add(new Layer(layer));
+
+        var poly = new Polyline2D(points, isClosed: true) { Layer = doc.Layers[layer] };
+        doc.Entities.Add(poly);
+        return poly;
+    }
+
+    [Fact]
+    public void Read_FigureEight_SelfIntersectingError()
+    {
+        var doc = new DxfDocument();
+        Polyline2D bowTie = Polyline(doc, "FLOOR-STRUCTURAL-15",
+            new Vector2(0, 0), new Vector2(2000, 2000), new Vector2(2000, 0), new Vector2(0, 2000));
+
+        DxfFloorReadResult result = new DxfFloorReader().Read(doc);
+
+        Assert.Empty(result.Slabs);
+        FloorIssue issue = Assert.Single(result.Issues);
+        Assert.Equal(FloorIssueCode.SelfIntersecting, issue.Code);
+        Assert.Equal(FloorIssueSeverity.Error, issue.Severity);
+        Assert.Equal(bowTie.Handle, issue.Handle);
+    }
+
+    [Fact]
+    public void Read_OutlinePinchedAtOnePoint_SelfIntersectingError()
+    {
+        var doc = new DxfDocument();
+        // Two squares meeting at (1000, 1000), drawn as one polyline through that point twice.
+        Polyline(doc, "FLOOR-FINISH-CARPET-2",
+            new Vector2(0, 0), new Vector2(1000, 0), new Vector2(1000, 1000), new Vector2(2000, 1000),
+            new Vector2(2000, 2000), new Vector2(1000, 2000), new Vector2(1000, 1000), new Vector2(0, 1000));
+
+        DxfFloorReadResult result = new DxfFloorReader().Read(doc);
+
+        Assert.Empty(result.Finishes);
+        Assert.Equal(FloorIssueCode.SelfIntersecting, Assert.Single(result.Issues).Code);
+    }
+
+    [Fact]
+    public void Read_HoleTouchingOutline_WarningSlabKept()
+    {
+        var doc = new DxfDocument();
+        Rectangle(doc, "FLOOR-STRUCTURAL-15", 0, 0, 10000, 10000);
+        Polyline2D hole = Rectangle(doc, "FLOOR-STRUCTURAL-15", 0, 4000, 2000, 2000);
+
+        DxfFloorReadResult result = new DxfFloorReader().Read(doc);
+
+        SlabModel slab = Assert.Single(result.Slabs);
+        Assert.Single(slab.Boundary.Holes);
+        FloorIssue issue = Assert.Single(result.Issues);
+        Assert.Equal(FloorIssueCode.HoleTouchesOutline, issue.Code);
+        Assert.Equal(FloorIssueSeverity.Warning, issue.Severity);
+        Assert.Equal(hole.Handle, issue.Handle);
+    }
+
+    [Fact]
+    public void Read_HolesTouchingEachOther_BothWarned()
+    {
+        var doc = new DxfDocument();
+        Rectangle(doc, "FLOOR-STRUCTURAL-15", 0, 0, 10000, 10000);
+        Rectangle(doc, "FLOOR-STRUCTURAL-15", 2000, 2000, 1000, 1000);
+        Rectangle(doc, "FLOOR-STRUCTURAL-15", 3000, 2000, 1000, 1000);
+        Rectangle(doc, "FLOOR-STRUCTURAL-15", 6000, 6000, 1000, 1000);
+
+        DxfFloorReadResult result = new DxfFloorReader().Read(doc);
+
+        Assert.Equal(3, Assert.Single(result.Slabs).Boundary.Holes.Count);
+        Assert.Equal(2, result.Issues.Count(i => i.Code == FloorIssueCode.HoleTouchesOutline));
+    }
+
+    [Fact]
+    public void Read_ClosedPolylineWithoutArea_NoAreaWarning()
+    {
+        var doc = new DxfDocument();
+        Polyline(doc, "FLOOR-STRUCTURAL-15", new Vector2(0, 0), new Vector2(1000, 0), new Vector2(2000, 0));
+
+        DxfFloorReadResult result = new DxfFloorReader().Read(doc);
+
+        Assert.Empty(result.Slabs);
+        FloorIssue issue = Assert.Single(result.Issues);
+        Assert.Equal(FloorIssueCode.NoArea, issue.Code);
+        Assert.Contains("no area", issue.Message);
+    }
+
+    [Fact]
+    public void Read_RepeatedVertex_ReadWithoutIssues()
+    {
+        var doc = new DxfDocument();
+        Polyline(doc, "FLOOR-STRUCTURAL-15",
+            new Vector2(0, 0), new Vector2(1000, 0), new Vector2(1000, 0), new Vector2(1000, 1000), new Vector2(0, 1000));
+
+        DxfFloorReadResult result = new DxfFloorReader().Read(doc);
+
+        Assert.Equal(4, Assert.Single(result.Slabs).Boundary.Outer.Vertices.Count);
+        Assert.Empty(result.Issues);
+    }
 }
