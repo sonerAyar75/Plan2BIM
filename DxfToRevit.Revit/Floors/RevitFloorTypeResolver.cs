@@ -138,6 +138,10 @@ internal sealed class RevitFloorTypeResolver
         }
 
         CompoundStructure structure = CompoundStructure.CreateSimpleCompoundStructure(layers);
+        // The simple structure is made for walls; floors must have no end wrapping, otherwise
+        // Revit reports a wrong end cap and refuses the type.
+        structure.EndCap = EndCapCondition.NoEndCap;
+        structure.OpeningWrapping = OpeningWrappingCondition.None;
         structure.SetNumberOfShellLayers(ShellLayerType.Exterior, layers.Count - 1);
         structure.SetNumberOfShellLayers(ShellLayerType.Interior, 0);
         structure.StructuralMaterialIndex = layers.Count - 1;
