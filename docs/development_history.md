@@ -512,6 +512,25 @@ and finish become one Revit floor (see @ref floors). This stage adds the host-in
   floor or each other are reported (`FloorLoop.DistanceTo`), and a closed polyline without area
   gets its own message instead of "not closed".
 
+## Stage 23 - Floors in Revit
+
+**Requirement.** Create the slabs and finishes of Stage 22 in Revit, with types that match the
+drawing, and let the user choose the build-up and the types.
+
+**Decision.** A floor module like the others (@ref import_modules), so the dialog, the batch and
+the summary needed no change:
+
+- `FloorImportModule` (order 150) with the categories *Slabs* and *Floor finishes*; it reads the
+  floor layers from the drawing itself and reports the checks as summary sections.
+- `FloorCreationRequest` carries the outline with holes, the height offset (slab −build-up,
+  finish 0) and a `FloorTypeProperties`: the layers from top to bottom and the template type.
+- `FloorFinishTypeMap` maps finish codes to the Revit floor type a finish type is made from; the
+  settings dialog lists the codes of the DXF (`FloorSettingsSection`).
+- In Revit, `RevitFloorTypeResolver` duplicates the template and replaces its layers (named by
+  `FloorTypeNaming`, reused when the name exists); `RevitFloorWriter` turns bulges into arcs and
+  sets the height offset. Floors already in the model are matched by kind, level, centroid and
+  area (`ExistingFloor`, `ExistingElementMatcher.FindFloor`).
+
 ---
 
 # Part 3 - Class reference by need
@@ -585,11 +604,12 @@ the generated API reference.
 | `WallCreationRequestFactory` | Footprints → wall requests | `FromWallSolids`, `FromCenterLines`, `WallIdForIndex` |
 | `ColumnCreationRequestFactory` | Column sections → requests, classified | `FromColumnModels`: circular / rectangular (also rotated) / freeform |
 | `OpeningCreationRequestFactory` | Openings → requests with Revit type and host wall | `FromOpeningModels` |
+| `FloorCreationRequestFactory` | Checked slabs and finishes → requests with heights and layers | `FromInterpretation` |
 | `*CreationValidator` | Business rules before anything reaches a host | `Validate(request)` |
 | `OpeningTypeMap`, `OpeningTypeMapFile`, `OpeningTypeMapRows` | `TYPE` code → Revit type, from the UI or a file | `Resolve(category, code)`, `Read`, `Write`, `Build`, `Unmapped` |
-| `BuildingModelService` | Validate and forward to the host creators | `CreateWalls`, `CreateColumns`, `CreateOpenings(requests, hostWallIds)` |
-| `IWallCreator`, `IColumnCreator`, `IOpeningCreator` | Hosts are interchangeable | implemented by in-memory and Revit creators |
-| `InMemoryBuildingModel` and in-memory creators | Test the whole flow without Revit | `Walls`, `Columns`, `Openings` |
+| `BuildingModelService` | Validate and forward to the host creators | `CreateWalls`, `CreateColumns`, `CreateOpenings(requests, hostWallIds)`, `CreateFloors` |
+| `IWallCreator`, `IColumnCreator`, `IOpeningCreator`, `IFloorCreator` | Hosts are interchangeable | implemented by in-memory and Revit creators |
+| `InMemoryBuildingModel` and in-memory creators | Test the whole flow without Revit | `Walls`, `Columns`, `Openings`, `Floors` |
 | `ServiceCollectionExtensions` | Dependency injection registration | `AddDxfToRevitCore`, `AddDxfToRevitBuildingInMemory` |
 
 ## Revit decisions without the API (unit-tested)
@@ -597,25 +617,26 @@ the generated API reference.
 | Class | Why it exists | Important members |
 |-------|---------------|-------------------|
 | `LengthUnitConverter` | Millimetres ↔ Revit feet | `MmToFeet`, `FeetToMm` |
-| `WallCreateArgsMapper`, `ColumnCreateArgsMapper`, `PlacementCreateArgsMapper`, `OpeningCreateArgsMapper`, `RevitElementCreatePlanner` | The exact values sent to Revit, testable | `Map`, `PlanWall`, `PlanColumn` |
+| `WallCreateArgsMapper`, `ColumnCreateArgsMapper`, `PlacementCreateArgsMapper`, `OpeningCreateArgsMapper`, `FloorCreateArgsMapper`, `RevitElementCreatePlanner` | The exact values sent to Revit, testable | `Map`, `PlanWall`, `PlanColumn` |
 | `LevelMatchPlanner` | Level by name, else the lowest | `Plan(candidates, name, out error)` |
 | `WallTypeMatchPlanner`, `ColumnTypeMatchPlanner` | Type name → family with matching size → duplicate | `Plan(...)`, `BuildUniqueName(...)` |
 | `LibraryFileSearch`, `RoundColumnFamilyLocator` | Find family files, English metric first | `FindFirst`, `Find` |
 | `FreeformColumnFamilyNaming` | One family per shape | `FamilyName(outline)` |
 | `OpeningOrientationPlanner`, `OpeningOrientationConvention` | Door and window flips for any family, one convention per category | `NeedsFacingFlip`, `NeedsHandFlip`, `ConventionFor` |
 | `OpeningTypeKey` | Parse `Family::Type` keys | `TryParse`, `Format`, `Matches` |
+| `FloorTypeNaming` | One floor type per layers and template | `LayerName(type)`, `Name(layerName, templateName)` |
 
 ## Writing to Revit
 
 | Class | Why it exists | Important members |
 |-------|---------------|-------------------|
-| `IRevitDocumentContext`, `NullRevitDocumentContext` | Creators work with or without a document | `CreateBasicWall`, `CreateColumn`, `CreateOpening` |
+| `IRevitDocumentContext`, `NullRevitDocumentContext` | Creators work with or without a document | `CreateBasicWall`, `CreateColumn`, `CreateOpening`, `CreateFloor` |
 | `RevitApiDocumentContext` | Facade over the writers; runs the import batch and notifies its participants | the create methods, `BeginBatch(name)` |
-| `RevitWallWriter`, `RevitColumnWriter`, `RevitColumnSolidWriter`, `RevitOpeningWriter` | One writer per kind of element; the opening writer defers door and window flips to the end of the batch (`IRevitBatchParticipant`) | `Create`, `BeforeCommit` |
-| `RevitLevelResolver`, `RevitWallTypeResolver`, `RevitColumnTypeResolver`, `RevitOpeningTypeResolver` | Levels and types, created when missing, cached | `TryResolve`, `Resolve` |
+| `RevitWallWriter`, `RevitColumnWriter`, `RevitColumnSolidWriter`, `RevitOpeningWriter`, `RevitFloorWriter` | One writer per kind of element; the opening writer defers door and window flips to the end of the batch (`IRevitBatchParticipant`) | `Create`, `BeforeCommit` |
+| `RevitLevelResolver`, `RevitWallTypeResolver`, `RevitColumnTypeResolver`, `RevitOpeningTypeResolver`, `RevitFloorTypeResolver` | Levels and types, created when missing, cached | `TryResolve`, `Resolve` |
 | `RevitColumnPlacement` | Column level constraints | `TryApplyHeight` |
 | `RevitFreeformColumnFamilyBuilder` | Level-bound families for freeform sections | `GetOrCreate(profile, out error)` |
-| `RevitWallCreator`, `RevitColumnCreator`, `RevitOpeningCreator` | Building API → document context | `CreateWall`, `CreateColumn`, `CreateOpening` |
+| `RevitWallCreator`, `RevitColumnCreator`, `RevitOpeningCreator`, `RevitFloorCreator` | Building API → document context | `CreateWall`, `CreateColumn`, `CreateOpening`, `CreateFloor` |
 | `RevitImportBatch`, `RevitChangeScope`, `RevitBatchFailureHandler` | Fast, single-undo import that survives failing elements | `Regenerate`, `Commit`, `Start`, `PreprocessFailures` |
 | `RevitWarningLog`, `RevitWarningGroup` | Keeps the warnings Revit raises at commit, so overlaps (a drawing imported twice) reach the summary | `Add`, `Groups`, `RevitBatchResult.HasOverlaps` |
 | `IImportModule`, `ImportCoordinator`, `ImportModuleCatalog` | One kind of element per module; the flow, the settings check boxes and the summary work with any module | `Plan`, `Create`, `CountInDrawing`, `WithCommitOutcome` |
@@ -629,5 +650,5 @@ the generated API reference.
 | `SettingsCommand`, `AboutCommand` | Settings without importing; about box | `Execute` |
 | `ImportSettingsForm` | Categories to import, levels, column modes, DXF summary | `IncludedCategoryKeys`, `SkipExisting`, `SelectedBaseLevelName`, … |
 | `OpeningTypeMapForm` | Map DXF codes to Revit types, default heights | right-click type menu, load/save file |
-| `ImportSettings`, `ImportSelectionSettings`, `ColumnImportSettings`, `OpeningImportSettings` | Remember choices for the Revit session; turn them into module options | `ToOptions()`, `CreateRegistry()` |
-| `IImportSettingsSection`, `LevelSettingsSection`, `ColumnSettingsSection`, `OpeningSettingsSection` | One part of the settings dialog each; the dialog arranges them | `CreateControls`, `Refresh`, `Confirm`, `Save` |
+| `ImportSettings`, `ImportSelectionSettings`, `ColumnImportSettings`, `OpeningImportSettings`, `FloorImportSettings` | Remember choices for the Revit session; turn them into module options | `ToOptions()`, `CreateRegistry()` |
+| `IImportSettingsSection`, `LevelSettingsSection`, `ColumnSettingsSection`, `FloorSettingsSection`, `OpeningSettingsSection` | One part of the settings dialog each; the dialog arranges them | `CreateControls`, `Refresh`, `Confirm`, `Save` |

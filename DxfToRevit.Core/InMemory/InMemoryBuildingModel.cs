@@ -1,17 +1,19 @@
 namespace DxfToRevit.Core.InMemory;
 
 /// <summary>
-/// In-memory stand-in for a host document (such as a Revit project). Stores created walls and
-/// columns and hands out sequential host ids. Used by unit tests and simulations.
+/// In-memory stand-in for a host document (such as a Revit project). Stores created walls,
+/// columns, openings and floors and hands out sequential host ids. Used by unit tests and simulations.
 /// </summary>
 public sealed class InMemoryBuildingModel
 {
     private readonly List<InMemoryWallRecord> _walls = new();
     private readonly List<InMemoryColumnRecord> _columns = new();
     private readonly List<InMemoryOpeningRecord> _openings = new();
+    private readonly List<InMemoryFloorRecord> _floors = new();
     private int _nextWallId = 1;
     private int _nextColumnId = 1;
     private int _nextOpeningId = 1;
+    private int _nextFloorId = 1;
 
     /// <summary>Walls created so far, in creation order.</summary>
     public IReadOnlyList<InMemoryWallRecord> Walls => _walls;
@@ -22,6 +24,9 @@ public sealed class InMemoryBuildingModel
     /// <summary>Openings created so far, in creation order.</summary>
     public IReadOnlyList<InMemoryOpeningRecord> Openings => _openings;
 
+    /// <summary>Floors created so far, in creation order.</summary>
+    public IReadOnlyList<InMemoryFloorRecord> Floors => _floors;
+
     /// <summary>Returns the next wall host id (<c>W-0001</c>, <c>W-0002</c>, ...).</summary>
     public string AllocateWallId() => $"W-{_nextWallId++:D4}";
 
@@ -30,6 +35,9 @@ public sealed class InMemoryBuildingModel
 
     /// <summary>Returns the next opening host id (<c>O-0001</c>, <c>O-0002</c>, ...).</summary>
     public string AllocateOpeningId() => $"O-{_nextOpeningId++:D4}";
+
+    /// <summary>Returns the next floor host id (<c>FL-0001</c>, <c>FL-0002</c>, ...).</summary>
+    public string AllocateFloorId() => $"FL-{_nextFloorId++:D4}";
 
     /// <summary>Stores a created wall.</summary>
     /// <param name="record">Wall record to store.</param>
@@ -58,14 +66,25 @@ public sealed class InMemoryBuildingModel
         _openings.Add(record);
     }
 
+    /// <summary>Stores a created floor.</summary>
+    /// <param name="record">Floor record to store.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="record"/> is <c>null</c>.</exception>
+    public void AddFloor(InMemoryFloorRecord record)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        _floors.Add(record);
+    }
+
     /// <summary>Removes every element and restarts id numbering.</summary>
     public void Clear()
     {
         _walls.Clear();
         _columns.Clear();
         _openings.Clear();
+        _floors.Clear();
         _nextWallId = 1;
         _nextColumnId = 1;
         _nextOpeningId = 1;
+        _nextFloorId = 1;
     }
 }

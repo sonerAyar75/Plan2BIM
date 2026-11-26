@@ -1,11 +1,12 @@
 using DxfToRevit.Core.Columns;
+using DxfToRevit.Core.Floors;
 using DxfToRevit.Core.Openings;
 using DxfToRevit.Core.Walls;
 
 namespace DxfToRevit.Revit.Common;
 
 /// <summary>
-/// A Revit document session that can create walls, columns and openings. Requests are converted to
+/// A Revit document session that can create walls, columns, openings and floors. Requests are converted to
 /// create arguments first and then written to the host document.
 /// </summary>
 /// <remarks>
@@ -32,4 +33,9 @@ public interface IRevitDocumentContext
     /// <param name="hostWallElementId">Element id of the host wall (as returned by <see cref="CreateBasicWall"/>).</param>
     /// <returns>Success with the element id (and an optional note), or a failure message.</returns>
     OpeningCreationResult CreateOpening(OpeningCreationRequest request, string hostWallElementId);
+
+    /// <summary>Creates a floor (a structural slab, or screed and finish) from the request.</summary>
+    /// <param name="request">Floor request.</param>
+    /// <returns>Success with the element id, or a failure message.</returns>
+    FloorCreationResult CreateFloor(FloorCreationRequest request);
 }

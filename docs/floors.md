@@ -22,7 +22,8 @@ heights from one value of the storey, so slab, screed and finish always fit toge
 | 7 | Screed | Not drawn: build-up − finish. It changes with the finish, as on site. |
 | 8 | Screed and finish in Revit | **One floor** per finish outline, with a type of two layers: screed and finish. |
 | 9 | Slab in Revit | One structural floor per slab outline; its top is at level − build-up. |
-| 10 | Finish code | Mapped to a Revit floor type by a table (like the door and window types). |
+| 10 | Finish code | Mapped to a Revit floor type in the settings dialog; the import makes a type of it with the thicknesses of the drawing. |
+| 11 | Level | Floors are placed on the Base Level of the import. |
 
 ## Heights
 
@@ -80,6 +81,44 @@ Polylines are read in world coordinates (`DxfPlanCoordinates`): one with a −Z 
 UCS seen from below, or exploded from a mirrored block) stores mirrored vertices, which are turned
 back, and its arcs change direction.
 
+## In Revit
+
+`FloorImportModule` (order 150, after the walls) offers two categories, *Slabs* and *Floor
+finishes*. Every slab and finish that passed the checks becomes a `FloorCreationRequest`:
+
+| | Slab | Finish |
+|-|------|--------|
+| Revit floor | structural | not structural |
+| Height offset from the level | −build-up | 0 |
+| Layers of the type (top to bottom) | structure | finish, screed (only the finish when there is no screed) |
+| Type made from | the slab type of the settings, or the default floor type | the type of its code in the finish type map, the row `*`, or the default floor type |
+| Type name | `Slab 150 mm (Generic 300mm)` | `CARPET 20 mm + screed 50 mm (Carpet)` |
+
+`RevitFloorTypeResolver` uses a type of that name when the project has one (so materials changed
+by hand are kept), otherwise it duplicates the template and replaces its layers: a slab takes the
+structural material of the template; a finish takes the material of its top layer for the finish
+and of its second layer for the screed. The bottom layer is the core of the type. The template
+name in brackets keeps types of different templates apart.
+
+`RevitFloorWriter` builds the outline and the holes as curve loops (a bulge becomes an arc through
+its middle point, `FloorCreateArgsMapper`), creates the floor on the level and sets its height
+offset. A floor that is already in the model (same level, same kind, same centre within 10 mm and
+area within 2 %) is not created again (`ExistingElementMatcher.FindFloor`).
+
+## Settings
+
+The *Floors* group of the settings dialog (`FloorSettingsSection`, kept in `FloorImportSettings`):
+
+| Setting | Default |
+|---------|---------|
+| Storey build-up, level to slab top | 7 cm |
+| Thinnest screed without a warning | 3 cm |
+| Slab types are made from | the default floor type |
+| Finish types: one row per finish code of the DXF, and `*` | the default floor type |
+
+The summary lists the outlines not imported (errors) and the warnings, grouped by issue code
+with their DXF locations.
+
 ## Classes
 
 | Area | Types |
@@ -90,10 +129,14 @@ back, and its arcs change direction.
 | Models | `SlabModel`, `FloorFinishModel` |
 | Heights | `FloorBuildUpCalculator`, `FloorBuildUp` |
 | Checks | `FloorInterpreter`, `FloorInterpretation`, `FloorFinishPlan`, `FloorIssue`, `FloorIssueCode`, `FloorIssueSeverity` |
+| Requests | `FloorCreationRequest`, `FloorCreationRequestFactory`, `FloorTypeProperties`, `FloorTypeLayer`, `FloorTypeLayerRole`, `FloorCreationValidator`, `FloorCreationResult`, `IFloorCreator`, `InMemoryFloorCreator` |
+| Module and options | `FloorImportModule`, `FloorImportOptions`, `FloorImportSettings`, `FloorFinishTypeMap`, `ExistingFloor` |
+| Revit | `FloorCreateArgsMapper`, `FloorCreateArgs`, `FloorCurveArgs`, `FloorTypeNaming`, `RevitFloorTypeResolver`, `RevitFloorWriter`, `RevitFloorCreator` |
+| Add-in | `FloorSettingsSection` |
 
 ## Status
 
-Done: reading, checks and heights in `DxfToRevit.Core/Floors`, covered by the tests in
-`DxfToRevit.Tests/Floors`. Next: the creation request and the in-memory creator, the floor import
-module (see @ref import_modules), the Revit writer and type resolver (one writer for slabs and
-finishes), the finish type map and the settings section (build-up depth, slab type).
+Done: reading, checks, heights, requests, the module, the Revit writer and type resolver and the
+settings, covered by the tests in `DxfToRevit.Tests/Floors` and `DxfToRevit.Revit.Tests/Mapping`.
+Not yet tried in Revit on a real project. Possible next steps: saving the finish type map to a
+file (like the opening type map), and storeys other than the Base Level.

@@ -3,15 +3,16 @@ using netDxf;
 namespace DxfToRevit.Core.Floors;
 
 /// <summary>
-/// Checks the slabs and finishes read from a drawing and works out the screed of every finish:
+/// Checks the slabs and finishes read from a drawing and works out the screed of every finish.
+/// </summary>
+/// <remarks>
 /// <list type="bullet">
-/// <item>slabs that overlap each other, or finishes that overlap each other, are errors (both are left out);</item>
-/// <item>a finish thicker than the storey build-up is an error; a thin or missing screed is a warning;</item>
-/// <item>a finish that is not entirely on a slab of the drawing is a warning (not checked when the
-/// drawing has no slabs, as they may already be in the model).</item>
+/// <item><description>Slabs that overlap each other, or finishes that overlap each other, are errors (both are left out).</description></item>
+/// <item><description>A finish thicker than the storey build-up is an error; a thin or missing screed is a warning.</description></item>
+/// <item><description>A finish that is not entirely on a slab of the drawing is a warning (not checked without slabs, as they may already be in the model).</description></item>
 /// </list>
 /// Slabs and finishes touching along an edge do not overlap.
-/// </summary>
+/// </remarks>
 public sealed class FloorInterpreter
 {
     private readonly FloorBuildUpCalculator _buildUp;

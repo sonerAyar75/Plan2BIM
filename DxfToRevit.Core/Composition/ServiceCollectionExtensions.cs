@@ -1,5 +1,6 @@
 using DxfToRevit.Core.Columns;
 using DxfToRevit.Core.Dxf;
+using DxfToRevit.Core.Floors;
 using DxfToRevit.Core.Import;
 using DxfToRevit.Core.InMemory;
 using DxfToRevit.Core.Openings;
@@ -31,6 +32,7 @@ public static class ServiceCollectionExtensions
         services.AddTransient<DxfGeometryReader>();
         services.AddTransient<DxfColumnReader>();
         services.AddTransient<DxfOpeningReader>();
+        services.AddTransient<DxfFloorReader>(_ => new DxfFloorReader());
         services.AddTransient<OpeningRegionFilter>();
         services.AddTransient<OpeningInterpreter>();
         services.AddTransient<UnmarkedGapReporter>();
@@ -49,6 +51,7 @@ public static class ServiceCollectionExtensions
         services.AddTransient<ColumnCreationRequestFactory>();
         services.AddTransient<WallCreationValidator>();
         services.AddTransient<ColumnCreationValidator>();
+        services.AddTransient<FloorCreationValidator>(_ => new FloorCreationValidator());
         services.AddTransient<BuildingExportFromDxf>();
 
         return services;
@@ -73,8 +76,8 @@ public static class ServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Registers the in-memory host (<see cref="InMemoryBuildingModel"/> and the in-memory wall and
-    /// column creators) plus <see cref="BuildingModelService"/>. Useful for tests and simulations.
+    /// Registers the in-memory host (<see cref="InMemoryBuildingModel"/> and the in-memory wall,
+    /// column, opening and floor creators) plus <see cref="BuildingModelService"/>. Useful for tests and simulations.
     /// </summary>
     /// <param name="services">Service collection to extend.</param>
     /// <returns>The same collection, for chaining.</returns>
@@ -87,6 +90,7 @@ public static class ServiceCollectionExtensions
         services.AddTransient<IWallCreator, InMemoryWallCreator>();
         services.AddTransient<IColumnCreator, InMemoryColumnCreator>();
         services.AddTransient<IOpeningCreator, InMemoryOpeningCreator>();
+        services.AddTransient<IFloorCreator, InMemoryFloorCreator>();
         services.AddTransient<BuildingModelService>();
 
         return services;

@@ -1,13 +1,14 @@
 using DxfToRevit.Core.Columns;
+using DxfToRevit.Core.Floors;
 using DxfToRevit.Core.Import;
 using DxfToRevit.Core.Openings;
 
 namespace DxfToRevit.Addin.Settings;
 
 /// <summary>
-/// The import choices of the user: which categories, the column options and the door and window
-/// options. One instance (<see cref="Session"/>) is kept for the Revit session and passed to the
-/// dialogs and commands, which therefore do not depend on global state.
+/// The import choices of the user: which categories, the column options, the door and window
+/// options and the floor options. One instance (<see cref="Session"/>) is kept for the Revit session
+/// and passed to the dialogs and commands, which therefore do not depend on global state.
 /// </summary>
 internal sealed class ImportSettings
 {
@@ -22,4 +23,7 @@ internal sealed class ImportSettings
 
     /// <summary>Door, window and opening options.</summary>
     public OpeningImportSettings Openings { get; } = new();
+
+    /// <summary>Slab and floor finish options.</summary>
+    public FloorImportSettings Floors { get; } = new();
 }

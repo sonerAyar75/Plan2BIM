@@ -1,12 +1,14 @@
 using DxfToRevit.Core.Columns;
+using DxfToRevit.Core.Floors;
 using DxfToRevit.Core.Openings;
 using DxfToRevit.Core.Walls;
 
 namespace DxfToRevit.Core.Import;
 
 /// <summary>
-/// Host-independent entry point for creating walls and columns: validates each request and
-/// forwards the valid ones to the configured <see cref="IWallCreator"/> / <see cref="IColumnCreator"/>.
+/// Host-independent entry point for creating walls, columns, openings and floors: validates each
+/// request and forwards the valid ones to the configured creator (<see cref="IWallCreator"/>,
+/// <see cref="IColumnCreator"/>, <see cref="IOpeningCreator"/>, <see cref="IFloorCreator"/>).
 /// </summary>
 /// <remarks>
 /// The same service is used by unit tests (with the in-memory creators) and by the Revit add-in
@@ -22,6 +24,8 @@ public sealed class BuildingModelService
     private readonly ColumnCreationValidator _columnValidator;
     private readonly IOpeningCreator? _openingCreator;
     private readonly OpeningCreationValidator _openingValidator;
+    private readonly IFloorCreator? _floorCreator;
+    private readonly FloorCreationValidator _floorValidator;
 
     /// <summary>Creates the service.</summary>
     /// <param name="wallCreator">Host wall creator (required).</param>
@@ -30,6 +34,8 @@ public sealed class BuildingModelService
     /// <param name="columnValidator">Column validator; a default validator is used when <c>null</c>.</param>
     /// <param name="openingCreator">Host opening creator; when <c>null</c>, every opening request fails.</param>
     /// <param name="openingValidator">Opening validator; a default validator is used when <c>null</c>.</param>
+    /// <param name="floorCreator">Host floor creator; when <c>null</c>, every floor request fails.</param>
+    /// <param name="floorValidator">Floor validator; a default validator is used when <c>null</c>.</param>
     /// <exception cref="ArgumentNullException"><paramref name="wallCreator"/> is <c>null</c>.</exception>
     public BuildingModelService(
         IWallCreator wallCreator,
@@ -37,7 +43,9 @@ public sealed class BuildingModelService
         WallCreationValidator? wallValidator = null,
         ColumnCreationValidator? columnValidator = null,
         IOpeningCreator? openingCreator = null,
-        OpeningCreationValidator? openingValidator = null)
+        OpeningCreationValidator? openingValidator = null,
+        IFloorCreator? floorCreator = null,
+        FloorCreationValidator? floorValidator = null)
     {
         _wallCreator = wallCreator ?? throw new ArgumentNullException(nameof(wallCreator));
         _columnCreator = columnCreator;
@@ -45,6 +53,8 @@ public sealed class BuildingModelService
         _columnValidator = columnValidator ?? new ColumnCreationValidator();
         _openingCreator = openingCreator;
         _openingValidator = openingValidator ?? new OpeningCreationValidator();
+        _floorCreator = floorCreator;
+        _floorValidator = floorValidator ?? new FloorCreationValidator();
     }
 
     /// <summary>
@@ -157,6 +167,43 @@ public sealed class BuildingModelService
 
         if (accepted.Count > 0 && _columnCreator is not null)
             results.AddRange(_columnCreator.CreateColumns(accepted));
+
+        return results;
+    }
+
+    /// <summary>
+    /// Validates the floor requests and asks the host to create the valid ones.
+    /// When no <see cref="IFloorCreator"/> was configured, every request fails.
+    /// </summary>
+    /// <param name="requests">Floor requests to create.</param>
+    /// <returns>One result per request: validation failures first, then the host results.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="requests"/> is <c>null</c>.</exception>
+    public IReadOnlyList<FloorCreationResult> CreateFloors(IEnumerable<FloorCreationRequest> requests)
+    {
+        ArgumentNullException.ThrowIfNull(requests);
+
+        var results = new List<FloorCreationResult>();
+        var accepted = new List<FloorCreationRequest>();
+        foreach (FloorCreationRequest request in requests)
+        {
+            if (_floorCreator is null)
+            {
+                results.Add(FloorCreationResult.Fail(request.Id, "No IFloorCreator configured."));
+                continue;
+            }
+
+            string? error = _floorValidator.Validate(request);
+            if (error is not null)
+            {
+                results.Add(FloorCreationResult.Fail(request.Id, error));
+                continue;
+            }
+
+            accepted.Add(request);
+        }
+
+        if (accepted.Count > 0 && _floorCreator is not null)
+            results.AddRange(_floorCreator.CreateFloors(accepted));
 
         return results;
     }

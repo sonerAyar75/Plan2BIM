@@ -14,7 +14,7 @@ public sealed class WallCreateArgsMapperTests
     private readonly WallCreateArgsMapper _mapper = new(defaultHeightMm: 3000);
 
     /// <summary>
-    /// 0,0 → 304.8,0 mm (1 ft uzunluk), height 3048 mm (10 ft), Level 1, Basic Wall, 200 mm.
+    /// 0,0 → 304.8,0 mm (1 ft long), height 3048 mm (10 ft), Level 1, Basic Wall, 200 mm.
     /// </summary>
     [Fact]
     public void Map_HorizontalOneFootSegment_ConvertsUnitsAndCopiesNames()
