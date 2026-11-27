@@ -9,7 +9,7 @@ namespace DxfToRevit.Revit.Openings;
 /// <param name="HandPointsToHinge">
 /// Whether the instance hand orientation points from the opening centre towards the hinge.
 /// </param>
-public sealed record OpeningOrientationConvention(bool FacingPointsToSwingSide, bool HandPointsToHinge)
+public sealed record class OpeningOrientationConvention(bool FacingPointsToSwingSide, bool HandPointsToHinge)
 {
     /// <summary>
     /// Standard Revit door families (verified in Revit 2025): the facing points to the swing side

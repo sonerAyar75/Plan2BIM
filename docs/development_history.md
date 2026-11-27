@@ -607,6 +607,78 @@ door, and the slab thickness of a level known nowhere):
   over the wall, the wall is attached to it (`Wall.AddAttachment`, Attach Top), so it follows a
   later change of that slab.
 
+## Stage 27 - Room finishes (in progress, branch feature/room-finishes)
+
+**Requirement.** Drawing every room's finish outline is slow and must follow the wall faces
+exactly; the finish of a room should come from the room itself.
+
+**Decision.** Both ways stay, in the same drawing: a text on a finish layer standing in a room
+gives the whole room that finish and its name; a drawn outline wins in its room (for complex rooms
+and rooms with a special part). The room outlines come from Revit rooms, which close at doorways
+and follow wall faces and columns, rather than being worked out from the drawing: Revit already
+solves this, and the rooms are useful themselves (names, areas, finish schedules). Lines on
+`ROOM-SEPARATION` close open plans. Thresholds will be separate floors, so their type can be
+changed in Revit (marble) later.
+
+Step 1, host-independent: `DxfFloorReader` reads the labels (`RoomFinishLabel`) and separation
+lines (`RoomSeparationLine`); `FloorInterpreter` checks a label's finish like a drawn one and drops
+labels inside drawn outlines; `RoomFinishMatcher` gives rooms (`RoomOutline`) their labels and
+reports labels outside rooms, rooms with conflicting labels and rooms without a finish.
+
+Step 2, Revit: `IRoomHost` (Core) lets `FloorImportModule` place the rooms of the level and
+describe them; `RevitRoomHost` draws the separation lines in a floor plan view, places rooms with
+`NewRooms2` and reads their outlines at the wall faces, `InMemoryRoomHost` stands in for tests.
+The room finishes are worked out in `Create`, not `Plan`, as the rooms only exist once the walls
+do; to see the columns too, the floor module now runs after them (order 250). Each room gets a
+finish floor (`RF-<room id>`), its name and its *Floor Finish*. The first try in Revit set the
+room base at the finished floor too; the rooms had no area, as the template level computes rooms at
+height 0 ("Room's lower offset is above the Computation Height"), so the room base stays at the level.
+
+Also in this stage:
+
+- Layers switched off or frozen are not read (`DxfHiddenLayers`, applied by `DxfReader`): users
+  hide what should not reach Revit, or everything but the building elements to keep a large
+  drawing fast.
+- Default door and window types: two lists under the type table set the `*` rows of the map
+  (`OpeningTypeMap.DefaultOf`, `WithDefault`), kept in step with the *(no TYPE)* rows.
+
+Step 3, thresholds: `ThresholdPlanner` finds the doorways of doors and passages (width × wall
+thickness) and takes the finish of the room the leaf opens into, else the other side, or one fixed
+finish (`FloorImportOptions.ThresholdCode`). Each is a floor of its own with a threshold type
+(`FloorTypeProperties.Threshold`, named `Threshold ...`), so all thresholds can be turned into
+marble in Revit at once, as decided.
+
+Step 4, settings: the *Floors* page got a *Rooms and thresholds* group (`FloorImportSettings.UseRoomLabels`,
+`CreateThresholds`, `ThresholdCode`, `ThresholdThicknessCm`). The room option is locked, with a
+note, while there are no walls in the model and none chosen for the import, as the rooms are
+bounded by them.
+
+Step 5, level marks: deliberate level changes (steps, a lower bath) come from level mark blocks
+on `FLOOR-LEVEL` with the level in metres (`±0.00`, `+0.30`), as architects draw them; a layer of
+its own keeps the drawing standard and avoids reading other blocks' attributes by mistake. The
+storey datum is the level written most often, so the same rule works on every storey
+(`+3.50` / `+3.80`) without tying the marks to the Revit level elevation. The slab stays at the
+level and the screed takes up the offset (`FloorBuildUp.LevelOffsetMm`); a sunken slab, where a
+lowered finish no longer fits above it, is reported and left for a later step, as are ramps.
+
+Step 6, openings below doors hidden: the wall opening cut under each door for the threshold showed
+its outline across the doorway in plan and had to be hidden by hand. The opening writer now hides
+these openings in every view of the project at the end of the batch (`RevitOpeningWriter.HideInViews`);
+the walls stay open. A view made after the import still shows them, so the summary lists the doors
+and tells how to hide them there (*Openings below doors*).
+
+Step 7, floor zones: the physical tests showed rooms that need nested finishes, a dark marble
+floor with a light marble border around a parquet middle; nested outlines on finish layers were
+overlaps and nothing was made. Zones are closed outlines on one layer, `FLOOR-ZONE`, each taking
+the finish of the label standing in it, like the rooms; the room keeps its main label and its
+finish is cut around the zones (`FloorZonePlanner`, `FloorImportModule.CutZones`). The room is
+not divided. So that takeoffs can be grouped by room, every room finish and zone gets the room's
+number and name in *Comments*, and the room's *Floor Finish* lists all its finishes. A level mark
+written `±0.02` was read as +2 cm while meant as -2 cm: `±` is now only accepted before zero.
+The Doxygen warnings that had crept in since the openings were added are gone: records are
+declared `record class`, which Doxygen reads as classes, and lists stand in `<remarks>`
+(see @ref documentation).
+
 ---
 
 # Part 3 - Class reference by need

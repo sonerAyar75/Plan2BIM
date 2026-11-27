@@ -10,7 +10,7 @@ namespace DxfToRevit.Revit.Floors;
 /// <param name="EndYFeet">End Y (feet).</param>
 /// <param name="MidXFeet">X of the middle of the arc (feet); <c>null</c> for a line.</param>
 /// <param name="MidYFeet">Y of the middle of the arc (feet); <c>null</c> for a line.</param>
-public sealed record FloorCurveArgs(
+public sealed record class FloorCurveArgs(
     double StartXFeet, double StartYFeet, double EndXFeet, double EndYFeet,
     double? MidXFeet = null, double? MidYFeet = null)
 {

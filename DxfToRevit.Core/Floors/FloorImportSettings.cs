@@ -19,12 +19,28 @@ public sealed class FloorImportSettings
     /// <summary>Finish code → host floor type.</summary>
     public FloorFinishTypeMap FinishTypeMap { get; set; } = FloorFinishTypeMap.Empty;
 
+    /// <summary>Whether texts on finish layers lay their finish over the rooms of the model.</summary>
+    public bool UseRoomLabels { get; set; } = true;
+
+    /// <summary>Whether doorways get a threshold.</summary>
+    public bool CreateThresholds { get; set; } = true;
+
+    /// <summary>Finish of every threshold (for example <c>MARBLE</c>); <c>null</c> for the finish of the room the door opens into.</summary>
+    public string? ThresholdCode { get; set; }
+
+    /// <summary>Thickness of <see cref="ThresholdCode"/> without the screed (cm).</summary>
+    public double ThresholdThicknessCm { get; set; } = 2;
+
     /// <summary>The options of <see cref="FloorImportModule"/> for these choices.</summary>
     public FloorImportOptions ToOptions() => new()
     {
         BuildUpDepthMm = BuildUpDepthCm * 10.0,
         MinScreedMm = MinScreedCm * 10.0,
         SlabTypeKey = string.IsNullOrWhiteSpace(SlabTypeKey) ? null : SlabTypeKey,
-        FinishTypeMap = FinishTypeMap
+        FinishTypeMap = FinishTypeMap,
+        UseRoomLabels = UseRoomLabels,
+        CreateThresholds = CreateThresholds,
+        ThresholdCode = string.IsNullOrWhiteSpace(ThresholdCode) ? null : ThresholdCode.Trim().ToUpperInvariant(),
+        ThresholdThicknessMm = ThresholdThicknessCm * 10.0
     };
 }

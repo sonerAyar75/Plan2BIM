@@ -6,4 +6,4 @@ namespace DxfToRevit.Core.Import;
 /// </summary>
 /// <param name="Key">Stable identifier, used to remember the choice.</param>
 /// <param name="Name">Plural display name, for example <c>Walls</c>.</param>
-public sealed record ImportCategory(string Key, string Name);
+public sealed record class ImportCategory(string Key, string Name);

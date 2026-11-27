@@ -61,4 +61,13 @@ public sealed class FloorFinishModel
 
     /// <summary>Finish thickness without the screed, in millimetres.</summary>
     public double FinishThicknessMm { get; }
+
+    /// <summary>
+    /// For a zone (<see cref="FloorZonePlanner"/>): the text of its label, for example "Border";
+    /// <c>null</c> for a finish drawn as an outline on its finish layer.
+    /// </summary>
+    public string? ZoneName { get; init; }
+
+    /// <summary>Whether the finish is a zone of a room rather than an outline drawn on a finish layer.</summary>
+    public bool IsZone => ZoneName is not null;
 }

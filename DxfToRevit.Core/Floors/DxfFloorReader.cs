@@ -16,6 +16,10 @@ namespace DxfToRevit.Core.Floors;
 /// themselves and layers whose name cannot be read are reported, as are holes touching the outline
 /// of their floor; outlines smaller than <see cref="MinAreaMm2"/> are ignored as drawing noise.
 /// Slabs are numbered <c>S001</c>, <c>S002</c>, ... and finishes <c>F001</c>, ... in drawing order.
+/// Texts on finish layers are room labels (<see cref="RoomFinishLabel"/>, <c>R001</c>, ...): the
+/// room they stand in gets that finish. Lines and polylines on <see cref="RoomSeparationLayers"/>
+/// close rooms where there is no wall. Closed outlines on <see cref="ZoneLayers"/> are zones, parts
+/// of a room with a finish of their own (<see cref="FloorZonePlanner"/>).
 /// </remarks>
 public sealed class DxfFloorReader
 {
@@ -45,14 +49,17 @@ public sealed class DxfFloorReader
         var outlines = new List<Outline>();
         var invalidLayers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+        var zones = new List<FloorZoneOutline>();
         foreach (Polyline2D poly in document.Entities.Polylines2D)
         {
-            if (!_layerRule.IsFloorLayer(poly.Layer?.Name))
+            bool zone = IsZoneLayer(poly.Layer?.Name);
+            if (!zone && (!_layerRule.IsFloorLayer(poly.Layer?.Name) || IsLevelMarkLayer(poly.Layer?.Name)))
                 continue;
 
             bool inPlan = DxfPlanCoordinates.TryGetPlanVertices(poly, out List<Vector2> vertices, out List<double> bulges);
             Vector2 location = vertices.Count > 0 ? vertices[0] : RawFirstVertex(poly);
-            if (!TryGetLayer(poly.Layer?.Name, poly.Handle, location, issues, invalidLayers, out FloorLayerName? layer))
+            FloorLayerName? layer = null;
+            if (!zone && !TryGetLayer(poly.Layer?.Name, poly.Handle, location, issues, invalidLayers, out layer))
                 continue;
 
             if (!inPlan)
@@ -87,13 +94,18 @@ public sealed class DxfFloorReader
             if (loop!.Area < MinAreaMm2)
                 continue;
 
-            outlines.Add(new Outline(outlines.Count, poly.Layer!.Name, poly.Handle, layer!, loop));
+            if (zone)
+                zones.Add(new FloorZoneOutline(poly.Handle, poly.Layer!.Name, loop));
+            else
+                outlines.Add(new Outline(outlines.Count, poly.Layer!.Name, poly.Handle, layer!, loop));
         }
 
         foreach (Circle circle in document.Entities.Circles)
         {
             var center = new Vector2(circle.Center.X, circle.Center.Y);
-            if (!TryGetLayer(circle.Layer?.Name, circle.Handle, center, issues, invalidLayers, out FloorLayerName? layer))
+            bool zone = IsZoneLayer(circle.Layer?.Name);
+            FloorLayerName? layer = null;
+            if (!zone && !TryGetLayer(circle.Layer?.Name, circle.Handle, center, issues, invalidLayers, out layer))
                 continue;
             if (!DxfPlanCoordinates.IsInPlan(circle.Normal))
             {
@@ -105,7 +117,11 @@ public sealed class DxfFloorReader
                 continue;
 
             var loop = FloorLoop.FromCircle(center, circle.Radius);
-            if (loop.Area >= MinAreaMm2)
+            if (loop.Area < MinAreaMm2)
+                continue;
+            if (zone)
+                zones.Add(new FloorZoneOutline(circle.Handle, circle.Layer!.Name, loop));
+            else
                 outlines.Add(new Outline(outlines.Count, circle.Layer!.Name, circle.Handle, layer!, loop));
         }
 
@@ -131,8 +147,174 @@ public sealed class DxfFloorReader
             }
         }
 
-        return new DxfFloorReadResult(slabs, finishes, issues);
+        List<RoomFinishLabel> labels = ReadLabels(document, issues, invalidLayers);
+        return new DxfFloorReadResult(slabs, finishes, issues)
+        {
+            Labels = labels,
+            Separations = ReadSeparations(document),
+            LevelMarks = ReadLevelMarks(document, issues),
+            Zones = zones
+        };
     }
+
+    /// <summary>
+    /// Layers of the zone outlines (case-insensitive): parts of rooms with a finish of their own,
+    /// given by the label standing in each (see <see cref="FloorZonePlanner"/>).
+    /// </summary>
+    public IReadOnlyList<string> ZoneLayers { get; init; } = new[] { "FLOOR-ZONE" };
+
+    /// <summary>Whether a layer is a zone layer.</summary>
+    private bool IsZoneLayer(string? layerName) =>
+        layerName is not null &&
+        ZoneLayers.Any(l => string.Equals(l, layerName.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Layers whose lines and polylines separate rooms where there is no wall (case-insensitive).</summary>
+    public IReadOnlyList<string> RoomSeparationLayers { get; init; } = new[] { "ROOM-SEPARATION" };
+
+    /// <summary>Layers of the level marks (case-insensitive); not read as slab or finish layers.</summary>
+    public IReadOnlyList<string> LevelMarkLayers { get; init; } = new[] { "FLOOR-LEVEL" };
+
+    /// <summary>
+    /// Reads the level marks: block references on the level mark layers, with the first attribute
+    /// whose value is a level (<see cref="LevelMarkParser"/>), and texts on those layers. A block
+    /// without such an attribute is reported; marks not lying in the plan are reported.
+    /// </summary>
+    private List<LevelMark> ReadLevelMarks(DxfDocument document, List<FloorIssue> issues)
+    {
+        var marks = new List<LevelMark>();
+        foreach (Insert insert in document.Entities.Inserts.Where(i => IsLevelMarkLayer(i.Layer?.Name)))
+        {
+            var location = new Vector2(insert.Position.X, insert.Position.Y);
+            if (!DxfPlanCoordinates.IsInPlan(insert.Normal))
+            {
+                issues.Add(NotInPlan(insert.Handle, location, insert.Layer!.Name));
+                continue;
+            }
+
+            netDxf.Entities.Attribute? level = insert.Attributes.FirstOrDefault(a => LevelMarkParser.TryParse(a.Value, out _));
+            if (level is null)
+            {
+                issues.Add(FloorIssue.Warning(
+                    FloorIssueCode.InvalidLevelMark, insert.Handle, location,
+                    $"Block {insert.Block?.Name} on layer {insert.Layer!.Name} has no attribute with a level " +
+                    $"such as ±0.00, +0.30 or -0.02 (± only before zero) and was ignored; it reads " +
+                    $"\"{string.Join("\", \"", insert.Attributes.Select(a => OneLine(a.Value)))}\"."));
+                continue;
+            }
+
+            Add(insert.Handle, insert.Layer!.Name, location, level.Value);
+        }
+
+        var texts = document.Entities.Texts
+            .Where(t => IsLevelMarkLayer(t.Layer?.Name))
+            .Select(t => (Entity: (EntityObject)t, t.Position, t.Value))
+            .Concat(document.Entities.MTexts
+                .Where(t => IsLevelMarkLayer(t.Layer?.Name))
+                .Select(t => (Entity: (EntityObject)t, t.Position, Value: t.PlainText())));
+        foreach ((EntityObject entity, Vector3 position, string? value) in texts)
+        {
+            var location = new Vector2(position.X, position.Y);
+            if (!DxfPlanCoordinates.IsInPlan(entity.Normal))
+            {
+                issues.Add(NotInPlan(entity.Handle, location, entity.Layer!.Name));
+                continue;
+            }
+
+            if (!LevelMarkParser.TryParse(value, out _))
+            {
+                issues.Add(FloorIssue.Warning(
+                    FloorIssueCode.InvalidLevelMark, entity.Handle, location,
+                    $"Text \"{OneLine(value)}\" on layer {entity.Layer!.Name} is not a level such as ±0.00, +0.30 or -0.02 (± only before zero) and was ignored."));
+                continue;
+            }
+
+            Add(entity.Handle, entity.Layer!.Name, location, value!);
+        }
+
+        return marks;
+
+        void Add(string handle, string layer, Vector2 location, string text)
+        {
+            LevelMarkParser.TryParse(text, out double mm);
+            marks.Add(new LevelMark($"L{marks.Count + 1:D3}", layer, handle, location, mm, text.Trim()));
+        }
+    }
+
+    /// <summary>Whether a layer is a level mark layer.</summary>
+    private bool IsLevelMarkLayer(string? layerName) =>
+        layerName is not null &&
+        LevelMarkLayers.Any(l => string.Equals(l, layerName.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Reads the texts (TEXT and MTEXT) on finish layers: each gives its room a finish and a name.
+    /// Texts on slab layers are ignored; texts not lying in the plan are reported.
+    /// </summary>
+    private List<RoomFinishLabel> ReadLabels(DxfDocument document, List<FloorIssue> issues, HashSet<string> invalidLayers)
+    {
+        var texts = document.Entities.Texts
+            .Select(t => (Entity: (EntityObject)t, Position: t.Position, Value: t.Value))
+            .Concat(document.Entities.MTexts
+                .Select(t => (Entity: (EntityObject)t, Position: t.Position, Value: t.PlainText())));
+
+        var labels = new List<RoomFinishLabel>();
+        foreach ((EntityObject entity, Vector3 position, string? value) in texts)
+        {
+            var location = new Vector2(position.X, position.Y);
+            if (!TryGetLayer(entity.Layer?.Name, entity.Handle, location, issues, invalidLayers, out FloorLayerName? layer) ||
+                layer!.Kind != FloorLayerKind.Finish)
+                continue;
+
+            if (!DxfPlanCoordinates.IsInPlan(entity.Normal))
+            {
+                issues.Add(NotInPlan(entity.Handle, location, entity.Layer!.Name));
+                continue;
+            }
+
+            labels.Add(new RoomFinishLabel(
+                $"R{labels.Count + 1:D3}", entity.Layer!.Name, entity.Handle, location, layer.Code!, layer.ThicknessMm,
+                OneLine(value)));
+        }
+
+        return labels;
+    }
+
+    /// <summary>
+    /// Reads the lines and the polyline segments of the room separation layers, in the plan. Arcs of
+    /// polylines are replaced by their chords.
+    /// </summary>
+    private List<RoomSeparationLine> ReadSeparations(DxfDocument document)
+    {
+        var lines = new List<RoomSeparationLine>();
+        foreach (Line line in document.Entities.Lines.Where(l => IsSeparationLayer(l.Layer?.Name)))
+            Add(line.Handle, new Vector2(line.StartPoint.X, line.StartPoint.Y), new Vector2(line.EndPoint.X, line.EndPoint.Y));
+
+        foreach (Polyline2D poly in document.Entities.Polylines2D.Where(p => IsSeparationLayer(p.Layer?.Name)))
+        {
+            if (!DxfPlanCoordinates.TryGetPlanVertices(poly, out List<Vector2> vertices, out _))
+                continue;
+            for (int i = 0; i + 1 < vertices.Count; i++)
+                Add(poly.Handle, vertices[i], vertices[i + 1]);
+            if (poly.IsClosed && vertices.Count > 2)
+                Add(poly.Handle, vertices[^1], vertices[0]);
+        }
+
+        return lines;
+
+        void Add(string handle, Vector2 start, Vector2 end)
+        {
+            if (Vector2.Distance(start, end) > ClosureToleranceMm)
+                lines.Add(new RoomSeparationLine(handle, start, end));
+        }
+    }
+
+    /// <summary>Whether a layer is a room separation layer.</summary>
+    private bool IsSeparationLayer(string? layerName) =>
+        layerName is not null &&
+        RoomSeparationLayers.Any(l => string.Equals(l, layerName.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The text on one line: line breaks become spaces, repeated spaces one.</summary>
+    private static string OneLine(string? text) =>
+        string.Join(' ', (text ?? string.Empty).Split(new[] { '\r', '\n', '\t', ' ' }, StringSplitOptions.RemoveEmptyEntries));
 
     /// <summary>
     /// Reads the layer of a floor entity. A floor layer that cannot be read is reported once.
@@ -147,7 +329,7 @@ public sealed class DxfFloorReader
         out FloorLayerName? layer)
     {
         layer = null;
-        if (!_layerRule.IsFloorLayer(layerName))
+        if (!_layerRule.IsFloorLayer(layerName) || IsLevelMarkLayer(layerName) || IsZoneLayer(layerName))
             return false;
         if (_layerRule.TryParse(layerName, out layer))
             return true;
@@ -308,5 +490,5 @@ public sealed class DxfFloorReader
     }
 
     /// <summary>One closed outline on a floor layer, with its drawing order.</summary>
-    private sealed record Outline(int Order, string LayerName, string Handle, FloorLayerName Layer, FloorLoop Loop);
+    private sealed record class Outline(int Order, string LayerName, string Handle, FloorLayerName Layer, FloorLoop Loop);
 }

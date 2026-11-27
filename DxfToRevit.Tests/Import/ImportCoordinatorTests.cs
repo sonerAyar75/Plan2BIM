@@ -163,6 +163,28 @@ public sealed class ImportCoordinatorTests
     }
 
     [Fact]
+    public void Create_DoorsOnTheFinishedFloor_ReportTheHiddenOpeningsBelowThem()
+    {
+        (ImportCoordinator coordinator, InMemoryBuildingModel model) = Coordinator();
+        ImportBag options = OptionsWithTypes();
+        options.Set(options.Get<OpeningImportOptions>()! with { FinishedFloorMm = 70 });
+
+        coordinator.Plan(new ImportPlanContext(Drawing, Session, new ExistingElementMatcher(ExistingElements.Empty),
+            AllCategories, skipExisting: true, options));
+        IReadOnlyList<ImportModuleResult> results = coordinator.Create(() => { });
+
+        string[] doors = model.Openings.Where(o => o.Request.OpenBelowMm > 0).Select(o => o.Request.Id).ToArray();
+        Assert.NotEmpty(doors);
+        ImportReportSection below = Assert.Single(results.Single(r => r.Name == "Openings").Sections,
+            s => s.Title == "Openings below doors");
+        Assert.Equal(ImportReportSeverity.Info, below.Severity);
+        Assert.Equal(doors.Length, below.Count);
+        Assert.Contains("7 cm", below.Lines[0]);
+        Assert.All(doors, d => Assert.Contains(d, below.Lines[0]));
+        Assert.Contains(below.Lines, l => l.Contains("hidden in every view"));
+    }
+
+    [Fact]
     public void CountInDrawing_PerCategory()
     {
         (ImportCoordinator coordinator, _) = Coordinator();

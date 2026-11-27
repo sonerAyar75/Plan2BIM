@@ -11,7 +11,10 @@ namespace DxfToRevit.Core.Floors;
 /// <item><description>A finish thicker than the storey build-up is an error; a thin or missing screed is a warning.</description></item>
 /// <item><description>A finish that is not entirely on a slab of the drawing is a warning (not checked without slabs, as they may already be in the model).</description></item>
 /// <item><description>A finish that runs under a wall is a warning: walls stand on the slab and screed and finish are laid between them.</description></item>
+/// <item><description>A room label inside a drawn finish outline is a warning and not used: the drawn outline wins. A label's finish must fit into the build-up like a drawn one.</description></item>
+/// <item><description>Zones (<see cref="FloorZonePlanner"/>) and the labels in them become finishes checked like drawn ones, after the drawn finishes; a zone overlapping a drawn finish is an error (both are left out).</description></item>
 /// </list>
+/// Which room a label belongs to is decided later, once the rooms are known (<see cref="RoomFinishMatcher"/>).
 /// Slabs and finishes touching along an edge do not overlap.
 /// </remarks>
 public sealed class FloorInterpreter
@@ -63,23 +66,48 @@ public sealed class FloorInterpreter
 
         List<SlabModel> slabs = read.Slabs.Where((_, i) => !overlappingSlabs.Contains(i)).ToList();
 
+        double? datum = LevelMarkPlanner.Datum(read.LevelMarks);
+        (IReadOnlyList<FloorFinishModel> zones, IReadOnlyList<RoomFinishLabel> roomLabels) =
+            FloorZonePlanner.Plan(read.Zones, read.Labels, issues, ToleranceMm);
+
+        // Drawn finishes must not overlap each other or a zone; zones are nested by construction.
         HashSet<int> overlappingFinishes = FindOverlaps(read.Finishes.Select(f => f.Boundary).ToList());
-        var finishes = new List<FloorFinishPlan>();
+        var overlappingZones = new HashSet<FloorFinishModel>();
         for (int i = 0; i < read.Finishes.Count; i++)
         {
-            FloorFinishModel finish = read.Finishes[i];
-            Vector2 location = finish.Boundary.Outer.Centroid;
-            string name = $"Finish {finish.Id} ({finish.SourceLayer})";
+            foreach (FloorFinishModel zone in zones.Where(z => Overlap(z.Boundary, read.Finishes[i].Boundary)))
+            {
+                overlappingFinishes.Add(i);
+                overlappingZones.Add(zone);
+            }
+        }
 
-            if (overlappingFinishes.Contains(i))
+        var finishes = new List<FloorFinishPlan>();
+        List<FloorFinishModel> all = read.Finishes.Concat(zones).ToList();
+        for (int i = 0; i < all.Count; i++)
+        {
+            FloorFinishModel finish = all[i];
+            Vector2 location = finish.Boundary.Outer.Centroid;
+            string name = finish.IsZone
+                ? $"Zone {finish.Id} ({finish.SourceLayer}{(finish.ZoneName!.Length > 0 ? ", " + finish.ZoneName : string.Empty)})"
+                : $"Finish {finish.Id} ({finish.SourceLayer})";
+
+            if (finish.IsZone ? overlappingZones.Contains(finish) : overlappingFinishes.Contains(i))
             {
                 issues.Add(FloorIssue.Error(
                     FloorIssueCode.Overlapping, finish.Handle, location,
-                    $"{name} overlaps another finish and was not imported."));
+                    $"{name} overlaps {(finish.IsZone ? "a drawn finish" : "another finish")} and was not imported."));
                 continue;
             }
 
-            FloorBuildUp buildUp = _buildUp.ForFinish(finish.FinishThicknessMm);
+            double offset = LevelOffset(finish.Boundary, name, read.LevelMarks, datum, finish.Handle, location, issues);
+            FloorBuildUp buildUp = _buildUp.ForFinish(finish.FinishThicknessMm, offset);
+            if (!buildUp.Fits && offset < 0)
+            {
+                issues.Add(LoweredBelowSlab(name, finish.Handle, location, buildUp));
+                continue;
+            }
+
             if (!buildUp.Fits)
             {
                 issues.Add(FloorIssue.Error(
@@ -114,7 +142,101 @@ public sealed class FloorInterpreter
             finishes.Add(new FloorFinishPlan(finish, buildUp));
         }
 
-        return new FloorInterpretation(slabs, finishes, issues);
+        return new FloorInterpretation(slabs, finishes, issues)
+        {
+            RoomFinishes = CheckLabels(read, roomLabels, issues),
+            Separations = read.Separations,
+            LevelMarks = read.LevelMarks,
+            LevelDatumMm = datum
+        };
+    }
+
+    /// <summary>
+    /// The level offset of an area from its level marks (see <see cref="LevelMarkPlanner"/>); marks of
+    /// different levels are a warning and the area stays on the storey's finished floor.
+    /// </summary>
+    /// <param name="area">Outline of the area.</param>
+    /// <param name="name">Name of the area for messages.</param>
+    /// <param name="marks">Level marks of the drawing.</param>
+    /// <param name="datumMm">Storey datum.</param>
+    /// <param name="handle">DXF handle for the issue.</param>
+    /// <param name="location">Location for the issue.</param>
+    /// <param name="issues">Issues to add to.</param>
+    public static double LevelOffset(
+        FloorBoundary area, string name, IEnumerable<LevelMark> marks, double? datumMm,
+        string? handle, Vector2 location, ICollection<FloorIssue> issues)
+    {
+        ArgumentNullException.ThrowIfNull(issues);
+        IReadOnlyList<LevelMark> inArea = LevelMarkPlanner.MarksIn(area, marks);
+        double? offset = LevelMarkPlanner.OffsetOf(inArea, datumMm);
+        if (offset is not null)
+            return offset.Value;
+
+        issues.Add(FloorIssue.Warning(
+            FloorIssueCode.ConflictingLevelMarks, handle, location,
+            $"{name} has level marks of different levels ({string.Join(", ", inArea.Select(m => m.Text).Distinct())}); " +
+            "it stays on the finished floor of the storey."));
+        return 0;
+    }
+
+    /// <summary>The error of an area lowered so far that its finish does not fit above the slab.</summary>
+    public static FloorIssue LoweredBelowSlab(string name, string? handle, Vector2 location, FloorBuildUp buildUp) =>
+        FloorIssue.Error(
+            FloorIssueCode.LoweredBelowSlab, handle, location,
+            $"{name} is lowered by {-buildUp.LevelOffsetMm / 10.0:0.#} cm, which leaves " +
+            $"{Math.Max(0, buildUp.TopOffsetMm) / 10.0:0.#} cm above the slab for a {buildUp.FinishThicknessMm / 10.0:0.#} cm finish; " +
+            "lower the slab there (a sunken slab), it gets no finish.");
+
+    /// <summary>
+    /// Checks the room labels: a label inside a drawn finish outline is not used (the outline is),
+    /// and its finish must fit into the build-up like a drawn one.
+    /// </summary>
+    private List<RoomFinishPlan> CheckLabels(DxfFloorReadResult read, IReadOnlyList<RoomFinishLabel> labels, List<FloorIssue> issues)
+    {
+        var plans = new List<RoomFinishPlan>();
+        foreach (RoomFinishLabel label in labels)
+        {
+            Vector2 location = label.PositionMm;
+            string name = $"Room label {label.Id} ({label.SourceLayer})";
+
+            FloorFinishModel? drawn = read.Finishes.FirstOrDefault(f => f.Boundary.Contains(location, ToleranceMm));
+            if (drawn is not null)
+            {
+                issues.Add(FloorIssue.Warning(
+                    FloorIssueCode.LabelInDrawnFinish, label.Handle, location,
+                    $"{name} stands in the drawn finish {drawn.Id} ({drawn.SourceLayer}); the drawn outline is used."));
+                continue;
+            }
+
+            FloorBuildUp buildUp = _buildUp.ForFinish(label.FinishThicknessMm);
+            if (!buildUp.Fits)
+            {
+                issues.Add(FloorIssue.Error(
+                    FloorIssueCode.FinishThickerThanBuildUp, label.Handle, location,
+                    $"{name} is {label.FinishThicknessMm / 10.0:0.#} cm thick, more than the floor build-up " +
+                    $"of {_buildUp.BuildUpDepthMm / 10.0:0.#} cm; its room gets no finish."));
+                continue;
+            }
+
+            if (_buildUp.IsScreedTooThin(buildUp))
+            {
+                issues.Add(FloorIssue.Warning(
+                    FloorIssueCode.ScreedTooThin, label.Handle, location,
+                    $"{name} leaves {Math.Max(0, buildUp.ScreedThicknessMm) / 10.0:0.#} cm of screed, " +
+                    $"less than {_buildUp.MinScreedMm / 10.0:0.#} cm."));
+            }
+
+            if (read.Slabs.Count > 0 && !read.Slabs.Any(s => s.Boundary.Contains(location, ToleranceMm)))
+            {
+                issues.Add(FloorIssue.Warning(
+                    FloorIssueCode.FinishOutsideSlab, label.Handle, location,
+                    $"{name} does not stand on a slab."));
+            }
+
+            plans.Add(new RoomFinishPlan(label, buildUp));
+        }
+
+        return plans;
     }
 
     /// <summary>Whether every point of the finish outline lies on one of the slabs.</summary>
@@ -147,7 +269,7 @@ public sealed class FloorInterpreter
     private bool Overlap(FloorBoundary a, FloorBoundary b) => Overlap(a, b, ToleranceMm);
 
     /// <summary>Whether two floors share area, with outlines closer than <paramref name="toleranceMm"/> counted as touching.</summary>
-    private static bool Overlap(FloorBoundary a, FloorBoundary b, double toleranceMm)
+    internal static bool Overlap(FloorBoundary a, FloorBoundary b, double toleranceMm)
     {
         if (!BoundsOverlap(a.Outer.Points, b.Outer.Points, toleranceMm))
             return false;

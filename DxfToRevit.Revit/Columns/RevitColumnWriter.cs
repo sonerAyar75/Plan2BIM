@@ -6,10 +6,10 @@ using DxfToRevit.Revit.Common;
 
 namespace DxfToRevit.Revit.Columns;
 
-/// <summary>
-/// Creates columns, in one of these ways:
+/// <summary>Creates columns, in one of the ways listed in the remarks.</summary>
+/// <remarks>
 /// <list type="bullet">
-/// <item><description>Rectangular / circular: a column family instance bound to the base level and
+/// <item><description>Rectangular or circular: a column family instance bound to the base level and
 /// either a top level or an unconnected height, rotated to the DXF orientation.</description></item>
 /// <item><description>Circular with <see cref="ColumnTypeKeys.RoundDirectShape"/>, or when no round
 /// family is available in automatic mode: a cylinder (<see cref="RevitColumnSolidWriter"/>).</description></item>
@@ -17,7 +17,7 @@ namespace DxfToRevit.Revit.Columns;
 /// family instance bound to the levels; otherwise, or when the family cannot be built, an extruded
 /// DirectShape.</description></item>
 /// </list>
-/// </summary>
+/// </remarks>
 internal sealed class RevitColumnWriter
 {
     private readonly Document _document;
@@ -112,8 +112,13 @@ internal sealed class RevitColumnWriter
 
         using var tx = RevitChangeScope.Start(_document, "DxfToRevit Create Column");
 
+        // A new or unused type must be activated and regenerated before it is placed: otherwise the
+        // instance keeps the geometry of the template, and a door or window may not cut its wall.
         if (!symbol.IsActive)
+        {
             symbol.Activate();
+            _document.Regenerate();
+        }
 
         FamilyInstance column = _document.Create.NewFamilyInstance(location, symbol, level, structuralType);
 

@@ -44,4 +44,23 @@ public sealed class OpeningTypeMap
 
         return Entries.LastOrDefault(e => e.Category == category && e.Code == DefaultCode)?.TypeKey;
     }
+
+    /// <summary>The default type of a category: the type of its <see cref="DefaultCode"/> row, or <c>null</c>.</summary>
+    /// <param name="category">Opening category.</param>
+    public string? DefaultOf(OpeningCategory category) =>
+        Entries.LastOrDefault(e => e.Category == category && e.Code == DefaultCode)?.TypeKey;
+
+    /// <summary>
+    /// The map with another default type for a category: its <see cref="DefaultCode"/> rows are
+    /// replaced by one with <paramref name="typeKey"/>, or removed when it is empty.
+    /// </summary>
+    /// <param name="category">Opening category.</param>
+    /// <param name="typeKey">Default type key; <c>null</c> or empty for none.</param>
+    public OpeningTypeMap WithDefault(OpeningCategory category, string? typeKey)
+    {
+        IEnumerable<OpeningTypeMapEntry> others = Entries.Where(e => !(e.Category == category && e.Code == DefaultCode));
+        return new OpeningTypeMap(string.IsNullOrWhiteSpace(typeKey)
+            ? others
+            : others.Append(new OpeningTypeMapEntry(category, DefaultCode, typeKey)));
+    }
 }

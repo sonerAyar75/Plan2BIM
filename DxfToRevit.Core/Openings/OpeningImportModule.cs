@@ -95,7 +95,31 @@ public sealed class OpeningImportModule : IImportModule
         IReadOnlyList<OpeningCreationResult> results = _service.CreateOpenings(_toCreate, hosts);
         return new ImportModuleResult(Name, NoteTitle, _included,
             results.Select(r => new ImportEntry(r.RequestId, r.Success, r.HostElementId, r.Message)).ToList(),
-            _sections, _countSuffix);
+            _sections.Concat(OpenBelowSection(results)).ToList(), _countSuffix);
+    }
+
+    /// <summary>
+    /// A note on the doors whose wall is opened below them for the threshold: those wall openings are
+    /// hidden in the views of the project, and a view made later shows them until they are hidden there.
+    /// </summary>
+    /// <param name="results">The creation results.</param>
+    private IEnumerable<ImportReportSection> OpenBelowSection(IReadOnlyList<OpeningCreationResult> results)
+    {
+        var created = results.Where(r => r.Success).Select(r => r.RequestId).ToHashSet(StringComparer.Ordinal);
+        List<string> doors = _toCreate.Where(r => r.OpenBelowMm > 0 && created.Contains(r.Id))
+            .Select(r => r.Id).ToList();
+        if (doors.Count == 0)
+            yield break;
+
+        string listed = string.Join(", ", doors.Take(10)) + (doors.Count > 10 ? $", +{doors.Count - 10} more" : string.Empty);
+        double depthCm = _toCreate.First(r => r.OpenBelowMm > 0).OpenBelowMm / 10.0;
+        yield return new ImportReportSection("Openings below doors", doors.Count, new[]
+        {
+            $"The wall is opened below these doors, {depthCm:0.#} cm down to the slab, for the threshold: {listed}.",
+            "These wall openings are hidden in every view of the project, so their outlines do not cross the doorway.",
+            "A view made later shows them: hide them there with Hide in View > Elements, or turn off " +
+            "Rectangular Straight Wall Opening in Visibility/Graphics (the walls stay open)."
+        }, ImportReportSeverity.Info);
     }
 
     /// <summary>The import category of an opening category.</summary>
@@ -111,12 +135,12 @@ public sealed class OpeningImportModule : IImportModule
     private static IReadOnlyList<ImportReportSection> IssueSections(IReadOnlyList<OpeningIssue> issues)
     {
         var sections = new List<ImportReportSection>();
-        AddSection(sections, "Opening markers not imported", issues.Where(i => i.Severity == OpeningIssueSeverity.Error).ToList(), isError: true);
-        AddSection(sections, "Opening warnings", issues.Where(i => i.Severity == OpeningIssueSeverity.Warning).ToList(), isError: false);
+        AddSection(sections, "Opening markers not imported", issues.Where(i => i.Severity == OpeningIssueSeverity.Error).ToList(), ImportReportSeverity.Error);
+        AddSection(sections, "Opening warnings", issues.Where(i => i.Severity == OpeningIssueSeverity.Warning).ToList(), ImportReportSeverity.Warning);
         return sections;
     }
 
-    private static void AddSection(List<ImportReportSection> sections, string title, IReadOnlyList<OpeningIssue> issues, bool isError)
+    private static void AddSection(List<ImportReportSection> sections, string title, IReadOnlyList<OpeningIssue> issues, ImportReportSeverity severity)
     {
         if (issues.Count == 0)
             return;
@@ -128,6 +152,6 @@ public sealed class OpeningImportModule : IImportModule
             return $"{group.Key} at {where}{more}: {group.First().Message}";
         }).ToList();
 
-        sections.Add(new ImportReportSection(title, issues.Count, lines, isError));
+        sections.Add(new ImportReportSection(title, issues.Count, lines, severity));
     }
 }

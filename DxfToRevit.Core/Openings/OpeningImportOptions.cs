@@ -8,4 +8,4 @@ namespace DxfToRevit.Core.Openings;
 /// Height of the finished floor above the level (the slab top), in millimetres: doors stand on it
 /// and sill heights are measured from it.
 /// </param>
-public sealed record OpeningImportOptions(OpeningTypeMap TypeMap, double FinishedFloorMm = 0);
+public sealed record class OpeningImportOptions(OpeningTypeMap TypeMap, double FinishedFloorMm = 0);

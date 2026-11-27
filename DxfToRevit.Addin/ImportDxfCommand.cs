@@ -7,7 +7,6 @@ using DxfToRevit.Core.Import;
 using DxfToRevit.Core.Walls;
 using DxfToRevit.Revit.Common;
 using DxfToRevit.Revit.Import;
-using System.Text;
 
 namespace DxfToRevit.Addin;
 
@@ -163,7 +162,8 @@ public sealed class ImportDxfCommand : IExternalCommand
     /// <summary>
     /// Shows the import summary: what each module created, elements already in the model, Revit's
     /// overlap warnings, skipped ambiguous wall faces, failures and notes per module, the sections
-    /// of the modules (for example opening marker warnings) and the other Revit warnings.
+    /// of the modules (for example opening marker warnings) and the other Revit warnings. Warnings
+    /// and errors are shown in red (<see cref="ImportSummaryForm"/>).
     /// </summary>
     private static void ShowSummary(
         string path,
@@ -172,17 +172,17 @@ public sealed class ImportDxfCommand : IExternalCommand
         IReadOnlyDictionary<ImportCategory, int> skipped,
         IReadOnlyList<RevitWarningGroup> revitWarnings)
     {
-        var sb = new StringBuilder();
-        sb.AppendLine($"DXF: {System.IO.Path.GetFileName(path)}");
-        sb.AppendLine($"Wall lines: {pipe.WallLineCount}, face pairs: {pipe.PairCount}, wall solids: {pipe.WallSolidCount}");
+        var text = new SummaryText();
+        text.Add($"DXF: {System.IO.Path.GetFileName(path)}");
+        text.Add($"Wall lines: {pipe.WallLineCount}, face pairs: {pipe.PairCount}, wall solids: {pipe.WallSolidCount}");
         foreach (ImportModuleResult r in results.Where(r => r.Included))
-            sb.AppendLine($"{r.Name} created: {r.Created} / {r.Entries.Count}{(r.CountSuffix is null ? string.Empty : " " + r.CountSuffix)}");
+            text.Add($"{r.Name} created: {r.Created} / {r.Entries.Count}{(r.CountSuffix is null ? string.Empty : " " + r.CountSuffix)}");
 
         if (skipped.Count > 0)
         {
-            sb.AppendLine();
+            text.Add();
             string list = string.Join(", ", skipped.Select(s => $"{s.Value} {s.Key.Name.ToLowerInvariant()}"));
-            sb.AppendLine($"Already in the model, not created again: {list}.");
+            text.Add($"Already in the model, not created again: {list}.");
         }
 
         IReadOnlyList<RevitWarningGroup> overlapWarnings =
@@ -190,77 +190,73 @@ public sealed class ImportDxfCommand : IExternalCommand
         bool overlaps = overlapWarnings.Count > 0;
         if (overlaps)
         {
-            sb.AppendLine();
-            sb.AppendLine("Revit reports overlapping or duplicate elements. The drawing may already have been " +
-                          "imported at this place. Undo (Ctrl+Z) removes this whole import in one step.");
-            AppendRevitWarnings(sb, overlapWarnings, "Overlaps");
+            text.Add();
+            text.Add("Revit reports overlapping or duplicate elements. The drawing may already have been " +
+                     "imported at this place. Undo (Ctrl+Z) removes this whole import in one step.",
+                SummaryLineStyle.Problem);
+            AddRevitWarnings(text, overlapWarnings, "Overlaps");
         }
 
         if (pipe.AmbiguityCount > 0)
         {
-            sb.AppendLine();
-            sb.AppendLine($"Ambiguous face pairs skipped ({pipe.AmbiguityCount}):");
+            text.Section($"Ambiguous face pairs skipped ({pipe.AmbiguityCount}):", problem: true);
             foreach (string a in pipe.Ambiguities.Take(MaxListedItems))
-                sb.AppendLine($"  - {a}");
+                text.Item(a, problem: true);
         }
 
         foreach (ImportModuleResult r in results)
         {
-            AppendFailures(sb, $"{r.Name} failed", r.Entries.Where(e => !e.Success).Select(e => (e.RequestId, e.Message)).ToList());
-            AppendFailures(sb, r.NoteTitle, r.Entries.Where(e => e.Success && e.Message is not null).Select(e => (e.RequestId, e.Message)).ToList());
+            AddResults(text, $"{r.Name} failed", r.Entries.Where(e => !e.Success).Select(e => (e.RequestId, e.Message)).ToList(), problem: true);
+            AddResults(text, r.NoteTitle, r.Entries.Where(e => e.Success && e.Message is not null).Select(e => (e.RequestId, e.Message)).ToList(), problem: false);
             foreach (ImportReportSection section in r.Sections)
             {
-                sb.AppendLine();
-                sb.AppendLine($"{section.Title} ({section.Count}):");
+                bool problem = section.Severity != ImportReportSeverity.Info;
+                text.Section($"{section.Title} ({section.Count}):", problem);
                 foreach (string line in section.Lines)
-                    sb.AppendLine($"  - {line}");
+                    text.Item(line, problem);
             }
         }
 
-        AppendRevitWarnings(sb, revitWarnings.Where(w => w.Kind == RevitWarningKind.Other).ToList(),
+        AddRevitWarnings(text, revitWarnings.Where(w => w.Kind == RevitWarningKind.Other).ToList(),
             "Other Revit warnings");
 
         bool allOk = !overlaps && results.All(r => r.IsComplete);
-        new TaskDialog("DxfToRevit")
-        {
-            MainInstruction = overlaps
-                ? "Import finished: elements overlap existing elements"
-                : allOk ? "Import finished" : "Import finished with issues",
-            MainContent = sb.ToString()
-        }.Show();
+        string heading = overlaps
+            ? "Import finished: elements overlap existing elements"
+            : allOk ? "Import finished" : "Import finished with issues";
+        using var form = new ImportSummaryForm(heading, text);
+        form.ShowDialog();
     }
 
-    /// <summary>Appends a titled section of Revit warnings: text, how often, and how many elements.</summary>
-    private static void AppendRevitWarnings(StringBuilder sb, IReadOnlyList<RevitWarningGroup> warnings, string title)
+    /// <summary>Adds a titled section of Revit warnings, in red: text, how often, and how many elements.</summary>
+    private static void AddRevitWarnings(SummaryText text, IReadOnlyList<RevitWarningGroup> warnings, string title)
     {
         if (warnings.Count == 0)
             return;
 
-        sb.AppendLine();
-        sb.AppendLine($"{title} ({warnings.Sum(w => w.Count)}):");
+        text.Section($"{title} ({warnings.Sum(w => w.Count)}):", problem: true);
         foreach (RevitWarningGroup w in warnings.Take(MaxListedItems))
-            sb.AppendLine($"  - {w.Text} ({w.Count}x, {w.ElementCount} elements)");
+            text.Item($"{w.Text} ({w.Count}x, {w.ElementCount} elements)", problem: true);
         if (warnings.Count > MaxListedItems)
-            sb.AppendLine($"  - +{warnings.Count - MaxListedItems} more kinds");
+            text.Item($"+{warnings.Count - MaxListedItems} more kinds", problem: true);
     }
 
     /// <summary>
-    /// Appends a titled section that groups results by message and lists up to five request ids per message.
+    /// Adds a titled section that groups results by message and lists up to five request ids per
+    /// message; in red for failures, plain for notes.
     /// </summary>
-    private static void AppendFailures(
-        StringBuilder sb, string title, IReadOnlyList<(string Id, string? Message)> failures)
+    private static void AddResults(
+        SummaryText text, string title, IReadOnlyList<(string Id, string? Message)> entries, bool problem)
     {
-        if (failures.Count == 0)
+        if (entries.Count == 0)
             return;
 
-        sb.AppendLine();
-        sb.AppendLine($"{title} ({failures.Count}):");
-
-        foreach (var group in failures.GroupBy(f => f.Message ?? "(no message)").Take(MaxListedItems))
+        text.Section($"{title} ({entries.Count}):", problem);
+        foreach (var group in entries.GroupBy(f => f.Message ?? "(no message)").Take(MaxListedItems))
         {
             string ids = string.Join(", ", group.Select(g => g.Id).Take(5));
             string more = group.Count() > 5 ? $", +{group.Count() - 5} more" : string.Empty;
-            sb.AppendLine($"  - [{ids}{more}] {group.Key}");
+            text.Item($"[{ids}{more}] {group.Key}", problem);
         }
     }
 }

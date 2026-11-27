@@ -37,6 +37,23 @@ public sealed class FloorTypeProperties
     /// <summary>Finish code of a finish type, otherwise <c>null</c>.</summary>
     public string? FinishCode { get; }
 
+    /// <summary>
+    /// Whether the type is for the thresholds under doors: a type of its own, so all thresholds
+    /// can be given another type (marble) in the host at once.
+    /// </summary>
+    public bool IsThreshold { get; private init; }
+
+    /// <summary>The type of a threshold: a finish type of its own (see <see cref="IsThreshold"/>).</summary>
+    /// <param name="templateTypeKey">Host type to make it from, or <c>null</c>.</param>
+    /// <param name="finishCode">Finish code.</param>
+    /// <param name="buildUp">Finish and screed thicknesses.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="buildUp"/> is <c>null</c>.</exception>
+    public static FloorTypeProperties Threshold(string? templateTypeKey, string finishCode, FloorBuildUp buildUp)
+    {
+        FloorTypeProperties finish = Finish(templateTypeKey, finishCode, buildUp);
+        return new FloorTypeProperties(finish.TemplateTypeKey, finish.Layers, finish.FinishCode) { IsThreshold = true };
+    }
+
     /// <summary>Total thickness in millimetres.</summary>
     public double TotalThicknessMm => Layers.Sum(l => l.ThicknessMm);
 

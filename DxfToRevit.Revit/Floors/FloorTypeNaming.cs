@@ -10,6 +10,7 @@ namespace DxfToRevit.Revit.Floors;
 /// <code>
 /// Slab 150 mm (Generic 300mm)
 /// CARPET 20 mm + screed 50 mm (Carpet)
+/// Threshold CARPET 20 mm + screed 50 mm (Carpet)
 /// </code>
 /// </summary>
 public static class FloorTypeNaming
@@ -29,7 +30,9 @@ public static class FloorTypeNaming
 
         string name = $"{type.FinishCode} {Mm(type.ThicknessOf(FloorTypeLayerRole.Finish))} mm";
         double screed = type.ThicknessOf(FloorTypeLayerRole.Screed);
-        return screed > 0 ? $"{name} + screed {Mm(screed)} mm" : name;
+        if (screed > 0)
+            name = $"{name} + screed {Mm(screed)} mm";
+        return type.IsThreshold ? $"Threshold {name}" : name;
     }
 
     /// <summary>The full type name: the layer part and the template name in brackets.</summary>

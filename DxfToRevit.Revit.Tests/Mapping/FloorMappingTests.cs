@@ -19,7 +19,7 @@ public sealed class FloorMappingTests
         var request = new FloorCreationRequest(
             "S001", FloorLayerKind.Slab,
             new FloorBoundary(Rectangle(0, 0, 3048, 3048), new[] { Rectangle(304.8, 304.8, 304.8, 304.8) }),
-            FloorTypeProperties.Slab(null, 150), "Level 1", -70);
+            FloorTypeProperties.Slab(null, 150), "Level 1", -70) { Comment = "103 Bedroom" };
 
         FloorCreateArgs args = new FloorCreateArgsMapper().Map(request);
 
@@ -32,6 +32,7 @@ public sealed class FloorMappingTests
         Assert.All(args.Outer, e => Assert.False(e.IsArc));
         Assert.Equal(1, Assert.Single(args.Holes)[0].StartXFeet, 9);
         Assert.Equal("Slab 150 mm", args.LayerName);
+        Assert.Equal("103 Bedroom", args.Comment);
     }
 
     [Fact]
@@ -66,6 +67,8 @@ public sealed class FloorMappingTests
         Assert.Equal("Slab 125 mm", FloorTypeNaming.LayerName(FloorTypeProperties.Slab(null, 125)));
         Assert.Equal("CARPET 20 mm + screed 50 mm", FloorTypeNaming.LayerName(carpet));
         Assert.Equal("STONE 70 mm", FloorTypeNaming.LayerName(stone));
+        Assert.Equal("Threshold CARPET 20 mm + screed 50 mm", FloorTypeNaming.LayerName(
+            FloorTypeProperties.Threshold(null, "CARPET", new FloorBuildUpCalculator(70).ForFinish(20))));
         Assert.Equal("Slab 150 mm (Generic 300mm)", FloorTypeNaming.Name("Slab 150 mm", "Generic 300mm"));
         Assert.Equal("Slab 150 mm (A-B)", FloorTypeNaming.Name("Slab 150 mm", "A:B"));
     }

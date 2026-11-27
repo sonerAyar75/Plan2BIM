@@ -72,9 +72,10 @@ The import is made of modules (walls, columns, openings), see @ref import_module
    every module creates through `BuildingModelService` and the Revit creators, which delegate to
    `RevitApiDocumentContext`, a facade over one writer per kind of element; the model is regenerated after the walls. The batch is committed
    once, as a single undo step, or rolled back when nothing could be created.
-5. A summary dialog shows, per module, the counts, failures, notes and sections (for example
-   opening markers that were not imported or have warnings), plus elements already in the model,
-   overlaps and skipped ambiguous face pairs.
+5. A summary window (`ImportSummaryForm`) shows, per module, the counts, failures, notes and sections
+   (for example opening markers that were not imported or have warnings), plus elements already in
+   the model, overlaps and skipped ambiguous face pairs. A section has a severity
+   (`ImportReportSeverity`: Info, Warning, Error); warnings, errors and failures are shown in red.
 
 ### Batch writing
 

@@ -6,7 +6,7 @@ namespace DxfToRevit.Revit.Openings;
 /// </summary>
 /// <param name="FamilyName">Family name; <c>null</c> when only a type name was given.</param>
 /// <param name="TypeName">Type name.</param>
-public sealed record OpeningTypeKey(string? FamilyName, string TypeName)
+public sealed record class OpeningTypeKey(string? FamilyName, string TypeName)
 {
     /// <summary>Separator between family and type names.</summary>
     public const string Separator = "::";

@@ -18,7 +18,7 @@ a new kind of element does not touch them.
 | `LayerRules` | Core | Which layers hold wall faces and columns; data, so another office standard is another set of rules |
 | `ImportPlanContext` | Core | What a module needs to plan: the drawing, the session options, the elements already in the model, the chosen categories, the module options |
 | `ImportBag` | Core | Typed values: module options set by the host, and data a module hands to later modules |
-| `ImportModuleResult`, `ImportEntry`, `ImportReportSection` | Core | What a module created, failed to create and wants to report |
+| `ImportModuleResult`, `ImportEntry`, `ImportReportSection`, `ImportReportSeverity` | Core | What a module created, failed to create and wants to report (information, warning or error) |
 | `ImportModuleCatalog` | Add-in | The modules of the add-in, wired to the Revit creators |
 
 Modules are host-independent: they create through `BuildingModelService` and the creator
@@ -37,8 +37,8 @@ commit ─► ImportModuleResult.WithCommitOutcome (removed elements, notes) ─
 | Module | Order | Categories | Provides | Uses |
 |--------|-------|------------|----------|------|
 | `WallImportModule` | 100 | Walls | `HostWallMap` (walls created now or already in the model) | |
-| `FloorImportModule` | 150 | Slabs, Floor finishes | issue sections in the summary | `FloorImportOptions` |
 | `ColumnImportModule` | 200 | Columns | | `ColumnImportOptions` |
+| `FloorImportModule` | 250 | Slabs, Floor finishes | issue sections and room finishes in the summary | `FloorImportOptions`, the rooms of the host (`IRoomHost`) |
 | `OpeningImportModule` | 300 | Doors, Windows, Empty openings | marker sections in the summary | `HostWallMap`, `OpeningImportOptions` |
 
 `Plan` is called for every module, also when none of its categories is chosen: the wall module

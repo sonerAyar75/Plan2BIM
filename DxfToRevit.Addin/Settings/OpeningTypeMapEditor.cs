@@ -11,7 +11,8 @@ namespace DxfToRevit.Addin.Settings;
 /// listed first (with its count and sizes), so each code can be given a Revit type; rows of the
 /// saved map that are not in the DXF (for example <c>*</c>) follow. The Revit type is picked by
 /// right-clicking (or double-clicking) the cell, which lists the types loaded in the project; the
-/// map can also be loaded from and saved to a file (<see cref="OpeningTypeMapFile"/>).
+/// map can also be loaded from and saved to a file (<see cref="OpeningTypeMapFile"/>). The default door
+/// and window types (the <c>*</c> rows) are chosen in two lists under the table.
 /// </summary>
 internal sealed class OpeningTypeMapEditor
 {
@@ -21,6 +22,7 @@ internal sealed class OpeningTypeMapEditor
     private const int SizesColumn = 3;
     private const int TypeColumn = 4;
     private const string NoCodeText = "(no TYPE)";
+    private const string NoDefaultText = "(none)";
 
     private readonly IReadOnlyList<string> _doorTypes;
     private readonly IReadOnlyList<string> _windowTypes;
@@ -39,6 +41,9 @@ internal sealed class OpeningTypeMapEditor
     };
 
     private readonly ContextMenuStrip _typeMenu = new();
+    private readonly ComboBox _defaultDoor = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 380 };
+    private readonly ComboBox _defaultWindow = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 380 };
+    private bool _syncingDefaults;
 
     /// <summary>Map the rows were filled from; keeps the entries of codes not in this DXF.</summary>
     private OpeningTypeMap _baseMap = OpeningTypeMap.Empty;
@@ -136,7 +141,7 @@ internal sealed class OpeningTypeMapEditor
         save.Click += (_, _) => SaveToFile();
 
         TypesGroup = Group("Door and window types");
-        var typesLayout = new TableLayoutPanel { ColumnCount = 1, RowCount = 3, AutoSize = true, Dock = DockStyle.Fill };
+        var typesLayout = new TableLayoutPanel { ColumnCount = 1, RowCount = 4, AutoSize = true, Dock = DockStyle.Fill };
         typesLayout.Controls.Add(new Label
         {
             Text = "Right-click (or double-click) a Revit type cell to pick from the loaded types.\n" +
@@ -145,7 +150,24 @@ internal sealed class OpeningTypeMapEditor
             Margin = new Padding(3, 3, 3, 6)
         }, 0, 0);
         typesLayout.Controls.Add(_grid, 0, 1);
-        typesLayout.Controls.Add(fileButtons, 0, 2);
+
+        // The defaults are the "*" rows of the map: codes without a type of their own use them.
+        var defaults = new TableLayoutPanel { ColumnCount = 2, RowCount = 2, AutoSize = true, Margin = new Padding(0, 6, 0, 0) };
+        foreach (ComboBox combo in new[] { _defaultDoor, _defaultWindow })
+        {
+            combo.Items.Add(NoDefaultText);
+            combo.Items.AddRange((combo == _defaultWindow ? _windowTypes : _doorTypes).Cast<object>().ToArray());
+            combo.SelectedIndex = 0;
+        }
+
+        AddLabeled(defaults, "Default door type:", _defaultDoor, 0, 0);
+        AddLabeled(defaults, "Default window type:", _defaultWindow, 0, 1);
+        _defaultDoor.SelectedIndexChanged += (_, _) => OnDefaultChanged(OpeningCategory.Door);
+        _defaultWindow.SelectedIndexChanged += (_, _) => OnDefaultChanged(OpeningCategory.Window);
+        _grid.CellValueChanged += (_, e) => OnTypeCellChanged(e);
+
+        typesLayout.Controls.Add(defaults, 0, 2);
+        typesLayout.Controls.Add(fileButtons, 0, 3);
         TypesGroup.Controls.Add(typesLayout);
 
         _doorHeight.Value = ClampCm(_doorHeight, _settings.DoorHeightCm);
@@ -204,6 +226,9 @@ internal sealed class OpeningTypeMapEditor
             gridRow.Cells[CategoryColumn].Style.BackColor = SystemColors.Control;
             gridRow.Cells[CodeColumn].Style.BackColor = SystemColors.Control;
         }
+
+        SelectDefault(OpeningCategory.Door, map.DefaultOf(OpeningCategory.Door));
+        SelectDefault(OpeningCategory.Window, map.DefaultOf(OpeningCategory.Window));
     }
 
     /// <summary>
@@ -246,7 +271,9 @@ internal sealed class OpeningTypeMapEditor
             entries.Add(new OpeningTypeMapEntry(category, OpeningTypeMapRows.MapCode(code), type));
         }
 
-        map = OpeningTypeMapRows.Merge(_baseMap, _usages, entries);
+        map = OpeningTypeMapRows.Merge(_baseMap, _usages, entries)
+            .WithDefault(OpeningCategory.Door, ComboValue(_defaultDoor))
+            .WithDefault(OpeningCategory.Window, ComboValue(_defaultWindow));
         return true;
     }
 
@@ -364,23 +391,83 @@ internal sealed class OpeningTypeMapEditor
     }
 
     /// <summary>
-    /// The type that codes without their own type fall back to: the <c>(no TYPE)</c> row of the
-    /// category when the DXF has one, otherwise the saved <c>*</c> entry.
+    /// The type that codes without their own type fall back to: the default type list of the
+    /// category (the <c>*</c> entry, kept in step with the <c>(no TYPE)</c> row).
     /// </summary>
-    private string? FindDefaultType(OpeningCategory category)
-    {
-        foreach (DataGridViewRow row in _grid.Rows)
-        {
-            if (CellText(row, CodeColumn).Length != 0)
-                continue;
-            if ((IsWindowRow(row) ? OpeningCategory.Window : OpeningCategory.Door) != category)
-                continue;
+    private string? FindDefaultType(OpeningCategory category) => ComboValue(DefaultCombo(category));
 
-            string type = CellText(row, TypeColumn);
-            return type.Length > 0 ? type : null;
+    /// <summary>The default type list of a category.</summary>
+    private ComboBox DefaultCombo(OpeningCategory category) =>
+        category == OpeningCategory.Window ? _defaultWindow : _defaultDoor;
+
+    /// <summary>The type key chosen in a default type list; <c>null</c> for none.</summary>
+    private static string? ComboValue(ComboBox combo) =>
+        combo.SelectedIndex > 0 ? combo.SelectedItem as string : null;
+
+    /// <summary>Selects a type key in a default type list, adding it when it is not loaded.</summary>
+    private void SelectDefault(OpeningCategory category, string? typeKey)
+    {
+        ComboBox combo = DefaultCombo(category);
+        _syncingDefaults = true;
+        try
+        {
+            if (string.IsNullOrWhiteSpace(typeKey))
+            {
+                combo.SelectedIndex = 0;
+                return;
+            }
+
+            int index = combo.Items.Cast<object>().ToList()
+                .FindIndex(i => string.Equals(i as string, typeKey, StringComparison.OrdinalIgnoreCase));
+            if (index < 0)
+                index = combo.Items.Add(typeKey);
+            combo.SelectedIndex = index;
+        }
+        finally
+        {
+            _syncingDefaults = false;
+        }
+    }
+
+    /// <summary>
+    /// A changed default type list: the <c>(no TYPE)</c> row of its category, which is the same
+    /// default, takes the type too, and the hints of the empty cells change.
+    /// </summary>
+    private void OnDefaultChanged(OpeningCategory category)
+    {
+        if (_syncingDefaults)
+            return;
+
+        _syncingDefaults = true;
+        try
+        {
+            foreach (DataGridViewRow row in _grid.Rows)
+            {
+                if (row.Tag is OpeningTypeMapRow { FromDxf: true } && CellText(row, CodeColumn).Length == 0 &&
+                    (IsWindowRow(row) ? OpeningCategory.Window : OpeningCategory.Door) == category)
+                    row.Cells[TypeColumn].Value = ComboValue(DefaultCombo(category)) ?? string.Empty;
+            }
+        }
+        finally
+        {
+            _syncingDefaults = false;
         }
 
-        return _baseMap.Resolve(category, OpeningTypeMap.DefaultCode);
+        _grid.Invalidate();
+    }
+
+    /// <summary>A changed type cell of a <c>(no TYPE)</c> row sets the default type list of its category.</summary>
+    private void OnTypeCellChanged(DataGridViewCellEventArgs e)
+    {
+        if (_syncingDefaults || e.RowIndex < 0 || e.ColumnIndex != TypeColumn)
+            return;
+
+        DataGridViewRow row = _grid.Rows[e.RowIndex];
+        if (row.Tag is not OpeningTypeMapRow { FromDxf: true } || CellText(row, CodeColumn).Length != 0)
+            return;
+
+        string type = CellText(row, TypeColumn);
+        SelectDefault(IsWindowRow(row) ? OpeningCategory.Window : OpeningCategory.Door, type.Length == 0 ? null : type);
     }
 
     /// <summary>Loads a type map file; the DXF codes stay listed and get the types from the file.</summary>

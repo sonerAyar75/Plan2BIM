@@ -28,7 +28,10 @@ public sealed class FloorCreateArgsMapper
             Edges(request.Boundary.Outer),
             request.Boundary.Holes.Select(h => Edges(h)).ToList(),
             request.Type,
-            FloorTypeNaming.LayerName(request.Type));
+            FloorTypeNaming.LayerName(request.Type))
+        {
+            Comment = request.Comment
+        };
     }
 
     /// <summary>The edges of a loop in feet.</summary>

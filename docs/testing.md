@@ -22,6 +22,22 @@ dotnet test DxfToRevit.Revit.Tests -p:RevitApiDir="C:\Program Files\Autodesk\Rev
 
 Sample drawings used by the tests are in `Samples/`.
 
+`Samples/SampleRooms.dxf` shows every layer and attribute of the import in one 12 × 8 m flat
+(walls `WALL-20` / `WALL-10`, columns, `door`, `window` and `opening` blocks with `TYPE`, `HEIGHT`,
+`SILL_HEIGHT`, a slab, room labels, a drawn finish and a `ROOM-SEPARATION` line); it is a good
+first drawing to try in Revit. `scripts/SampleGenerator` writes it, and `SampleRoomsTests` checks
+that it reads without a single issue:
+
+```bash
+dotnet run --project scripts/SampleGenerator -- Samples/SampleRooms.dxf
+```
+
+`Samples/DxfToRevit-Template.dxf` is the drawing template for users, drawn by hand in AutoCAD:
+every layer the add-in reads, the four blocks, a legend on `NOTES`, and a small flat drawn by the
+rules, with a bedroom bordered on `FLOOR-ZONE`. `TemplateTests` checks the layers, the block
+attributes and that the flat reads without errors; `FloorZoneTests` checks its zones. After
+editing it in AutoCAD, save it back as DXF and run the tests.
+
 ## What is covered
 
 - Every geometry stage of the @ref pipeline, including inclined L/T junctions and openings.

@@ -234,7 +234,7 @@ internal sealed class LevelSettingsSection : IImportSettingsSection
     }
 
     /// <summary>Level entry of the level combo boxes.</summary>
-    private sealed record LevelItem(string Name, double Elevation)
+    private sealed record class LevelItem(string Name, double Elevation)
     {
         /// <inheritdoc />
         public override string ToString() => Name;

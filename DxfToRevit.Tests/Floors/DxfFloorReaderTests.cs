@@ -47,6 +47,38 @@ public sealed class DxfFloorReaderTests
     }
 
     [Fact]
+    public void Read_TextsOnFinishLayers_AreRoomLabels_SeparationLinesRead()
+    {
+        var doc = new DxfDocument();
+        Rectangle(doc, "FLOOR-STRUCTURAL-15", 0, 0, 10000, 8000);
+        foreach (string name in new[] { "FLOOR-FINISH-CARPET-2", "FLOOR-STRUCTURAL-15", "ROOM-SEPARATION", "NOTES" })
+        {
+            if (!doc.Layers.Contains(name))
+                doc.Layers.Add(new Layer(name));
+        }
+
+        doc.Entities.Add(new Text("Living room", new Vector2(2000, 2000), 250) { Layer = doc.Layers["FLOOR-FINISH-CARPET-2"] });
+        doc.Entities.Add(new MText("Bed\\Proom 1", new Vector2(6000, 2000), 250) { Layer = doc.Layers["FLOOR-FINISH-CARPET-2"] });
+        doc.Entities.Add(new Text("Slab note", new Vector2(100, 100), 250) { Layer = doc.Layers["FLOOR-STRUCTURAL-15"] });
+        doc.Entities.Add(new Text("Not a label", new Vector2(100, 100), 250) { Layer = doc.Layers["NOTES"] });
+        doc.Entities.Add(new Line(new Vector2(5000, 0), new Vector2(5000, 4000)) { Layer = doc.Layers["ROOM-SEPARATION"] });
+        doc.Entities.Add(new Polyline2D(new[] { new Vector2(0, 4000), new Vector2(2500, 4000), new Vector2(5000, 4000) })
+        {
+            Layer = doc.Layers["ROOM-SEPARATION"]
+        });
+
+        DxfFloorReadResult result = new DxfFloorReader().Read(doc);
+
+        Assert.Empty(result.Issues);
+        Assert.Equal(2, result.Labels.Count);
+        RoomFinishLabel living = result.Labels.Single(l => l.RoomName == "Living room");
+        Assert.Equal(("CARPET", 20.0), (living.Code, living.FinishThicknessMm));
+        Assert.Equal(new Vector2(2000, 2000), living.PositionMm);
+        Assert.Contains(result.Labels, l => l.RoomName == "Bed room 1");
+        Assert.Equal(new[] { 4000.0, 2500, 2500 }, result.Separations.Select(s => Math.Round(s.LengthMm, 6)));
+    }
+
+    [Fact]
     public void Read_InnerOutlineOnSameLayer_IsHole_IslandInHoleIsFloor()
     {
         var doc = new DxfDocument();

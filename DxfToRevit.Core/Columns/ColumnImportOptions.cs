@@ -6,7 +6,7 @@ namespace DxfToRevit.Core.Columns;
 /// How columns are imported; set by the host in <see cref="ImportPlanContext.Options"/>. The type of
 /// rectangular columns comes from <see cref="ImportSessionOptions"/>.
 /// </summary>
-public sealed record ColumnImportOptions
+public sealed record class ColumnImportOptions
 {
     /// <summary>Type key of circular columns (see <see cref="ColumnTypeKeys"/>).</summary>
     public string CircularTypeKey { get; init; } = ColumnTypeKeys.AutoRoundFamily;

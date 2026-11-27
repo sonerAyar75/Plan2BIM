@@ -33,7 +33,7 @@ internal static class ImportModuleCatalog
         return new IImportModule[]
         {
             new WallImportModule(service),
-            new FloorImportModule(service),
+            new FloorImportModule(service, rooms: context.Rooms),
             new ColumnImportModule(service),
             new OpeningImportModule(service)
         };

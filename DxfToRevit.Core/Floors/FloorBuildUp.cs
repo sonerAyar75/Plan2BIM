@@ -6,9 +6,18 @@ namespace DxfToRevit.Core.Floors;
 /// </summary>
 /// <param name="BuildUpDepthMm">Storey build-up: slab top to finished floor, in millimetres.</param>
 /// <param name="FinishThicknessMm">Finish thickness in millimetres.</param>
-/// <param name="ScreedThicknessMm">Screed thickness: build-up less finish (negative when the finish does not fit).</param>
-public sealed record FloorBuildUp(double BuildUpDepthMm, double FinishThicknessMm, double ScreedThicknessMm)
+/// <param name="ScreedThicknessMm">Screed thickness: build-up plus level offset less finish (negative when the finish does not fit).</param>
+public sealed record class FloorBuildUp(double BuildUpDepthMm, double FinishThicknessMm, double ScreedThicknessMm)
 {
+    /// <summary>
+    /// How far the area lies above (positive) or below (negative) the finished floor of the storey,
+    /// from its level mark, in millimetres; 0 for most areas.
+    /// </summary>
+    public double LevelOffsetMm { get; init; }
+
+    /// <summary>Offset of the finish top from the level (the slab top), in millimetres: build-up plus level offset.</summary>
+    public double TopOffsetMm => BuildUpDepthMm + LevelOffsetMm;
+
     /// <summary>Thickness of the screed and finish floor (equals the build-up when the finish fits).</summary>
     public double TotalThicknessMm => FinishThicknessMm + Math.Max(0, ScreedThicknessMm);
 

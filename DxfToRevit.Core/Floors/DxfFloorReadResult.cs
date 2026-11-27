@@ -2,9 +2,22 @@ namespace DxfToRevit.Core.Floors;
 
 /// <summary>What <see cref="DxfFloorReader"/> found in a drawing.</summary>
 /// <param name="Slabs">Structural slabs.</param>
-/// <param name="Finishes">Floor finishes.</param>
+/// <param name="Finishes">Floor finishes drawn as outlines.</param>
 /// <param name="Issues">Layers that could not be read and open polylines.</param>
-public sealed record DxfFloorReadResult(
+public sealed record class DxfFloorReadResult(
     IReadOnlyList<SlabModel> Slabs,
     IReadOnlyList<FloorFinishModel> Finishes,
-    IReadOnlyList<FloorIssue> Issues);
+    IReadOnlyList<FloorIssue> Issues)
+{
+    /// <summary>Texts on finish layers: the finish of the room each one stands in.</summary>
+    public IReadOnlyList<RoomFinishLabel> Labels { get; init; } = Array.Empty<RoomFinishLabel>();
+
+    /// <summary>Lines that close rooms where there is no wall.</summary>
+    public IReadOnlyList<RoomSeparationLine> Separations { get; init; } = Array.Empty<RoomSeparationLine>();
+
+    /// <summary>Level marks: the finished floor level of the area each one stands in.</summary>
+    public IReadOnlyList<LevelMark> LevelMarks { get; init; } = Array.Empty<LevelMark>();
+
+    /// <summary>Outlines on the zone layers: parts of rooms with a finish of their own, given by their labels.</summary>
+    public IReadOnlyList<FloorZoneOutline> Zones { get; init; } = Array.Empty<FloorZoneOutline>();
+}

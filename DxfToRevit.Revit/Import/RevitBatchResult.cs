@@ -7,7 +7,7 @@ namespace DxfToRevit.Revit.Import;
 /// <param name="Notes">Notes for created elements by request id (for example a door that cannot flip).</param>
 /// <param name="RemovedElements">Elements Revit could not keep at commit, by element id, with the reason.</param>
 /// <param name="Warnings">Warnings Revit raised at commit (suppressed in the UI), grouped; overlaps first.</param>
-public sealed record RevitBatchResult(
+public sealed record class RevitBatchResult(
     bool Committed,
     IReadOnlyDictionary<string, string> Notes,
     IReadOnlyDictionary<string, string> RemovedElements,

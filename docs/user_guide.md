@@ -17,6 +17,18 @@ that does not fit is listed in the summary with its DXF coordinates.
 
 ## 1. Preparing the drawing in AutoCAD
 
+`Samples/SampleRooms.dxf` is a small flat drawn by these rules, with every layer, block and
+attribute below; open it next to this guide, or import it to try the add-in.
+
+To start a drawing of your own, open `Samples/DxfToRevit-Template.dxf`: it has every layer the
+add-in reads, with a colour and a description, and the `door`, `window`, `opening` and `level`
+blocks ready to insert, and a small flat drawn by these rules, with a bordered bedroom on
+`FLOOR-ZONE`. Its legend is on `NOTES` and is not imported. Copy the layers and blocks
+into your drawing (DesignCenter, or insert the template as a block and explode it), or draw in the
+template and save it under another name. Add layers by the same rules (`WALL-<cm>`,
+`FLOOR-FINISH-<code>-<cm>`); the blocks can be redrawn as long as they keep their rectangle, hinge
+circle and attributes.
+
 ### General
 
 | Rule | Detail |
@@ -25,6 +37,7 @@ that does not fit is listed in the summary with its DXF coordinates.
 | Space | Model space |
 | File | Save as **AutoCAD 2018 DXF** (recommended: it is the newest format, also used by AutoCAD 2019 and later). AutoCAD 2000 to 2018 DXF formats are read. DWG files cannot be read directly: save them as DXF (SAVEAS). |
 | One storey per file | All elements of the file are placed on the same level |
+| Hidden layers | Layers switched **off** or **frozen** are not read: hide what should not reach Revit, or everything but walls, columns, doors, windows and floors to keep a large drawing fast |
 
 ### Walls
 
@@ -72,13 +85,47 @@ Draw each floor as a **closed** polyline (arcs are kept) or a circle:
 | `FLOOR-STRUCTURAL-15` | Structural slab, 15 cm thick |
 | `FLOOR-FINISH-CARPET-2` | Screed and a 2 cm carpet finish, as one floor |
 
+A finish can also be given to a whole room without drawing its outline: put a **text** on the
+finish layer inside the room, for example `Living room` on `FLOOR-FINISH-CARPET-2`. The import
+places Revit rooms between the walls, lays the finish over the room and names the room after the
+text (its *Floor Finish* is the code). For an open kitchen and living room, draw the dividing line
+on `ROOM-SEPARATION`; it is drawn in the floor plan view of the level. A room with a drawn finish
+outline keeps it, so draw complex rooms, or rooms with a special part, as outlines. The walls must
+be in the model or imported at the same time.
+
+When a room has **parts with a finish of their own** (a light marble border around a parquet
+middle on a dark marble floor), keep the room's label for its main finish and draw each part as
+a closed polyline on `FLOOR-ZONE`, all parts on that one layer whatever their material. Put a
+text on the part's finish layer inside each part: `Border` on `FLOOR-FINISH-MARBLE-3` between
+the two outlines of the border, a text on `FLOOR-FINISH-PARQUET-2` in the middle. The main finish
+is laid around the parts, each part around the parts inside it; all lie at the same finished
+floor, each with its own screed. To change a part's material, move its text to another finish
+layer. The room is not divided: it keeps one name, number and area, and its *Floor Finish* lists
+all its finishes, largest first (`MARBLE / PARQUET`). Every finish floor of a room gets the room's
+number and name in its *Comments*, a part also its own text (`103 Bedroom - Border`), so a floor
+schedule grouped by *Comments* gives the areas of each room. Zone outlines lie inside one another
+or apart, never crossing; keep a part at least a millimetre from the outline around it.
+
+Every door and passage gets a **threshold**: screed and finish in the doorway, with the finish of
+the room the door opens into. Thresholds have a type of their own (*Threshold CARPET 20 mm + …*),
+so to make them all marble, select one in Revit, *Select All Instances* and change the type.
+
+For a deliberate **level change** (steps up to a raised area, a bath a little lower), put a level
+mark block on `FLOOR-LEVEL` in the area, with an attribute holding the level in metres: `±0.00`,
+`+0.30`, `-0.02` (`±` only before zero: `±0.02` is not read). The level written most often is the finished floor of the storey; an area marked
+`+0.30` lies 30 cm higher, its screed 30 cm thicker. Finishes of different thickness on the same
+level need no mark. An area lowered so far that its finish no longer fits above the slab is not
+imported (a sunken slab is not made yet).
+
 - The model follows the order of the site: slab, walls on the slab, then screed and finish
   between the walls. The storey level is the **top of the slab**; the finished floor lies the
   *storey build-up* (default 7 cm) above it. The screed fills the build-up under each finish
   (7 − 2 = 5 cm under the carpet), so rooms with different finishes keep one slab level.
 - Draw the finishes **between the wall faces**: a finish that runs under a wall gives a warning.
 - Doors stand on the finished floor and window sills are measured from it, so they are raised by
-  the build-up. Under every door the wall is opened down to the slab, as on site; a passage
+  the build-up. Under every door the wall is opened down to the slab, as on site; these openings
+  are hidden in the existing views (in a view made later, hide them with *Hide in View* or turn off
+  *Rectangular Straight Wall Opening* in Visibility/Graphics). A passage
   without a sill starts at the slab.
 - With a **Top Constraint** level, walls end under the slab of the level above, so they do not run
   through it. When that level already has its slab in the model, the walls are attached to it
@@ -183,7 +230,9 @@ If you switch the circle position with **visibility states** of a dynamic block 
      the floor type slab types are made from, and for every finish code of the DXF the floor type
      its finish type is made from (its materials; the row `*` is used for codes without their own
      row). Floors are placed on the Base Level; the types (for example *CARPET 20 mm + screed 50 mm
-     (Carpet)*) are created.
+     (Carpet)*) are created. **Rooms and thresholds**: whether texts give whole rooms their finish
+     (locked until there are walls), and the thresholds under doors with their finish (the room the
+     door opens into, or one code such as `MARBLE`).
 
    The dialog opens just wide enough for its groups, which all end on the same line, and as high
    as its highest page; it can be resized or maximised, and a page scrolls when it does not fit.
@@ -228,6 +277,9 @@ window `TYPE` code found in the DXF, with how many blocks use it and their sizes
   you click **Import** with unmapped codes, the dialog asks whether to continue.
 - Blocks without a `TYPE` attribute appear as one *(no TYPE)* row per category. Its type is also
   the default for codes without their own type, shown as *(default: …)* in grey.
+- Under the table, **Default door type** and **Default window type** set the type of every code
+  without a type of its own (the `*` row of the map); they follow the *(no TYPE)* row and the other
+  way round. With a default, no code is left unmapped.
 - When the size in the DXF differs from the chosen type, a type of the same family with that
   size is used, or the chosen type is duplicated and resized
   (`<Family> - <width>x<height>mm`).
@@ -266,7 +318,9 @@ Door;*;M_Single-Flush::0915 x 2134mm
 
 ## 3. The import summary
 
-At the end a summary shows what was created and what needs attention:
+At the end a summary window shows what was created and what needs attention. Warnings and
+errors (sections that are not imported, failures, warnings of the modules and of Revit) are in
+**red**; plain information is in black. **Copy** puts the whole report on the clipboard.
 
 | Section | Meaning | What to do |
 |---------|---------|------------|

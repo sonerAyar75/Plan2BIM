@@ -30,6 +30,9 @@ internal static class SettingsTheme
     /// <summary>Secondary text: descriptions, details.</summary>
     public static Color MutedText { get; } = Color.FromArgb(95, 102, 112);
 
+    /// <summary>Warnings and errors: the problem sections of the import summary.</summary>
+    public static Color Danger { get; } = Color.FromArgb(196, 43, 28);
+
     /// <summary>Text of the controls.</summary>
     public static Font Body { get; } = new("Segoe UI", 9f);
 

@@ -53,8 +53,12 @@ public sealed class RevitApiDocumentContext : IRevitDocumentContext
         _openings = new RevitOpeningWriter(document, _openingMapper, levels, new RevitOpeningTypeResolver(document),
             orientationPlanner ?? new OpeningOrientationPlanner());
         _floors = new RevitFloorWriter(document, _floorMapper, levels, new RevitFloorTypeResolver(document));
+        Rooms = new RevitRoomHost(document, levels);
         _batchParticipants = new IRevitBatchParticipant[] { _openings };
     }
+
+    /// <summary>The rooms of the document, for room finishes.</summary>
+    public IRoomHost? Rooms { get; }
 
     /// <summary>
     /// Starts a batch: one transaction for the whole import in which every element is created in its
@@ -144,6 +148,9 @@ public sealed class RevitApiDocumentContext : IRevitDocumentContext
 
     /// <inheritdoc />
     public bool IsAvailable => false;
+
+    /// <summary>No rooms without the Revit API.</summary>
+    public IRoomHost? Rooms => null;
 
     /// <summary>Fails and reports the planned wall values (no Revit API in this build).</summary>
     /// <param name="request">Wall request.</param>
