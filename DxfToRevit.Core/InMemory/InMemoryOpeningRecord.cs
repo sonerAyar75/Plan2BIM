@@ -6,4 +6,4 @@ namespace DxfToRevit.Core.InMemory;
 /// <param name="HostElementId">Host id assigned by the model (e.g. <c>O-0001</c>).</param>
 /// <param name="HostWallElementId">Host id of the wall the opening is in.</param>
 /// <param name="Request">The request the opening was created from.</param>
-public sealed record InMemoryOpeningRecord(string HostElementId, string HostWallElementId, OpeningCreationRequest Request);
+public sealed record class InMemoryOpeningRecord(string HostElementId, string HostWallElementId, OpeningCreationRequest Request);

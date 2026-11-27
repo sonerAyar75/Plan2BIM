@@ -510,7 +510,7 @@ public sealed class FloorImportModule : IImportModule
     }
 
     /// <summary>What <see cref="Plan"/> prepared for the room finishes and thresholds, used in <see cref="Create"/>.</summary>
-    private sealed record RoomFinishWork(
+    private sealed record class RoomFinishWork(
         FloorInterpretation Interpretation,
         IReadOnlyList<FloorFinishModel> DrawnFinishes,
         FloorCreationRequestFactory Factory,

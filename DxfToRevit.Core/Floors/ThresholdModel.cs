@@ -11,7 +11,7 @@ namespace DxfToRevit.Core.Floors;
 /// <param name="Boundary">The doorway in the plan: opening width × wall thickness.</param>
 /// <param name="SwingPointMm">A point in the room the leaf opens into, just past the wall face.</param>
 /// <param name="OtherPointMm">A point in the room on the other side.</param>
-public sealed record ThresholdModel(
+public sealed record class ThresholdModel(
     string OpeningId,
     string Handle,
     FloorBoundary Boundary,

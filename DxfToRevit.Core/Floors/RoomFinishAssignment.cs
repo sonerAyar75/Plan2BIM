@@ -4,4 +4,4 @@ namespace DxfToRevit.Core.Floors;
 /// <param name="Room">The room of the host model.</param>
 /// <param name="Finish">The label giving the finish, with its build-up.</param>
 /// <param name="RoomName">Name for the room: the first non-empty text of its labels, or empty.</param>
-public sealed record RoomFinishAssignment(RoomOutline Room, RoomFinishPlan Finish, string RoomName);
+public sealed record class RoomFinishAssignment(RoomOutline Room, RoomFinishPlan Finish, string RoomName);

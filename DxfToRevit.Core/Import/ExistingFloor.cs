@@ -8,4 +8,4 @@ namespace DxfToRevit.Core.Import;
 /// <param name="IsStructural">Whether it is a structural floor (a slab).</param>
 /// <param name="CentroidMm">Area centroid of its outer outline (millimetres).</param>
 /// <param name="AreaMm2">Area enclosed by its outer outline (mm²).</param>
-public sealed record ExistingFloor(string ElementId, string? LevelName, bool IsStructural, Vector2 CentroidMm, double AreaMm2);
+public sealed record class ExistingFloor(string ElementId, string? LevelName, bool IsStructural, Vector2 CentroidMm, double AreaMm2);

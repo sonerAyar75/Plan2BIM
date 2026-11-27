@@ -37,3 +37,18 @@ The output is written to `doxygen_out/html/index.html`; warnings go to
 compiler therefore reports undocumented public members (CS1591) and broken `cref` references,
 and the generated XML files provide IntelliSense in IDEs. A clean build has no documentation
 warnings.
+
+## Writing comments Doxygen can read
+
+Doxygen's C# reader has two gaps; following these rules keeps the generated site at zero warnings:
+
+- Declare records as `record class` (`public sealed record class RoomOutline(...)`), not `record`.
+  Doxygen does not know the `record` keyword: it reads a positional record as a function and puts
+  the members of its body into that function, so the record has no page and its members are lost.
+  With `class` it gets a class page. `record struct` is read correctly. A record without a body is
+  listed on its namespace page with its summary and parameters.
+- Put a `<list>` in `<remarks>`, not in `<summary>`: Doxygen ends the brief description at the
+  first full stop and then finds the list cut in two.
+
+The scripts delete `doxygen_out/html` before generating, so pages of renamed or removed types do
+not stay behind.

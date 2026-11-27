@@ -675,6 +675,9 @@ finish is cut around the zones (`FloorZonePlanner`, `FloorImportModule.CutZones`
 not divided. So that takeoffs can be grouped by room, every room finish and zone gets the room's
 number and name in *Comments*, and the room's *Floor Finish* lists all its finishes. A level mark
 written `±0.02` was read as +2 cm while meant as -2 cm: `±` is now only accepted before zero.
+The Doxygen warnings that had crept in since the openings were added are gone: records are
+declared `record class`, which Doxygen reads as classes, and lists stand in `<remarks>`
+(see @ref documentation).
 
 ---
 

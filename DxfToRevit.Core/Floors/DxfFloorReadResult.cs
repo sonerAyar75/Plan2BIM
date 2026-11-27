@@ -4,7 +4,7 @@ namespace DxfToRevit.Core.Floors;
 /// <param name="Slabs">Structural slabs.</param>
 /// <param name="Finishes">Floor finishes drawn as outlines.</param>
 /// <param name="Issues">Layers that could not be read and open polylines.</param>
-public sealed record DxfFloorReadResult(
+public sealed record class DxfFloorReadResult(
     IReadOnlyList<SlabModel> Slabs,
     IReadOnlyList<FloorFinishModel> Finishes,
     IReadOnlyList<FloorIssue> Issues)

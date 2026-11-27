@@ -11,7 +11,7 @@ namespace DxfToRevit.Core.Dxf;
 /// </summary>
 /// <param name="Walls">Wall layer rule.</param>
 /// <param name="Columns">Column layer rule.</param>
-public sealed record LayerRules(WallLayerRule Walls, ColumnLayerRule Columns)
+public sealed record class LayerRules(WallLayerRule Walls, ColumnLayerRule Columns)
 {
     /// <summary>The default standard: <c>WALL-&lt;cm&gt;</c> walls, <c>COLUMN</c>, <c>COLUMNS</c> and <c>COLUMN-*</c> columns.</summary>
     public static LayerRules Default { get; } = new(new WallLayerRule(), new ColumnLayerRule());

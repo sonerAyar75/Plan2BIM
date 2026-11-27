@@ -7,4 +7,4 @@ namespace DxfToRevit.Core.Floors;
 /// <param name="Handle">DXF handle of the outline.</param>
 /// <param name="SourceLayer">Source layer name.</param>
 /// <param name="Loop">The outline.</param>
-public sealed record FloorZoneOutline(string Handle, string SourceLayer, FloorLoop Loop);
+public sealed record class FloorZoneOutline(string Handle, string SourceLayer, FloorLoop Loop);

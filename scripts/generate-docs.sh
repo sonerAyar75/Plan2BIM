@@ -20,6 +20,7 @@ if ! DOXYGEN_BIN="$(find_doxygen)"; then
   exit 1
 fi
 
+rm -rf doxygen_out/html
 mkdir -p doxygen_out
 echo "Using: $DOXYGEN_BIN"
 "$DOXYGEN_BIN" Doxyfile

@@ -8,4 +8,4 @@ namespace DxfToRevit.Core.Import;
 /// <param name="Category">Door, window or empty opening.</param>
 /// <param name="LevelName">Level name (of the host wall for wall openings).</param>
 /// <param name="LocationMm">Plan location (millimetres): the insertion point, or the centre of a wall opening.</param>
-public sealed record ExistingOpening(string ElementId, OpeningCategory Category, string? LevelName, Vector2 LocationMm);
+public sealed record class ExistingOpening(string ElementId, OpeningCategory Category, string? LevelName, Vector2 LocationMm);

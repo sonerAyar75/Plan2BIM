@@ -27,7 +27,7 @@ public interface IRoomHost
 /// <param name="CreatedRooms">How many of them were placed now.</param>
 /// <param name="CreatedSeparations">How many separation lines were drawn now.</param>
 /// <param name="Notes">What could not be done, for the summary.</param>
-public sealed record RoomPlacement(
+public sealed record class RoomPlacement(
     IReadOnlyList<RoomOutline> Rooms,
     int CreatedRooms,
     int CreatedSeparations,
@@ -40,4 +40,4 @@ public sealed record RoomPlacement(
 /// The base of the room stays at the level: a base offset above the computation height of the
 /// level (often 0) makes Revit refuse the room, which then has no area.
 /// </remarks>
-public sealed record RoomDescription(string Name, string FinishCode);
+public sealed record class RoomDescription(string Name, string FinishCode);

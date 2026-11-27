@@ -309,6 +309,6 @@ internal sealed class RevitOpeningWriter : IRevitBatchParticipant
         first is null ? second : second is null ? first : $"{first} {second}";
 
     /// <summary>A placed door or window whose hinge and swing are applied later (in a batch).</summary>
-    private sealed record PendingHanding(ElementId InstanceId, OpeningCreateArgs Args);
+    private sealed record class PendingHanding(ElementId InstanceId, OpeningCreateArgs Args);
 }
 #endif

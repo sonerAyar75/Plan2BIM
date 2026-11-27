@@ -10,4 +10,4 @@ namespace DxfToRevit.Core.Openings;
 /// opening (left/right is then left as Revit places it).
 /// </param>
 /// <param name="SwingSide">Wall face to which the leaf swings (the face holding the circle).</param>
-public sealed record OpeningHanding(HingeEnd? HingeEnd, SwingSide SwingSide);
+public sealed record class OpeningHanding(HingeEnd? HingeEnd, SwingSide SwingSide);

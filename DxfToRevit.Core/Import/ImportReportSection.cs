@@ -18,7 +18,7 @@ public enum ImportReportSeverity
 /// <param name="Count">Number shown after the title.</param>
 /// <param name="Lines">Lines of the section.</param>
 /// <param name="Severity">Whether the section informs, warns, or reports something not imported.</param>
-public sealed record ImportReportSection(string Title, int Count, IReadOnlyList<string> Lines, ImportReportSeverity Severity)
+public sealed record class ImportReportSection(string Title, int Count, IReadOnlyList<string> Lines, ImportReportSeverity Severity)
 {
     /// <summary>Whether the section means that something was not imported.</summary>
     public bool IsError => Severity == ImportReportSeverity.Error;

@@ -31,6 +31,8 @@ if (-not $doxygen) {
     exit 1
 }
 
+$html = Join-Path $root 'doxygen_out\html'
+if (Test-Path $html) { Remove-Item -Recurse -Force $html }
 New-Item -ItemType Directory -Force -Path (Join-Path $root 'doxygen_out') | Out-Null
 Write-Host "Using: $doxygen"
 & $doxygen Doxyfile

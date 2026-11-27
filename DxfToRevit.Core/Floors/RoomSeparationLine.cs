@@ -10,7 +10,7 @@ namespace DxfToRevit.Core.Floors;
 /// <param name="Handle">DXF handle of the line or polyline.</param>
 /// <param name="StartMm">Start point in the plan, in millimetres.</param>
 /// <param name="EndMm">End point in the plan, in millimetres.</param>
-public sealed record RoomSeparationLine(string Handle, Vector2 StartMm, Vector2 EndMm)
+public sealed record class RoomSeparationLine(string Handle, Vector2 StartMm, Vector2 EndMm)
 {
     /// <summary>Length in millimetres.</summary>
     public double LengthMm => Vector2.Distance(StartMm, EndMm);

@@ -8,4 +8,4 @@ namespace DxfToRevit.Core.Floors;
 /// <param name="Boundary">Outline of the room, with the columns or shafts inside it as holes.</param>
 /// <param name="Number">Room number as the host shows it; may be empty.</param>
 /// <param name="Name">Room name in the host model before the import; may be empty.</param>
-public sealed record RoomOutline(string Id, FloorBoundary Boundary, string Number = "", string Name = "");
+public sealed record class RoomOutline(string Id, FloorBoundary Boundary, string Number = "", string Name = "");

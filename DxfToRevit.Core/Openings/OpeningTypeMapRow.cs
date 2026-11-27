@@ -6,7 +6,7 @@ namespace DxfToRevit.Core.Openings;
 /// <param name="TypeKey">Revit type mapped to exactly this code; <c>null</c> when not mapped.</param>
 /// <param name="CountInDxf">Openings with this code in the loaded DXF; 0 for rows that only come from the map.</param>
 /// <param name="Sizes">Sizes found in the DXF (<c>&lt;w&gt;x&lt;h&gt;</c>, comma-separated); empty for map-only rows.</param>
-public sealed record OpeningTypeMapRow(
+public sealed record class OpeningTypeMapRow(
     OpeningCategory Category, string Code, string? TypeKey, int CountInDxf, string Sizes)
 {
     /// <summary>Whether the row was produced by the loaded DXF.</summary>

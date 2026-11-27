@@ -8,4 +8,4 @@ namespace DxfToRevit.Core.Import;
 /// <param name="StartMm">Location line start (millimetres).</param>
 /// <param name="EndMm">Location line end (millimetres).</param>
 /// <param name="ThicknessMm">Wall thickness (millimetres).</param>
-public sealed record ExistingWall(string ElementId, string? LevelName, Vector2 StartMm, Vector2 EndMm, double ThicknessMm);
+public sealed record class ExistingWall(string ElementId, string? LevelName, Vector2 StartMm, Vector2 EndMm, double ThicknessMm);

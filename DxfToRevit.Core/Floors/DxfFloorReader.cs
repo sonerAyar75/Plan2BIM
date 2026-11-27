@@ -490,5 +490,5 @@ public sealed class DxfFloorReader
     }
 
     /// <summary>One closed outline on a floor layer, with its drawing order.</summary>
-    private sealed record Outline(int Order, string LayerName, string Handle, FloorLayerName Layer, FloorLoop Loop);
+    private sealed record class Outline(int Order, string LayerName, string Handle, FloorLayerName Layer, FloorLoop Loop);
 }

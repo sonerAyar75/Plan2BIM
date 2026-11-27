@@ -346,7 +346,7 @@ internal sealed class ColumnSettingsSection : IImportSettingsSection
         names.Any(name => symbol.LookupParameter(name) is { StorageType: StorageType.Double });
 
     /// <summary>Column type entry of the type combo boxes.</summary>
-    private sealed record ColumnTypeItem(string Key, string DisplayName)
+    private sealed record class ColumnTypeItem(string Key, string DisplayName)
     {
         /// <inheritdoc />
         public override string ToString() => DisplayName;

@@ -5,4 +5,4 @@ namespace DxfToRevit.Revit.Import;
 /// <param name="Text">Revit's description text.</param>
 /// <param name="Count">How many times Revit raised it.</param>
 /// <param name="ElementCount">Number of distinct elements involved.</param>
-public sealed record RevitWarningGroup(RevitWarningKind Kind, string Text, int Count, int ElementCount);
+public sealed record class RevitWarningGroup(RevitWarningKind Kind, string Text, int Count, int ElementCount);

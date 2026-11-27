@@ -4,7 +4,7 @@ namespace DxfToRevit.Core.Floors;
 /// <param name="Slabs">Slabs to create.</param>
 /// <param name="Finishes">Finishes drawn as outlines to create, with their build-up.</param>
 /// <param name="Issues">Reading and checking issues; errors name the floors that are left out.</param>
-public sealed record FloorInterpretation(
+public sealed record class FloorInterpretation(
     IReadOnlyList<SlabModel> Slabs,
     IReadOnlyList<FloorFinishPlan> Finishes,
     IReadOnlyList<FloorIssue> Issues)

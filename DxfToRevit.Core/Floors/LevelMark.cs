@@ -15,7 +15,7 @@ namespace DxfToRevit.Core.Floors;
 /// <param name="PositionMm">Insertion point in the plan, in millimetres.</param>
 /// <param name="ElevationMm">The level given by the mark, in millimetres (<c>+0.30</c> is 300).</param>
 /// <param name="Text">The level as written in the drawing.</param>
-public sealed record LevelMark(
+public sealed record class LevelMark(
     string Id,
     string SourceLayer,
     string Handle,

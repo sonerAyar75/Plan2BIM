@@ -11,7 +11,7 @@ namespace DxfToRevit.Revit.Floors;
 /// <param name="Holes">Edges of each hole.</param>
 /// <param name="Type">Floor type in millimetres.</param>
 /// <param name="LayerName">Layer part of the name of its floor type (see <see cref="FloorTypeNaming"/>).</param>
-public sealed record FloorCreateArgs(
+public sealed record class FloorCreateArgs(
     string RequestId,
     bool IsStructural,
     string? LevelName,
