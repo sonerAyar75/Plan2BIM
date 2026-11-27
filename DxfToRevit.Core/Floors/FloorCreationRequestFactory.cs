@@ -4,7 +4,7 @@ namespace DxfToRevit.Core.Floors;
 
 /// <summary>
 /// Turns the slabs and finishes that passed the checks into creation requests: the slab top at
-/// the level, the finish top at level + build-up (the finished floor), and the type of each floor (slab thickness, or
+/// the level, the finish top at level + build-up (the finished floor) plus the level offset of its level mark, and the type of each floor (slab thickness, or
 /// finish and screed with the template type of its code).
 /// </summary>
 public sealed class FloorCreationRequestFactory
@@ -46,7 +46,7 @@ public sealed class FloorCreationRequestFactory
             requests.Add(new FloorCreationRequest(
                 finish.Id, FloorLayerKind.Finish, finish.Boundary,
                 FloorTypeProperties.Finish(_options.FinishTypeMap.Resolve(finish.Code), finish.Code, plan.BuildUp),
-                _session.BaseLevelName, _buildUp.FinishTopOffsetMm, finish.SourceLayer, finish.Handle));
+                _session.BaseLevelName, plan.BuildUp.TopOffsetMm, finish.SourceLayer, finish.Handle));
         }
 
         return requests;
@@ -67,7 +67,7 @@ public sealed class FloorCreationRequestFactory
             return new FloorCreationRequest(
                 RoomFinishId(a.Room.Id), FloorLayerKind.Finish, a.Room.Boundary,
                 FloorTypeProperties.Finish(_options.FinishTypeMap.Resolve(label.Code), label.Code, a.Finish.BuildUp),
-                _session.BaseLevelName, _buildUp.FinishTopOffsetMm, label.SourceLayer, label.Handle);
+                _session.BaseLevelName, a.Finish.BuildUp.TopOffsetMm, label.SourceLayer, label.Handle);
         }).ToList();
     }
 
@@ -85,7 +85,7 @@ public sealed class FloorCreationRequestFactory
         return thresholds.Select(t => new FloorCreationRequest(
             $"TH-{t.Doorway.OpeningId}", FloorLayerKind.Finish, t.Doorway.Boundary,
             FloorTypeProperties.Threshold(_options.FinishTypeMap.Resolve(t.Code), t.Code, t.BuildUp),
-            _session.BaseLevelName, _buildUp.FinishTopOffsetMm, "threshold", t.Doorway.Handle)).ToList();
+            _session.BaseLevelName, t.BuildUp.TopOffsetMm, "threshold", t.Doorway.Handle)).ToList();
     }
 
     /// <summary>Request id of the finish of a room.</summary>

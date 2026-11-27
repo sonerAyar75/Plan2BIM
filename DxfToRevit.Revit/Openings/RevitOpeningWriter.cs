@@ -11,7 +11,8 @@ namespace DxfToRevit.Revit.Openings;
 /// Creates doors and windows (family instances hosted by the wall) and empty wall openings, and
 /// flips doors and windows to match the hinge circle of their marker. In a batch the flips are
 /// deferred and applied together before the commit (<see cref="IRevitBatchParticipant"/>), so the
-/// model regenerates twice in total instead of twice per instance.
+/// model regenerates twice in total instead of twice per instance. The wall openings cut below doors
+/// for the threshold are hidden in the views of the project at the same point.
 /// </summary>
 internal sealed class RevitOpeningWriter : IRevitBatchParticipant
 {
@@ -21,6 +22,7 @@ internal sealed class RevitOpeningWriter : IRevitBatchParticipant
     private readonly RevitOpeningTypeResolver _types;
     private readonly OpeningOrientationPlanner _orientation;
     private readonly List<PendingHanding> _pending = new();
+    private readonly List<(string RequestId, ElementId OpeningId)> _below = new();
     private bool _inBatch;
 
     /// <summary>Creates the writer.</summary>
@@ -76,6 +78,7 @@ internal sealed class RevitOpeningWriter : IRevitBatchParticipant
     public void OnBatchStarted()
     {
         _pending.Clear();
+        _below.Clear();
         _inBatch = true;
     }
 
@@ -83,8 +86,11 @@ internal sealed class RevitOpeningWriter : IRevitBatchParticipant
     /// <remarks>Applies the door and window flips deferred during the batch.</remarks>
     public IReadOnlyDictionary<string, string> BeforeCommit()
     {
-        IReadOnlyDictionary<string, string> notes = ApplyHandings(_pending);
+        var notes = new Dictionary<string, string>(ApplyHandings(_pending), StringComparer.Ordinal);
         _pending.Clear();
+        foreach (var (id, note) in HideInViews(_below))
+            notes[id] = Combine(notes.GetValueOrDefault(id), note)!;
+        _below.Clear();
         return notes;
     }
 
@@ -92,6 +98,7 @@ internal sealed class RevitOpeningWriter : IRevitBatchParticipant
     public void OnBatchEnded()
     {
         _pending.Clear();
+        _below.Clear();
         _inBatch = false;
     }
 
@@ -137,6 +144,13 @@ internal sealed class RevitOpeningWriter : IRevitBatchParticipant
         // A door on the finished floor: open the wall below it down to the slab, as on site.
         if (sillSet && args.OpenBelowFeet > 1e-9)
             note = Combine(note, CutBelow(args, wall, level));
+
+        // The opening below the door is only there for the threshold: hide its outline in the views.
+        if (!_inBatch && _below.Count > 0)
+        {
+            note = Combine(note, HideInViews(_below).GetValueOrDefault(args.RequestId));
+            _below.Clear();
+        }
 
         var pending = new PendingHanding(instance.Id, args);
         if (args.Handing is not null)
@@ -241,13 +255,53 @@ internal sealed class RevitOpeningWriter : IRevitBatchParticipant
             level.Elevation + args.OpenBelowFeet);
         try
         {
-            _document.Create.NewOpening(wall, first, second);
+            Opening below = _document.Create.NewOpening(wall, first, second);
+            _below.Add((args.RequestId, below.Id));
             return null;
         }
         catch (Exception ex)
         {
             return $"The wall below the door could not be opened: {ex.Message}";
         }
+    }
+
+    /// <summary>
+    /// Hides the wall openings cut below doors in every view of the project that can hide them, so
+    /// their outlines do not cross the doorway; the wall stays open. Returns a note (by request id)
+    /// when an opening could not be hidden in a view.
+    /// </summary>
+    private IReadOnlyDictionary<string, string> HideInViews(IReadOnlyCollection<(string RequestId, ElementId OpeningId)> openings)
+    {
+        var notes = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (openings.Count == 0)
+            return notes;
+
+        _document.Regenerate();
+        var elements = openings
+            .Select(o => (o.RequestId, Element: _document.GetElement(o.OpeningId)))
+            .Where(o => o.Element is { IsValidObject: true })
+            .ToList();
+        IEnumerable<View> views = new FilteredElementCollector(_document)
+            .OfClass(typeof(View)).Cast<View>()
+            .Where(v => !v.IsTemplate);
+
+        foreach (View view in views)
+        {
+            var hide = elements.Where(o => o.Element.CanBeHidden(view) && !o.Element.IsHidden(view)).ToList();
+            if (hide.Count == 0)
+                continue;
+            try
+            {
+                view.HideElements(hide.Select(o => o.Element.Id).ToList());
+            }
+            catch (Exception ex)
+            {
+                foreach (var (requestId, _) in hide)
+                    notes[requestId] = $"The wall opening below the door is still shown in view {view.Name}: {ex.Message}";
+            }
+        }
+
+        return notes;
     }
 
     /// <summary>Joins two optional notes with a space.</summary>

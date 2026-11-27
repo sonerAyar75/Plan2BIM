@@ -20,6 +20,14 @@ that does not fit is listed in the summary with its DXF coordinates.
 `Samples/SampleRooms.dxf` is a small flat drawn by these rules, with every layer, block and
 attribute below; open it next to this guide, or import it to try the add-in.
 
+To start a drawing of your own, open `Samples/DxfToRevit-Template.dxf`: it has every layer the
+add-in reads, with a colour and a description, and the `door`, `window`, `opening` and `level`
+blocks ready to insert. Its legend is on `NOTES` and is not imported. Copy the layers and blocks
+into your drawing (DesignCenter, or insert the template as a block and explode it), or draw in the
+template and save it under another name. Add layers by the same rules (`WALL-<cm>`,
+`FLOOR-FINISH-<code>-<cm>`); the blocks can be redrawn as long as they keep their rectangle, hinge
+circle and attributes.
+
 ### General
 
 | Rule | Detail |
@@ -88,13 +96,22 @@ Every door and passage gets a **threshold**: screed and finish in the doorway, w
 the room the door opens into. Thresholds have a type of their own (*Threshold CARPET 20 mm + …*),
 so to make them all marble, select one in Revit, *Select All Instances* and change the type.
 
+For a deliberate **level change** (steps up to a raised area, a bath a little lower), put a level
+mark block on `FLOOR-LEVEL` in the area, with an attribute holding the level in metres: `±0.00`,
+`+0.30`, `-0.02`. The level written most often is the finished floor of the storey; an area marked
+`+0.30` lies 30 cm higher, its screed 30 cm thicker. Finishes of different thickness on the same
+level need no mark. An area lowered so far that its finish no longer fits above the slab is not
+imported (a sunken slab is not made yet).
+
 - The model follows the order of the site: slab, walls on the slab, then screed and finish
   between the walls. The storey level is the **top of the slab**; the finished floor lies the
   *storey build-up* (default 7 cm) above it. The screed fills the build-up under each finish
   (7 − 2 = 5 cm under the carpet), so rooms with different finishes keep one slab level.
 - Draw the finishes **between the wall faces**: a finish that runs under a wall gives a warning.
 - Doors stand on the finished floor and window sills are measured from it, so they are raised by
-  the build-up. Under every door the wall is opened down to the slab, as on site; a passage
+  the build-up. Under every door the wall is opened down to the slab, as on site; these openings
+  are hidden in the existing views (in a view made later, hide them with *Hide in View* or turn off
+  *Rectangular Straight Wall Opening* in Visibility/Graphics). A passage
   without a sill starts at the slab.
 - With a **Top Constraint** level, walls end under the slab of the level above, so they do not run
   through it. When that level already has its slab in the model, the walls are attached to it

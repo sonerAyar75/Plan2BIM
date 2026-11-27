@@ -52,12 +52,21 @@ public sealed class FloorBuildUpCalculator
     /// <summary>Works out the screed under a finish.</summary>
     /// <param name="finishThicknessMm">Finish thickness in millimetres.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="finishThicknessMm"/> is not positive.</exception>
-    public FloorBuildUp ForFinish(double finishThicknessMm)
+    /// <param name="levelOffsetMm">
+    /// Level of the area above (positive) or below (negative) the storey's finished floor, from its
+    /// level mark, in millimetres: a raised area gets a thicker screed, a lowered one a thinner screed.
+    /// </param>
+    public FloorBuildUp ForFinish(double finishThicknessMm, double levelOffsetMm = 0)
     {
         if (!(finishThicknessMm > 0))
             throw new ArgumentOutOfRangeException(nameof(finishThicknessMm));
+        if (!double.IsFinite(levelOffsetMm))
+            throw new ArgumentOutOfRangeException(nameof(levelOffsetMm));
 
-        return new FloorBuildUp(BuildUpDepthMm, finishThicknessMm, BuildUpDepthMm - finishThicknessMm);
+        return new FloorBuildUp(BuildUpDepthMm, finishThicknessMm, BuildUpDepthMm + levelOffsetMm - finishThicknessMm)
+        {
+            LevelOffsetMm = levelOffsetMm
+        };
     }
 
     /// <summary>Whether the finish fits but its screed is thinner than <see cref="MinScreedMm"/>.</summary>

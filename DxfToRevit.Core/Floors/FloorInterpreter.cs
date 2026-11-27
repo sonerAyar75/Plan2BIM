@@ -65,6 +65,7 @@ public sealed class FloorInterpreter
 
         List<SlabModel> slabs = read.Slabs.Where((_, i) => !overlappingSlabs.Contains(i)).ToList();
 
+        double? datum = LevelMarkPlanner.Datum(read.LevelMarks);
         HashSet<int> overlappingFinishes = FindOverlaps(read.Finishes.Select(f => f.Boundary).ToList());
         var finishes = new List<FloorFinishPlan>();
         for (int i = 0; i < read.Finishes.Count; i++)
@@ -81,7 +82,14 @@ public sealed class FloorInterpreter
                 continue;
             }
 
-            FloorBuildUp buildUp = _buildUp.ForFinish(finish.FinishThicknessMm);
+            double offset = LevelOffset(finish.Boundary, name, read.LevelMarks, datum, finish.Handle, location, issues);
+            FloorBuildUp buildUp = _buildUp.ForFinish(finish.FinishThicknessMm, offset);
+            if (!buildUp.Fits && offset < 0)
+            {
+                issues.Add(LoweredBelowSlab(name, finish.Handle, location, buildUp));
+                continue;
+            }
+
             if (!buildUp.Fits)
             {
                 issues.Add(FloorIssue.Error(
@@ -119,9 +127,47 @@ public sealed class FloorInterpreter
         return new FloorInterpretation(slabs, finishes, issues)
         {
             RoomFinishes = CheckLabels(read, issues),
-            Separations = read.Separations
+            Separations = read.Separations,
+            LevelMarks = read.LevelMarks,
+            LevelDatumMm = datum
         };
     }
+
+    /// <summary>
+    /// The level offset of an area from its level marks (see <see cref="LevelMarkPlanner"/>); marks of
+    /// different levels are a warning and the area stays on the storey's finished floor.
+    /// </summary>
+    /// <param name="area">Outline of the area.</param>
+    /// <param name="name">Name of the area for messages.</param>
+    /// <param name="marks">Level marks of the drawing.</param>
+    /// <param name="datumMm">Storey datum.</param>
+    /// <param name="handle">DXF handle for the issue.</param>
+    /// <param name="location">Location for the issue.</param>
+    /// <param name="issues">Issues to add to.</param>
+    public static double LevelOffset(
+        FloorBoundary area, string name, IEnumerable<LevelMark> marks, double? datumMm,
+        string? handle, Vector2 location, ICollection<FloorIssue> issues)
+    {
+        ArgumentNullException.ThrowIfNull(issues);
+        IReadOnlyList<LevelMark> inArea = LevelMarkPlanner.MarksIn(area, marks);
+        double? offset = LevelMarkPlanner.OffsetOf(inArea, datumMm);
+        if (offset is not null)
+            return offset.Value;
+
+        issues.Add(FloorIssue.Warning(
+            FloorIssueCode.ConflictingLevelMarks, handle, location,
+            $"{name} has level marks of different levels ({string.Join(", ", inArea.Select(m => m.Text).Distinct())}); " +
+            "it stays on the finished floor of the storey."));
+        return 0;
+    }
+
+    /// <summary>The error of an area lowered so far that its finish does not fit above the slab.</summary>
+    public static FloorIssue LoweredBelowSlab(string name, string? handle, Vector2 location, FloorBuildUp buildUp) =>
+        FloorIssue.Error(
+            FloorIssueCode.LoweredBelowSlab, handle, location,
+            $"{name} is lowered by {-buildUp.LevelOffsetMm / 10.0:0.#} cm, which leaves " +
+            $"{Math.Max(0, buildUp.TopOffsetMm) / 10.0:0.#} cm above the slab for a {buildUp.FinishThicknessMm / 10.0:0.#} cm finish; " +
+            "lower the slab there (a sunken slab), it gets no finish.");
 
     /// <summary>
     /// Checks the room labels: a label inside a drawn finish outline is not used (the outline is),

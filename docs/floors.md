@@ -49,6 +49,37 @@ The slab keeps one height for the whole storey; rooms with different finishes ge
 screeds. `FloorBuildUpCalculator` holds this rule (`SlabTopOffsetMm`, `FinishTopOffsetMm`,
 `ForFinish`).
 
+## Level marks
+
+Finishes of different thickness on one level need no mark: the screed takes up the difference
+(marble next to carpet, ceramic next to parquet). Deliberate level changes do: two steps up to a
+raised area, a bath a little lower. They are given by **level marks**, blocks on `FLOOR-LEVEL`
+(`DxfFloorReader.LevelMarkLayers`) with an attribute holding the level in metres, as drawings write
+it: `±0.00`, `+0.30`, `-0.02` (also `+-0.00`, `%%p0.00`, a decimal comma). The first attribute that
+reads as a level is used; a text on the layer works too. A block or text that gives no level is
+reported (`InvalidLevelMark`) and ignored.
+
+| | |
+|-|-|
+| Storey datum | The level written most often (`LevelMarkPlanner.Datum`), the nearest to zero when tied: `±0.00` on the ground floor, `+3.50` on an upper floor. It is the finished floor of the storey, level + build-up |
+| Area | A mark belongs to the drawn finish it stands in, else to the room given a finish by its label |
+| Offset | Mark − datum: on a `+3.50` storey a `+3.80` area lies 30 cm higher |
+| Heights | The finish top moves by the offset; the slab stays at the level and the screed takes up the difference (`FloorBuildUp.LevelOffsetMm`, `TopOffsetMm`) |
+| Thresholds | At the level of the side whose finish they take |
+
+```
+ +0.30  ══════════            raised area: screed 7 + 30 − 1 = 36 cm
+ ±0.00  ──────────╗══════     storey: screed 7 − 1 = 6 cm
+ -0.02            ╚══════     bath: screed 7 − 2 − 1 = 4 cm
+ level  ─────────────────     slab top, the same everywhere
+```
+
+An area with marks of different levels stays on the datum (`ConflictingLevelMarks`, warning); a
+mark in no finish area is reported (`LevelMarkOutsideFinishes`). An area lowered so far that its
+finish does not fit above the slab gets no finish (`LoweredBelowSlab`, error): the slab must be
+lowered there (a sunken slab), which is not done yet; a thin screed is a warning as usual. The
+summary lists the datum and the areas off it (*Level marks*).
+
 ## Layer names
 
 `FloorLayerRule` reads the layer names:
@@ -137,6 +168,10 @@ The *Floors* page switches thresholds off or gives them one fixed finish (see *S
 | room label standing in no room | `LabelOutsideRooms`, warning, not used |
 | room with labels of different finishes | `ConflictingLabels`, error, the room gets no finish |
 | room with neither a label nor a drawn finish | `RoomWithoutFinish`, warning |
+| block or text on `FLOOR-LEVEL` without a level | `InvalidLevelMark`, warning, ignored |
+| area with level marks of different levels | `ConflictingLevelMarks`, warning, stays on the datum |
+| level mark in no finish area | `LevelMarkOutsideFinishes`, warning, not used |
+| area lowered below the room its finish needs above the slab | `LoweredBelowSlab`, error, no finish |
 
 The finish of a room label is checked like a drawn one (thicker than the build-up, thin screed,
 not on a slab). The checks of the rooms need the rooms of the model (`RoomFinishMatcher`).
@@ -205,6 +240,7 @@ with their DXF locations.
 | DXF | `DxfFloorReader`, `DxfFloorReadResult` |
 | Models | `SlabModel`, `FloorFinishModel`, `RoomFinishLabel`, `RoomSeparationLine` |
 | Heights | `FloorBuildUpCalculator`, `FloorBuildUp` |
+| Level marks | `LevelMark`, `LevelMarkParser`, `LevelMarkPlanner` |
 | Checks | `FloorInterpreter`, `FloorInterpretation`, `FloorFinishPlan`, `RoomFinishPlan`, `FloorIssue`, `FloorIssueCode`, `FloorIssueSeverity` |
 | Thresholds | `ThresholdPlanner`, `ThresholdModel` |
 | Rooms | `RoomOutline`, `RoomFinishMatcher`, `RoomFinishMatch`, `RoomFinishAssignment`, `IRoomHost`, `RoomPlacement`, `RoomDescription`, `InMemoryRoomHost`, `RevitRoomHost` |

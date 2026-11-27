@@ -46,5 +46,17 @@ public enum FloorIssueCode
     ConflictingLabels,
 
     /// <summary>A room has neither a label nor a drawn finish (warning; it gets no finish).</summary>
-    RoomWithoutFinish
+    RoomWithoutFinish,
+
+    /// <summary>A block or text on a level mark layer gives no level such as ±0.00 (warning; it is ignored).</summary>
+    InvalidLevelMark,
+
+    /// <summary>An area has level marks of different levels (warning; it stays on the storey's finished floor).</summary>
+    ConflictingLevelMarks,
+
+    /// <summary>A level mark stands in no finish area (warning; it is not used).</summary>
+    LevelMarkOutsideFinishes,
+
+    /// <summary>A lowered area leaves no room for its finish above the slab (error; the area gets no finish).</summary>
+    LoweredBelowSlab
 }

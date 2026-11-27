@@ -14,4 +14,10 @@ public sealed record FloorInterpretation(
 
     /// <summary>Lines that close rooms where there is no wall.</summary>
     public IReadOnlyList<RoomSeparationLine> Separations { get; init; } = Array.Empty<RoomSeparationLine>();
+
+    /// <summary>Level marks of the drawing; those in rooms are applied once the rooms are known.</summary>
+    public IReadOnlyList<LevelMark> LevelMarks { get; init; } = Array.Empty<LevelMark>();
+
+    /// <summary>The finished floor of the storey as the level marks give it (<see cref="LevelMarkPlanner.Datum"/>); <c>null</c> without marks.</summary>
+    public double? LevelDatumMm { get; init; }
 }

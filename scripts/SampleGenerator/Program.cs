@@ -6,7 +6,15 @@ using netDxf.Tables;
 
 // A 12 x 8 m flat: living room and open kitchen (separated by a ROOM-SEPARATION line), bedroom and
 // bath. Outer walls 20 cm, inner walls 10 cm, two columns, three doors, four windows, one vent opening, one slab,
-// room labels and one drawn finish. Units: millimetres.
+// room labels, one drawn finish and level marks (the bath 2 cm lower). Units: millimetres.
+// Usage: dotnet run --project scripts/SampleGenerator -- Samples/SampleRooms.dxf
+//        dotnet run --project scripts/SampleGenerator -- --template Samples/DxfToRevit-Template.dxf
+if (args.Length > 0 && args[0] == "--template")
+{
+    Template.Write(args.Length > 1 ? args[1] : "DxfToRevit-Template.dxf");
+    return;
+}
+
 var doc = new DxfDocument(DxfVersion.AutoCad2018);
 
 Layer L(string name, short color)
@@ -56,24 +64,10 @@ Horizontal(wall10, 4100, (6100, 10000), (10400, 11800));
 Rect(column, 2850, 5350, 3150, 5650);
 doc.Entities.Add(new Circle(new Vector2(4500, 2000), 150) { Layer = column });
 
-// Opening blocks: a 1 x 1 rectangle (x along the wall, y across it) scaled to width x wall
-// thickness, the hinge circle at the start, on the face y = 0 (the side the leaf opens to).
-Block OpeningBlock(string name, bool hinge, bool sill)
-{
-    var block = new Block(name);
-    block.Entities.Add(new Polyline2D(new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1) }, true));
-    if (hinge)
-        block.Entities.Add(new Circle(new Vector2(0, 0), 0.05));
-    block.AttributeDefinitions.Add(new AttributeDefinition("TYPE") { Prompt = "Type code", Height = 0.1 });
-    block.AttributeDefinitions.Add(new AttributeDefinition("HEIGHT") { Prompt = "Height (cm)", Height = 0.1 });
-    if (sill)
-        block.AttributeDefinitions.Add(new AttributeDefinition("SILL_HEIGHT") { Prompt = "Sill height (cm)", Height = 0.1 });
-    return block;
-}
-
-Block door = OpeningBlock("door", hinge: true, sill: false);
-Block window = OpeningBlock("window", hinge: true, sill: true);
-Block opening = OpeningBlock("opening", hinge: false, sill: true);
+// Opening blocks (see Blocks.Opening), scaled to width x wall thickness.
+Block door = Blocks.Opening("door", hinge: true, sill: false);
+Block window = Blocks.Opening("window", hinge: true, sill: true);
+Block opening = Blocks.Opening("opening", hinge: false, sill: true);
 
 void Place(Block block, double x, double y, double width, double thickness, double rotation, params (string Tag, string Value)[] values)
 {
@@ -106,13 +100,30 @@ Label("FLOOR-FINISH-CERAMIC-1", "Kitchen", 1500, 1000);
 Label("FLOOR-FINISH-CARPET-2", "Bedroom", 8000, 6000);
 Line(sep, 200, 4000, 6000, 4000);
 
+// Level marks: a triangle block with a LEVEL attribute on FLOOR-LEVEL. The storey is at ±0.00;
+// the bath is 2 cm lower, so water stays in it (its screed is 2 cm thinner).
+var levelBlock = Blocks.Level();
+Layer levels = L("FLOOR-LEVEL", 2);
+
+void Level(string value, double x, double y)
+{
+    var insert = new Insert(levelBlock, new Vector2(x, y)) { Layer = levels };
+    insert.Attributes.AttributeWithTag("LEVEL").Value = value;
+    doc.Entities.Add(insert);
+}
+
+Level("±0.00", 1500, 7000);   // living room
+Level("±0.00", 1500, 1600);   // kitchen
+Level("±0.00", 8000, 6600);   // bedroom
+Level("-0.02", 8000, 2000);   // bath
+
 doc.Entities.Add(new MText(
     "DxfToRevit sample: walls WALL-20 / WALL-10, columns COLUMN, door, window and opening blocks with TYPE, HEIGHT, SILL_HEIGHT,\\P" +
     "slab FLOOR-STRUCTURAL-15, room labels on FLOOR-FINISH-<code>-<cm>, bath drawn on FLOOR-FINISH-CERAMIC-ANTISLIP-1,\\P" +
-    "living room and kitchen separated on ROOM-SEPARATION. This note is on NOTES and is not imported.",
+    "living room and kitchen separated on ROOM-SEPARATION, level marks on FLOOR-LEVEL (bath -0.02).\\P" +
+    "This note is on NOTES and is not imported.",
     new Vector2(0, -600), 150, 12000) { Layer = notes });
 
-// Usage: dotnet run --project scripts/SampleGenerator -- Samples/SampleRooms.dxf
 string path = args.Length > 0 ? args[0] : "SampleRooms.dxf";
 doc.Save(path);
 Console.WriteLine($"Saved {Path.GetFullPath(path)}");

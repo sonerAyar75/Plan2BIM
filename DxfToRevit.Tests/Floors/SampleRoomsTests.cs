@@ -33,6 +33,7 @@ public sealed class SampleRoomsTests
         Assert.Equal("CERAMIC-ANTISLIP", Assert.Single(floors.Finishes).Finish.Code);
         Assert.Equal(new[] { "Living room", "Kitchen", "Bedroom" }, floors.RoomFinishes.Select(p => p.Label.RoomName));
         Assert.Single(floors.Separations);
+        Assert.Equal(4, floors.LevelMarks.Count);
         Assert.Empty(floors.Issues);
     }
 }

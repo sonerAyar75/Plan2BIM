@@ -14,4 +14,7 @@ public sealed record DxfFloorReadResult(
 
     /// <summary>Lines that close rooms where there is no wall.</summary>
     public IReadOnlyList<RoomSeparationLine> Separations { get; init; } = Array.Empty<RoomSeparationLine>();
+
+    /// <summary>Level marks: the finished floor level of the area each one stands in.</summary>
+    public IReadOnlyList<LevelMark> LevelMarks { get; init; } = Array.Empty<LevelMark>();
 }

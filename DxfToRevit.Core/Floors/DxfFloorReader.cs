@@ -50,7 +50,7 @@ public sealed class DxfFloorReader
 
         foreach (Polyline2D poly in document.Entities.Polylines2D)
         {
-            if (!_layerRule.IsFloorLayer(poly.Layer?.Name))
+            if (!_layerRule.IsFloorLayer(poly.Layer?.Name) || IsLevelMarkLayer(poly.Layer?.Name))
                 continue;
 
             bool inPlan = DxfPlanCoordinates.TryGetPlanVertices(poly, out List<Vector2> vertices, out List<double> bulges);
@@ -138,12 +138,86 @@ public sealed class DxfFloorReader
         return new DxfFloorReadResult(slabs, finishes, issues)
         {
             Labels = labels,
-            Separations = ReadSeparations(document)
+            Separations = ReadSeparations(document),
+            LevelMarks = ReadLevelMarks(document, issues)
         };
     }
 
     /// <summary>Layers whose lines and polylines separate rooms where there is no wall (case-insensitive).</summary>
     public IReadOnlyList<string> RoomSeparationLayers { get; init; } = new[] { "ROOM-SEPARATION" };
+
+    /// <summary>Layers of the level marks (case-insensitive); not read as slab or finish layers.</summary>
+    public IReadOnlyList<string> LevelMarkLayers { get; init; } = new[] { "FLOOR-LEVEL" };
+
+    /// <summary>
+    /// Reads the level marks: block references on the level mark layers, with the first attribute
+    /// whose value is a level (<see cref="LevelMarkParser"/>), and texts on those layers. A block
+    /// without such an attribute is reported; marks not lying in the plan are reported.
+    /// </summary>
+    private List<LevelMark> ReadLevelMarks(DxfDocument document, List<FloorIssue> issues)
+    {
+        var marks = new List<LevelMark>();
+        foreach (Insert insert in document.Entities.Inserts.Where(i => IsLevelMarkLayer(i.Layer?.Name)))
+        {
+            var location = new Vector2(insert.Position.X, insert.Position.Y);
+            if (!DxfPlanCoordinates.IsInPlan(insert.Normal))
+            {
+                issues.Add(NotInPlan(insert.Handle, location, insert.Layer!.Name));
+                continue;
+            }
+
+            netDxf.Entities.Attribute? level = insert.Attributes.FirstOrDefault(a => LevelMarkParser.TryParse(a.Value, out _));
+            if (level is null)
+            {
+                issues.Add(FloorIssue.Warning(
+                    FloorIssueCode.InvalidLevelMark, insert.Handle, location,
+                    $"Block {insert.Block?.Name} on layer {insert.Layer!.Name} has no attribute with a level " +
+                    "such as ±0.00 or +0.30 and was ignored."));
+                continue;
+            }
+
+            Add(insert.Handle, insert.Layer!.Name, location, level.Value);
+        }
+
+        var texts = document.Entities.Texts
+            .Where(t => IsLevelMarkLayer(t.Layer?.Name))
+            .Select(t => (Entity: (EntityObject)t, t.Position, t.Value))
+            .Concat(document.Entities.MTexts
+                .Where(t => IsLevelMarkLayer(t.Layer?.Name))
+                .Select(t => (Entity: (EntityObject)t, t.Position, Value: t.PlainText())));
+        foreach ((EntityObject entity, Vector3 position, string? value) in texts)
+        {
+            var location = new Vector2(position.X, position.Y);
+            if (!DxfPlanCoordinates.IsInPlan(entity.Normal))
+            {
+                issues.Add(NotInPlan(entity.Handle, location, entity.Layer!.Name));
+                continue;
+            }
+
+            if (!LevelMarkParser.TryParse(value, out _))
+            {
+                issues.Add(FloorIssue.Warning(
+                    FloorIssueCode.InvalidLevelMark, entity.Handle, location,
+                    $"Text \"{OneLine(value)}\" on layer {entity.Layer!.Name} is not a level such as ±0.00 or +0.30 and was ignored."));
+                continue;
+            }
+
+            Add(entity.Handle, entity.Layer!.Name, location, value!);
+        }
+
+        return marks;
+
+        void Add(string handle, string layer, Vector2 location, string text)
+        {
+            LevelMarkParser.TryParse(text, out double mm);
+            marks.Add(new LevelMark($"L{marks.Count + 1:D3}", layer, handle, location, mm, text.Trim()));
+        }
+    }
+
+    /// <summary>Whether a layer is a level mark layer.</summary>
+    private bool IsLevelMarkLayer(string? layerName) =>
+        layerName is not null &&
+        LevelMarkLayers.Any(l => string.Equals(l, layerName.Trim(), StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// Reads the texts (TEXT and MTEXT) on finish layers: each gives its room a finish and a name.
@@ -229,7 +303,7 @@ public sealed class DxfFloorReader
         out FloorLayerName? layer)
     {
         layer = null;
-        if (!_layerRule.IsFloorLayer(layerName))
+        if (!_layerRule.IsFloorLayer(layerName) || IsLevelMarkLayer(layerName))
             return false;
         if (_layerRule.TryParse(layerName, out layer))
             return true;

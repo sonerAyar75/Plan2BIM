@@ -66,11 +66,9 @@ public sealed class ThresholdTests
         Assert.Equal("CERAMIC", thresholds["TH-D001"].Type.FinishCode);          // entrance → kitchen
         Assert.Equal("CARPET", thresholds["TH-D002"].Type.FinishCode);           // living room → bedroom
         Assert.Equal("CERAMIC-ANTISLIP", thresholds["TH-D003"].Type.FinishCode); // kitchen → drawn bath
-        Assert.All(thresholds.Values, r =>
-        {
-            Assert.True(r.Type.IsThreshold);
-            Assert.Equal(70, r.TopOffsetMm, 6);
-        });
+        Assert.All(thresholds.Values, r => Assert.True(r.Type.IsThreshold));
+        // The bath is marked -0.02: the threshold of its door lies at the bath's level.
+        Assert.Equal(new[] { 70.0, 70.0, 50.0 }, new[] { "TH-D001", "TH-D002", "TH-D003" }.Select(id => thresholds[id].TopOffsetMm));
         ImportReportSection section = Assert.Single(result.Sections, s => s.Title == "Thresholds");
         Assert.Equal(3, section.Count);
     }
@@ -81,8 +79,10 @@ public sealed class ThresholdTests
         (_, InMemoryBuildingModel marble) = Import(new FloorImportOptions { ThresholdCode = "marble", ThresholdThicknessMm = 20 });
         (ImportModuleResult none, InMemoryBuildingModel model) = Import(new FloorImportOptions { CreateThresholds = false });
 
-        Assert.All(marble.Floors.Where(f => f.Request.Id.StartsWith("TH-", StringComparison.Ordinal)),
-            f => Assert.Equal(("MARBLE", 50.0), (f.Request.Type.FinishCode, f.Request.Type.ThicknessOf(FloorTypeLayerRole.Screed))));
+        Assert.Equal(new[] { ("MARBLE", 50.0), ("MARBLE", 50.0), ("MARBLE", 30.0) },
+            marble.Floors.Where(f => f.Request.Id.StartsWith("TH-", StringComparison.Ordinal))
+                .OrderBy(f => f.Request.Id, StringComparer.Ordinal)
+                .Select(f => (f.Request.Type.FinishCode!, f.Request.Type.ThicknessOf(FloorTypeLayerRole.Screed))));
         Assert.DoesNotContain(model.Floors, f => f.Request.Id.StartsWith("TH-", StringComparison.Ordinal));
         Assert.DoesNotContain(none.Sections, s => s.Title == "Thresholds");
     }

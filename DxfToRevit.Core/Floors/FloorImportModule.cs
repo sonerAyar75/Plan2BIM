@@ -173,6 +173,7 @@ public sealed class FloorImportModule : IImportModule
             }
 
             CreateThresholds(_roomWork, rooms, results, sections);
+            ReportLevels(_roomWork, rooms, sections);
         }
 
         return new ImportModuleResult(Name, NoteTitle, _included,
@@ -195,8 +196,10 @@ public sealed class FloorImportModule : IImportModule
         }
 
         RoomPlacement placement = _rooms.PlaceRooms(work.LevelName, work.Interpretation.Separations);
-        RoomFinishMatch match = new RoomFinishMatcher().Match(
+        RoomFinishMatch found = new RoomFinishMatcher().Match(
             placement.Rooms, work.Interpretation.RoomFinishes, work.DrawnFinishes);
+        var levelIssues = new List<FloorIssue>();
+        RoomFinishMatch match = found with { Assignments = ApplyLevels(work, found.Assignments, levelIssues) };
 
         IReadOnlyList<FloorCreationRequest> requests = work.Factory.FromRooms(match.Assignments);
         var finished = new HashSet<string>(StringComparer.Ordinal);
@@ -234,8 +237,92 @@ public sealed class FloorImportModule : IImportModule
         };
         lines.AddRange(notes);
         sections.Add(new ImportReportSection("Room finishes", match.Assignments.Count, lines, IsError: false));
-        sections.AddRange(IssueSections(match.Issues).Select(s => s with { Title = "Room " + s.Title.ToLowerInvariant() }));
+        sections.AddRange(IssueSections(match.Issues.Concat(levelIssues).ToList())
+            .Select(s => s with { Title = "Room " + s.Title.ToLowerInvariant() }));
         return match.Assignments.Where(a => finished.Contains(FloorCreationRequestFactory.RoomFinishId(a.Room.Id))).ToList();
+    }
+
+    /// <summary>
+    /// Raises or lowers the rooms by the level marks standing in them (marks in drawn finishes belong
+    /// to those): the screed takes up the difference. A room lowered so far that its finish does not
+    /// fit above the slab gets no finish.
+    /// </summary>
+    private static List<RoomFinishAssignment> ApplyLevels(
+        RoomFinishWork work, IReadOnlyList<RoomFinishAssignment> assignments, List<FloorIssue> issues)
+    {
+        List<LevelMark> marks = RoomMarks(work);
+        var result = new List<RoomFinishAssignment>();
+        foreach (RoomFinishAssignment assignment in assignments)
+        {
+            RoomFinishLabel label = assignment.Finish.Label;
+            string name = $"Room {assignment.Room.Id}";
+            double offset = FloorInterpreter.LevelOffset(
+                assignment.Room.Boundary, name, marks, work.Interpretation.LevelDatumMm, label.Handle, label.PositionMm, issues);
+            if (offset == 0)
+            {
+                result.Add(assignment);
+                continue;
+            }
+
+            FloorBuildUp buildUp = work.BuildUp.ForFinish(label.FinishThicknessMm, offset);
+            if (!buildUp.Fits)
+            {
+                issues.Add(FloorInterpreter.LoweredBelowSlab(name, label.Handle, label.PositionMm, buildUp));
+                continue;
+            }
+
+            if (work.BuildUp.IsScreedTooThin(buildUp))
+            {
+                issues.Add(FloorIssue.Warning(
+                    FloorIssueCode.ScreedTooThin, label.Handle, label.PositionMm,
+                    $"{name} is lowered by {-offset / 10.0:0.#} cm and leaves {buildUp.ScreedThicknessMm / 10.0:0.#} cm of screed, " +
+                    $"less than {work.BuildUp.MinScreedMm / 10.0:0.#} cm."));
+            }
+
+            result.Add(assignment with { Finish = assignment.Finish with { BuildUp = buildUp } });
+        }
+
+        return result;
+    }
+
+    /// <summary>The level marks that do not stand in a drawn finish: those are for the rooms.</summary>
+    private static List<LevelMark> RoomMarks(RoomFinishWork work) =>
+        work.Interpretation.LevelMarks
+            .Where(m => !work.DrawnFinishes.Any(f => f.Boundary.Contains(m.PositionMm, 1.0)))
+            .ToList();
+
+    /// <summary>
+    /// Reports the storey datum of the level marks, the areas off it and the marks that stand in no
+    /// finish area.
+    /// </summary>
+    private static void ReportLevels(RoomFinishWork work, IReadOnlyList<RoomFinishAssignment> rooms, List<ImportReportSection> sections)
+    {
+        IReadOnlyList<LevelMark> marks = work.Interpretation.LevelMarks;
+        if (marks.Count == 0 || work.Interpretation.LevelDatumMm is not double datum)
+            return;
+
+        var areas = work.Interpretation.Finishes
+            .Select(f => (Name: $"Finish {f.Finish.Id} ({f.Finish.SourceLayer})", f.Finish.Boundary, f.BuildUp))
+            .Concat(rooms.Select(r => (Name: $"Room {r.Room.Id}" + (r.RoomName.Length > 0 ? $" ({r.RoomName})" : string.Empty),
+                r.Room.Boundary, r.Finish.BuildUp)))
+            .ToList();
+
+        var lines = new List<string>
+        {
+            $"Finished floor of the storey: {LevelMarkParser.Format(datum)} (the level written most often, of {marks.Count} level mark(s))."
+        };
+        foreach (var area in areas.Where(a => Math.Abs(a.BuildUp.LevelOffsetMm) > 1e-6))
+        {
+            double offset = area.BuildUp.LevelOffsetMm;
+            lines.Add($"{area.Name}: {LevelMarkParser.Format(datum + offset)}, {Math.Abs(offset) / 10.0:0.#} cm " +
+                      $"{(offset > 0 ? "higher" : "lower")}; screed {area.BuildUp.ScreedThicknessMm / 10.0:0.#} cm.");
+        }
+
+        List<LevelMark> unused = marks.Where(m => !areas.Any(a => a.Boundary.Contains(m.PositionMm, 1.0))).ToList();
+        sections.Add(new ImportReportSection("Level marks", lines.Count - 1, lines, IsError: false));
+        AddSection(sections, "Level mark warnings", unused.Select(m => FloorIssue.Warning(
+            FloorIssueCode.LevelMarkOutsideFinishes, m.Handle, m.PositionMm,
+            $"Level mark {m.Text} ({m.SourceLayer}) stands in no finish area and was not used.")).ToList(), isError: false);
     }
 
     /// <summary>
@@ -259,6 +346,12 @@ public sealed class FloorImportModule : IImportModule
             return room is null ? null : (room.Finish.Label.Code, room.Finish.Label.FinishThicknessMm);
         }
 
+        // A threshold lies at the level of the side whose finish it takes (the swing side first).
+        double LevelAt(Vector2 point) =>
+            work.Interpretation.Finishes.FirstOrDefault(f => f.Finish.Boundary.Contains(point))?.BuildUp.LevelOffsetMm
+            ?? rooms.FirstOrDefault(r => r.Room.Boundary.Contains(point))?.Finish.BuildUp.LevelOffsetMm
+            ?? 0;
+
         var planned = new List<(ThresholdModel Doorway, string Code, FloorBuildUp BuildUp)>();
         var lines = new List<string>();
         int bare = 0;
@@ -277,7 +370,8 @@ public sealed class FloorImportModule : IImportModule
                 continue;
             }
 
-            FloorBuildUp buildUp = work.BuildUp.ForFinish(finish.Value.ThicknessMm);
+            double offset = LevelAt(FinishAt(doorway.SwingPointMm) is not null ? doorway.SwingPointMm : doorway.OtherPointMm);
+            FloorBuildUp buildUp = work.BuildUp.ForFinish(finish.Value.ThicknessMm, offset);
             if (!buildUp.Fits)
             {
                 lines.Add($"{doorway.OpeningId}: the threshold finish {finish.Value.Code} is thicker than the build-up; no threshold.");

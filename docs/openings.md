@@ -45,7 +45,8 @@ Defaults when an attribute is missing (a warning is reported):
 Heights and sills are measured from the **finished floor**, which lies the storey build-up (see
 @ref floors, default 7 cm) above the level, the slab top. Doors and sills are therefore raised by
 the build-up, and under every door the wall is opened down to the slab, as wide as the door
-(`OpeningCreationRequest.OpenBelowMm`), since a door family only cuts the wall from its own
+(`OpeningCreationRequest.OpenBelowMm`, hidden in the views of the project so its outline does not
+cross the doorway), since a door family only cuts the wall from its own
 bottom. An empty opening without a sill is a passage and starts at the slab, its top at the
 finished floor + height (`OpeningCreationRequestFactory`).
 

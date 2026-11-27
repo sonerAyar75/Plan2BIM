@@ -653,6 +653,20 @@ Step 4, settings: the *Floors* page got a *Rooms and thresholds* group (`FloorIm
 note, while there are no walls in the model and none chosen for the import, as the rooms are
 bounded by them.
 
+Step 5, level marks: deliberate level changes (steps, a lower bath) come from level mark blocks
+on `FLOOR-LEVEL` with the level in metres (`±0.00`, `+0.30`), as architects draw them; a layer of
+its own keeps the drawing standard and avoids reading other blocks' attributes by mistake. The
+storey datum is the level written most often, so the same rule works on every storey
+(`+3.50` / `+3.80`) without tying the marks to the Revit level elevation. The slab stays at the
+level and the screed takes up the offset (`FloorBuildUp.LevelOffsetMm`); a sunken slab, where a
+lowered finish no longer fits above it, is reported and left for a later step, as are ramps.
+
+Step 6, openings below doors hidden: the wall opening cut under each door for the threshold showed
+its outline across the doorway in plan and had to be hidden by hand. The opening writer now hides
+these openings in every view of the project at the end of the batch (`RevitOpeningWriter.HideInViews`);
+the walls stay open. A view made after the import still shows them, so the summary lists the doors
+and tells how to hide them there (*Openings below doors*).
+
 ---
 
 # Part 3 - Class reference by need
