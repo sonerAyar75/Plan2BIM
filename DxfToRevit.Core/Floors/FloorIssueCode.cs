@@ -58,5 +58,17 @@ public enum FloorIssueCode
     LevelMarkOutsideFinishes,
 
     /// <summary>A lowered area leaves no room for its finish above the slab (error; the area gets no finish).</summary>
-    LoweredBelowSlab
+    LoweredBelowSlab,
+
+    /// <summary>Two zone outlines cross each other instead of lying one inside the other (error; both are left out).</summary>
+    ZoneOutlinesCross,
+
+    /// <summary>A zone has no label (warning; it keeps the finish around it).</summary>
+    ZoneWithoutLabel,
+
+    /// <summary>A zone has labels of different finishes (error; it keeps the finish around it).</summary>
+    ConflictingZoneLabels,
+
+    /// <summary>A zone does not lie inside one room (warning; the room's finish is not cut around it).</summary>
+    ZoneOutsideRoom
 }

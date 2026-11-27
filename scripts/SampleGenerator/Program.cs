@@ -8,13 +8,7 @@ using netDxf.Tables;
 // bath. Outer walls 20 cm, inner walls 10 cm, two columns, three doors, four windows, one vent opening, one slab,
 // room labels, one drawn finish and level marks (the bath 2 cm lower). Units: millimetres.
 // Usage: dotnet run --project scripts/SampleGenerator -- Samples/SampleRooms.dxf
-//        dotnet run --project scripts/SampleGenerator -- --template Samples/DxfToRevit-Template.dxf
-if (args.Length > 0 && args[0] == "--template")
-{
-    Template.Write(args.Length > 1 ? args[1] : "DxfToRevit-Template.dxf");
-    return;
-}
-
+// (Samples/DxfToRevit-Template.dxf is drawn by hand in AutoCAD and is not generated.)
 var doc = new DxfDocument(DxfVersion.AutoCad2018);
 
 Layer L(string name, short color)

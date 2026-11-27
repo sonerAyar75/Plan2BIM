@@ -6,7 +6,8 @@ namespace DxfToRevit.Core.Floors;
 /// <summary>
 /// Reads a level as drawings write it, in metres: <c>±0.00</c>, <c>+0.30</c>, <c>-0.30</c>,
 /// <c>0.50</c>. The plus-minus sign may be written <c>±</c>, <c>+-</c>, <c>+/-</c> or with the
-/// AutoCAD code <c>%%p</c>; a comma may stand for the decimal point.
+/// AutoCAD code <c>%%p</c>, and only before zero (<c>±0.02</c> is not a level: it says neither
+/// up nor down); a comma may stand for the decimal point.
 /// </summary>
 public static class LevelMarkParser
 {
@@ -31,7 +32,13 @@ public static class LevelMarkParser
             return false;
 
         string sign = match.Groups["sign"].Value;
-        // A plus-minus sign is only written before zero; read it as zero's sign, not as a minus.
+        // A plus-minus sign is only written before zero: ±0.02 does not say up or down.
+        if (sign.Length > 1 || sign == "±")
+        {
+            if (metres != 0)
+                return false;
+        }
+
         mm = (sign == "-" ? -metres : metres) * 1000.0;
         return true;
     }

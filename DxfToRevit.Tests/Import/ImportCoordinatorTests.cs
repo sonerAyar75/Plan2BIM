@@ -177,7 +177,7 @@ public sealed class ImportCoordinatorTests
         Assert.NotEmpty(doors);
         ImportReportSection below = Assert.Single(results.Single(r => r.Name == "Openings").Sections,
             s => s.Title == "Openings below doors");
-        Assert.False(below.IsError);
+        Assert.Equal(ImportReportSeverity.Info, below.Severity);
         Assert.Equal(doors.Length, below.Count);
         Assert.Contains("7 cm", below.Lines[0]);
         Assert.All(doors, d => Assert.Contains(d, below.Lines[0]));

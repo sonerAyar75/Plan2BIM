@@ -70,4 +70,10 @@ public sealed class FloorCreationRequest
 
     /// <summary>Source DXF handle.</summary>
     public string? SourceHandle { get; }
+
+    /// <summary>
+    /// Text for the floor's comments (Revit's <c>Comments</c>): the room a finish belongs to, for
+    /// example <c>103 Bedroom</c>, so that takeoffs can be grouped by room; <c>null</c> for none.
+    /// </summary>
+    public string? Comment { get; init; }
 }

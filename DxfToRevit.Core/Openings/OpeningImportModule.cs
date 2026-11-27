@@ -119,7 +119,7 @@ public sealed class OpeningImportModule : IImportModule
             "These wall openings are hidden in every view of the project, so their outlines do not cross the doorway.",
             "A view made later shows them: hide them there with Hide in View > Elements, or turn off " +
             "Rectangular Straight Wall Opening in Visibility/Graphics (the walls stay open)."
-        }, IsError: false);
+        }, ImportReportSeverity.Info);
     }
 
     /// <summary>The import category of an opening category.</summary>
@@ -135,12 +135,12 @@ public sealed class OpeningImportModule : IImportModule
     private static IReadOnlyList<ImportReportSection> IssueSections(IReadOnlyList<OpeningIssue> issues)
     {
         var sections = new List<ImportReportSection>();
-        AddSection(sections, "Opening markers not imported", issues.Where(i => i.Severity == OpeningIssueSeverity.Error).ToList(), isError: true);
-        AddSection(sections, "Opening warnings", issues.Where(i => i.Severity == OpeningIssueSeverity.Warning).ToList(), isError: false);
+        AddSection(sections, "Opening markers not imported", issues.Where(i => i.Severity == OpeningIssueSeverity.Error).ToList(), ImportReportSeverity.Error);
+        AddSection(sections, "Opening warnings", issues.Where(i => i.Severity == OpeningIssueSeverity.Warning).ToList(), ImportReportSeverity.Warning);
         return sections;
     }
 
-    private static void AddSection(List<ImportReportSection> sections, string title, IReadOnlyList<OpeningIssue> issues, bool isError)
+    private static void AddSection(List<ImportReportSection> sections, string title, IReadOnlyList<OpeningIssue> issues, ImportReportSeverity severity)
     {
         if (issues.Count == 0)
             return;
@@ -152,6 +152,6 @@ public sealed class OpeningImportModule : IImportModule
             return $"{group.Key} at {where}{more}: {group.First().Message}";
         }).ToList();
 
-        sections.Add(new ImportReportSection(title, issues.Count, lines, isError));
+        sections.Add(new ImportReportSection(title, issues.Count, lines, severity));
     }
 }

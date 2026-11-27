@@ -90,7 +90,7 @@ public sealed class FloorImportModuleTests
         Assert.Equal(60, carpet.Request.Type.ThicknessOf(FloorTypeLayerRole.Screed), 6);
         Assert.Equal(80, carpet.Request.TopOffsetMm, 6);
 
-        ImportReportSection errors = Assert.Single(result.Sections, s => s.IsError);
+        ImportReportSection errors = Assert.Single(result.Sections, s => s.Severity == ImportReportSeverity.Error);
         Assert.Contains(errors.Lines, l => l.Contains(nameof(FloorIssueCode.FinishThickerThanBuildUp)));
         Assert.False(result.IsComplete);
     }

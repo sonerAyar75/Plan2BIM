@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    Sample drawing generator (not part of the solution): writes Samples/SampleRooms.dxf, or with
-    the template option (see Program.cs) the drawing template Samples/DxfToRevit-Template.dxf.
+    Sample drawing generator (not part of the solution): writes Samples/SampleRooms.dxf.
     Usage: run this project with the output file as the only argument (see docs/testing.md).
   -->
   <PropertyGroup>

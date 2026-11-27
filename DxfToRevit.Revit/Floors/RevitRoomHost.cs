@@ -68,7 +68,8 @@ internal sealed class RevitRoomHost : IRoomHost
             if (boundary is null)
                 notes.Add($"Room {room.Number} ({room.Id.Value}): its outline could not be read.");
             else
-                rooms.Add(new RoomOutline(room.Id.Value.ToString(), boundary));
+                rooms.Add(new RoomOutline(room.Id.Value.ToString(), boundary, room.Number ?? string.Empty,
+                    room.get_Parameter(BuiltInParameter.ROOM_NAME)?.AsString() ?? string.Empty));
         }
 
         return new RoomPlacement(rooms, placed, lines, notes);

@@ -667,6 +667,15 @@ these openings in every view of the project at the end of the batch (`RevitOpeni
 the walls stay open. A view made after the import still shows them, so the summary lists the doors
 and tells how to hide them there (*Openings below doors*).
 
+Step 7, floor zones: the physical tests showed rooms that need nested finishes, a dark marble
+floor with a light marble border around a parquet middle; nested outlines on finish layers were
+overlaps and nothing was made. Zones are closed outlines on one layer, `FLOOR-ZONE`, each taking
+the finish of the label standing in it, like the rooms; the room keeps its main label and its
+finish is cut around the zones (`FloorZonePlanner`, `FloorImportModule.CutZones`). The room is
+not divided. So that takeoffs can be grouped by room, every room finish and zone gets the room's
+number and name in *Comments*, and the room's *Floor Finish* lists all its finishes. A level mark
+written `±0.02` was read as +2 cm while meant as -2 cm: `±` is now only accepted before zero.
+
 ---
 
 # Part 3 - Class reference by need

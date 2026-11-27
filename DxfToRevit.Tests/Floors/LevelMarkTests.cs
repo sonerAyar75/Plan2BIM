@@ -45,6 +45,9 @@ public sealed class LevelMarkTests
     [InlineData("+")]
     [InlineData("KOT")]
     [InlineData("0.30m")]
+    [InlineData("±0.02")]     // plus-minus only before zero: up or down?
+    [InlineData("+-0.30")]
+    [InlineData("%%p0.10")]
     public void Parse_NotALevel(string text) => Assert.False(LevelMarkParser.TryParse(text, out _));
 
     [Fact]
@@ -166,9 +169,9 @@ public sealed class LevelMarkTests
         Assert.Equal(70, top["RF-103"], 6);    // bedroom: conflicting marks, stays on the storey level
         Assert.Equal(370, top["TH-D001"], 6);  // the entrance opens into the kitchen
         Assert.Equal(50, top["TH-D003"], 6);   // the bath door
-        Assert.Contains(result.Sections, s => s.Title == "Room floor warnings" && s.Lines.Any(l => l.Contains("ConflictingLevelMarks")));
+        Assert.Contains(result.Sections, s => s.Title == "Room floor warnings" && s.Severity == ImportReportSeverity.Warning && s.Lines.Any(l => l.Contains("ConflictingLevelMarks")));
         ImportReportSection levels = Assert.Single(result.Sections, s => s.Title == "Level marks");
         Assert.Contains(levels.Lines, l => l.Contains("+0.30") && l.Contains("30 cm higher"));
-        Assert.Contains(result.Sections, s => s.Title == "Level mark warnings" && s.Lines.Any(l => l.Contains("+0.50")));
+        Assert.Contains(result.Sections, s => s.Title == "Level mark warnings" && s.Severity == ImportReportSeverity.Warning && s.Lines.Any(l => l.Contains("+0.50")));
     }
 }

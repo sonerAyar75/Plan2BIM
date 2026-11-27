@@ -19,4 +19,8 @@ public sealed record FloorCreateArgs(
     IReadOnlyList<FloorCurveArgs> Outer,
     IReadOnlyList<IReadOnlyList<FloorCurveArgs>> Holes,
     FloorTypeProperties Type,
-    string LayerName);
+    string LayerName)
+{
+    /// <summary>Text for the floor's <c>Comments</c>; <c>null</c> leaves them empty.</summary>
+    public string? Comment { get; init; }
+}

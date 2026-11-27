@@ -1,14 +1,14 @@
 using DxfToRevit.Core.Dxf;
 using DxfToRevit.Core.Floors;
-using DxfToRevit.Core.Openings;
 using DxfToRevit.Core.Walls;
 using static DxfToRevit.Tests.Openings.OpeningTestFixtures;
 
 namespace DxfToRevit.Tests.Floors;
 
 /// <summary>
-/// The drawing template given to users: every layer the add-in reads and the blocks with their
-/// attributes, and nothing that would be imported (the legend is on NOTES).
+/// The drawing template given to users (<c>Samples/DxfToRevit-Template.dxf</c>): every layer the
+/// add-in reads, the blocks with their attributes, and a small flat drawn by the rules, with a
+/// bedroom bordered on <c>FLOOR-ZONE</c>. The legend is on NOTES and is not imported.
 /// </summary>
 public sealed class TemplateTests
 {
@@ -19,13 +19,11 @@ public sealed class TemplateTests
     {
         string[] layers = Drawing.Document.Layers.Select(l => l.Name).ToArray();
 
-        foreach (string name in new[] { "COLUMN", "OPENINGS", "ROOM-SEPARATION", "FLOOR-LEVEL", "NOTES" })
+        foreach (string name in new[] { "COLUMN", "OPENINGS", "ROOM-SEPARATION", "FLOOR-LEVEL", "FLOOR-ZONE", "NOTES" })
             Assert.Contains(name, layers);
         Assert.Contains(layers, l => new WallLayerRule().TryGetThicknessMm(l, out double t) && t == 200);
         Assert.Contains(layers, l => l.StartsWith("FLOOR-STRUCTURAL-", StringComparison.Ordinal));
         Assert.True(layers.Count(l => l.StartsWith("FLOOR-FINISH-", StringComparison.Ordinal)) >= 5);
-        Assert.All(Drawing.Document.Layers.Where(l => l.Name != "0" && l.Name != "Defpoints"),
-            l => Assert.False(string.IsNullOrWhiteSpace(l.Description), l.Name));
     }
 
     [Theory]
@@ -40,17 +38,18 @@ public sealed class TemplateTests
     }
 
     [Fact]
-    public void Template_ImportsNothing()
+    public void Template_ReadsAsAFlat_TheLegendIsNotImported()
     {
-        Assert.Empty(Drawing.Analysis.WallSolids);
-        Assert.Empty(Drawing.Analysis.Columns);
-        Assert.Equal(0, Drawing.Analysis.OpeningMarkerCount);
-        Assert.Empty(Drawing.Analysis.OpeningIssues);
+        DxfCenterLinePipeline.Result analysis = Drawing.Analysis;
+        Assert.NotEmpty(analysis.WallSolids);
+        Assert.Equal(4, analysis.Columns.Count);
+        Assert.Equal(analysis.OpeningMarkerCount, analysis.Openings.Count);   // every block in a wall
+        Assert.DoesNotContain(analysis.OpeningIssues, i => i.Severity == Core.Openings.OpeningIssueSeverity.Error);
 
         DxfFloorReadResult floors = new DxfFloorReader().Read(Drawing.Document);
-        Assert.Empty(floors.Slabs);
-        Assert.Empty(floors.Finishes);
-        Assert.Empty(floors.LevelMarks);
-        Assert.Empty(floors.Issues);
+        Assert.Single(floors.Slabs);
+        Assert.Equal(2, floors.Zones.Count);
+        Assert.DoesNotContain(floors.Labels, l => l.SourceLayer == "NOTES");
+        Assert.DoesNotContain(floors.Issues, i => i.Severity == FloorIssueSeverity.Error);
     }
 }

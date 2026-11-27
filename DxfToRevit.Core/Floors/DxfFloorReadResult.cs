@@ -17,4 +17,7 @@ public sealed record DxfFloorReadResult(
 
     /// <summary>Level marks: the finished floor level of the area each one stands in.</summary>
     public IReadOnlyList<LevelMark> LevelMarks { get; init; } = Array.Empty<LevelMark>();
+
+    /// <summary>Outlines on the zone layers: parts of rooms with a finish of their own, given by their labels.</summary>
+    public IReadOnlyList<FloorZoneOutline> Zones { get; init; } = Array.Empty<FloorZoneOutline>();
 }

@@ -12,6 +12,7 @@ namespace DxfToRevit.Core.Floors;
 /// <item><description>A finish that is not entirely on a slab of the drawing is a warning (not checked without slabs, as they may already be in the model).</description></item>
 /// <item><description>A finish that runs under a wall is a warning: walls stand on the slab and screed and finish are laid between them.</description></item>
 /// <item><description>A room label inside a drawn finish outline is a warning and not used: the drawn outline wins. A label's finish must fit into the build-up like a drawn one.</description></item>
+/// <item><description>Zones (<see cref="FloorZonePlanner"/>) and the labels in them become finishes checked like drawn ones, after the drawn finishes; a zone overlapping a drawn finish is an error (both are left out).</description></item>
 /// </list>
 /// Which room a label belongs to is decided later, once the rooms are known (<see cref="RoomFinishMatcher"/>).
 /// Slabs and finishes touching along an edge do not overlap.
@@ -66,19 +67,36 @@ public sealed class FloorInterpreter
         List<SlabModel> slabs = read.Slabs.Where((_, i) => !overlappingSlabs.Contains(i)).ToList();
 
         double? datum = LevelMarkPlanner.Datum(read.LevelMarks);
+        (IReadOnlyList<FloorFinishModel> zones, IReadOnlyList<RoomFinishLabel> roomLabels) =
+            FloorZonePlanner.Plan(read.Zones, read.Labels, issues, ToleranceMm);
+
+        // Drawn finishes must not overlap each other or a zone; zones are nested by construction.
         HashSet<int> overlappingFinishes = FindOverlaps(read.Finishes.Select(f => f.Boundary).ToList());
-        var finishes = new List<FloorFinishPlan>();
+        var overlappingZones = new HashSet<FloorFinishModel>();
         for (int i = 0; i < read.Finishes.Count; i++)
         {
-            FloorFinishModel finish = read.Finishes[i];
-            Vector2 location = finish.Boundary.Outer.Centroid;
-            string name = $"Finish {finish.Id} ({finish.SourceLayer})";
+            foreach (FloorFinishModel zone in zones.Where(z => Overlap(z.Boundary, read.Finishes[i].Boundary)))
+            {
+                overlappingFinishes.Add(i);
+                overlappingZones.Add(zone);
+            }
+        }
 
-            if (overlappingFinishes.Contains(i))
+        var finishes = new List<FloorFinishPlan>();
+        List<FloorFinishModel> all = read.Finishes.Concat(zones).ToList();
+        for (int i = 0; i < all.Count; i++)
+        {
+            FloorFinishModel finish = all[i];
+            Vector2 location = finish.Boundary.Outer.Centroid;
+            string name = finish.IsZone
+                ? $"Zone {finish.Id} ({finish.SourceLayer}{(finish.ZoneName!.Length > 0 ? ", " + finish.ZoneName : string.Empty)})"
+                : $"Finish {finish.Id} ({finish.SourceLayer})";
+
+            if (finish.IsZone ? overlappingZones.Contains(finish) : overlappingFinishes.Contains(i))
             {
                 issues.Add(FloorIssue.Error(
                     FloorIssueCode.Overlapping, finish.Handle, location,
-                    $"{name} overlaps another finish and was not imported."));
+                    $"{name} overlaps {(finish.IsZone ? "a drawn finish" : "another finish")} and was not imported."));
                 continue;
             }
 
@@ -126,7 +144,7 @@ public sealed class FloorInterpreter
 
         return new FloorInterpretation(slabs, finishes, issues)
         {
-            RoomFinishes = CheckLabels(read, issues),
+            RoomFinishes = CheckLabels(read, roomLabels, issues),
             Separations = read.Separations,
             LevelMarks = read.LevelMarks,
             LevelDatumMm = datum
@@ -173,10 +191,10 @@ public sealed class FloorInterpreter
     /// Checks the room labels: a label inside a drawn finish outline is not used (the outline is),
     /// and its finish must fit into the build-up like a drawn one.
     /// </summary>
-    private List<RoomFinishPlan> CheckLabels(DxfFloorReadResult read, List<FloorIssue> issues)
+    private List<RoomFinishPlan> CheckLabels(DxfFloorReadResult read, IReadOnlyList<RoomFinishLabel> labels, List<FloorIssue> issues)
     {
         var plans = new List<RoomFinishPlan>();
-        foreach (RoomFinishLabel label in read.Labels)
+        foreach (RoomFinishLabel label in labels)
         {
             Vector2 location = label.PositionMm;
             string name = $"Room label {label.Id} ({label.SourceLayer})";
@@ -251,7 +269,7 @@ public sealed class FloorInterpreter
     private bool Overlap(FloorBoundary a, FloorBoundary b) => Overlap(a, b, ToleranceMm);
 
     /// <summary>Whether two floors share area, with outlines closer than <paramref name="toleranceMm"/> counted as touching.</summary>
-    private static bool Overlap(FloorBoundary a, FloorBoundary b, double toleranceMm)
+    internal static bool Overlap(FloorBoundary a, FloorBoundary b, double toleranceMm)
     {
         if (!BoundsOverlap(a.Outer.Points, b.Outer.Points, toleranceMm))
             return false;

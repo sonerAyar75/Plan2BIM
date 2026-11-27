@@ -130,7 +130,8 @@ public sealed class FloorImportModule : IImportModule
                     ? null
                     : (options.ThresholdCode.Trim().ToUpperInvariant(), options.ThresholdThicknessMm),
                 options.UseRoomLabels);
-            later = (options.UseRoomLabels ? interpretation.RoomFinishes.Count : 0) + doorways.Count;
+            later = (options.UseRoomLabels ? interpretation.RoomFinishes.Count : 0) + doorways.Count +
+                    interpretation.Finishes.Count(f => f.Finish.IsZone);
         }
 
         if (!context.SkipExisting)
@@ -163,13 +164,20 @@ public sealed class FloorImportModule : IImportModule
         if (_roomWork is not null)
         {
             int labels = _roomWork.Interpretation.RoomFinishes.Count;
+            List<FloorFinishPlan> zones = _roomWork.Interpretation.Finishes.Where(f => f.Finish.IsZone).ToList();
+
+            // The rooms are placed for the room labels and to name the room of each zone.
+            RoomPlacement? placement = _rooms is not null && _roomWork.UseRoomLabels && (labels > 0 || zones.Count > 0)
+                ? _rooms.PlaceRooms(_roomWork.LevelName, _roomWork.Interpretation.Separations)
+                : null;
             IReadOnlyList<RoomFinishAssignment> rooms = labels > 0 && _roomWork.UseRoomLabels
-                ? CreateRoomFinishes(_roomWork, results, sections)
+                ? CreateRoomFinishes(_roomWork, placement, zones, results, sections)
                 : Array.Empty<RoomFinishAssignment>();
+            CreateZones(_roomWork, zones, placement, rooms, results, sections);
             if (labels > 0 && !_roomWork.UseRoomLabels)
             {
                 sections.Add(new ImportReportSection("Room finishes", 0,
-                    new[] { $"{labels} room label(s) were not used: room finishes are switched off in the settings." }, IsError: false));
+                    new[] { $"{labels} room label(s) were not used: room finishes are switched off in the settings." }, ImportReportSeverity.Warning));
             }
 
             CreateThresholds(_roomWork, rooms, results, sections);
@@ -186,20 +194,25 @@ public sealed class FloorImportModule : IImportModule
     /// rooms that have a finish now.
     /// </summary>
     private IReadOnlyList<RoomFinishAssignment> CreateRoomFinishes(
-        RoomFinishWork work, List<FloorCreationResult> results, List<ImportReportSection> sections)
+        RoomFinishWork work, RoomPlacement? placement, IReadOnlyList<FloorFinishPlan> zones,
+        List<FloorCreationResult> results, List<ImportReportSection> sections)
     {
-        if (_rooms is null)
+        if (_rooms is null || placement is null)
         {
             sections.Add(new ImportReportSection("Room finishes", work.Interpretation.RoomFinishes.Count,
-                new[] { "Rooms are not available here; the room labels were not used." }, IsError: true));
+                new[] { "Rooms are not available here; the room labels were not used." }, ImportReportSeverity.Error));
             return Array.Empty<RoomFinishAssignment>();
         }
 
-        RoomPlacement placement = _rooms.PlaceRooms(work.LevelName, work.Interpretation.Separations);
         RoomFinishMatch found = new RoomFinishMatcher().Match(
             placement.Rooms, work.Interpretation.RoomFinishes, work.DrawnFinishes);
         var levelIssues = new List<FloorIssue>();
-        RoomFinishMatch match = found with { Assignments = ApplyLevels(work, found.Assignments, levelIssues) };
+
+        // The room's finish is laid around its zones: the outermost zones in it are cut out.
+        List<RoomFinishAssignment> cut = found.Assignments
+            .Select(a => a with { Room = a.Room with { Boundary = CutZones(a.Room.Boundary, zones) } })
+            .ToList();
+        RoomFinishMatch match = found with { Assignments = ApplyLevels(work, cut, levelIssues) };
 
         IReadOnlyList<FloorCreationRequest> requests = work.Factory.FromRooms(match.Assignments);
         var finished = new HashSet<string>(StringComparer.Ordinal);
@@ -223,7 +236,7 @@ public sealed class FloorImportModule : IImportModule
                 continue;
 
             string? note = _rooms.DescribeRoom(assignment.Room.Id, new RoomDescription(
-                assignment.RoomName, assignment.Finish.Label.Code));
+                assignment.RoomName, FinishList(assignment, zones)));
             if (note is not null)
                 notes.Add($"Room {assignment.Room.Id}: {note}");
         }
@@ -236,11 +249,109 @@ public sealed class FloorImportModule : IImportModule
             (existing > 0 ? $", of which {existing} already had it in the model." : ".")
         };
         lines.AddRange(notes);
-        sections.Add(new ImportReportSection("Room finishes", match.Assignments.Count, lines, IsError: false));
+        sections.Add(new ImportReportSection("Room finishes", match.Assignments.Count, lines, ImportReportSeverity.Info));
         sections.AddRange(IssueSections(match.Issues.Concat(levelIssues).ToList())
             .Select(s => s with { Title = "Room " + s.Title.ToLowerInvariant() }));
         return match.Assignments.Where(a => finished.Contains(FloorCreationRequestFactory.RoomFinishId(a.Room.Id))).ToList();
     }
+
+    /// <summary>The zones lying inside a room's outline (any depth).</summary>
+    private static IEnumerable<FloorFinishPlan> ZonesIn(FloorLoop roomOuter, IEnumerable<FloorFinishPlan> zones) =>
+        zones.Where(z => roomOuter.Encloses(z.Finish.Boundary.Outer, 1.0));
+
+    /// <summary>
+    /// A room's outline with its outermost zones cut out (the zones inside those are cut from them),
+    /// besides the columns and shafts it already leaves out.
+    /// </summary>
+    private static FloorBoundary CutZones(FloorBoundary room, IReadOnlyList<FloorFinishPlan> zones)
+    {
+        List<FloorFinishPlan> inside = ZonesIn(room.Outer, zones)
+            .Where(z => !room.Holes.Any(h => h.Encloses(z.Finish.Boundary.Outer, 1.0)))
+            .ToList();
+        List<FloorLoop> outermost = inside
+            .Where(z => !inside.Any(o => !ReferenceEquals(o, z) && o.Finish.Boundary.Outer.Encloses(z.Finish.Boundary.Outer, 1.0)))
+            .Select(z => z.Finish.Boundary.Outer)
+            .ToList();
+        return outermost.Count == 0 ? room : new FloorBoundary(room.Outer, room.Holes.Concat(outermost).ToList());
+    }
+
+    /// <summary>
+    /// The room's floor finishes for its <c>Floor Finish</c>: the codes of its own finish and of its
+    /// zones, largest area first, for example <c>LAMINATE / CARPET / MARBLE</c>.
+    /// </summary>
+    private static string FinishList(RoomFinishAssignment room, IReadOnlyList<FloorFinishPlan> zones)
+    {
+        var areas = new List<(string Code, double Area)> { (room.Finish.Label.Code, room.Room.Boundary.Area) };
+        areas.AddRange(ZonesIn(room.Room.Boundary.Outer, zones).Select(z => (z.Finish.Code, z.Finish.Boundary.Area)));
+        return string.Join(" / ", areas
+            .GroupBy(a => a.Code, StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(g => g.Sum(a => a.Area))
+            .Select(g => g.Key));
+    }
+
+    /// <summary>
+    /// Creates the zones, each with the comment of the room it lies in (its number, name and the
+    /// zone's name); a zone in no single room is created without one and reported.
+    /// </summary>
+    private void CreateZones(
+        RoomFinishWork work, IReadOnlyList<FloorFinishPlan> zones, RoomPlacement? placement,
+        IReadOnlyList<RoomFinishAssignment> assigned, List<FloorCreationResult> results, List<ImportReportSection> sections)
+    {
+        if (zones.Count == 0)
+            return;
+
+        var issues = new List<FloorIssue>();
+        var planned = new List<(FloorFinishPlan Zone, string? Comment)>();
+        foreach (FloorFinishPlan zone in zones)
+        {
+            string? comment = FloorCreationRequestFactory.Comment(null, null, ZoneLabel(zone.Finish));
+            if (placement is not null)
+            {
+                RoomOutline? room = placement.Rooms
+                    .Where(r => r.Boundary.Outer.Encloses(zone.Finish.Boundary.Outer, 1.0))
+                    .OrderBy(r => r.Boundary.Outer.Area)
+                    .FirstOrDefault();
+                if (room is null)
+                {
+                    issues.Add(FloorIssue.Warning(
+                        FloorIssueCode.ZoneOutsideRoom, zone.Finish.Handle, zone.Finish.Boundary.Outer.Centroid,
+                        $"Zone {zone.Finish.Id} ({zone.Finish.SourceLayer}) does not lie inside one room; " +
+                        "the room around it is not cut, so the floors may overlap there."));
+                }
+                else
+                {
+                    string name = assigned.FirstOrDefault(a => a.Room.Id == room.Id)?.RoomName is { Length: > 0 } n ? n : room.Name;
+                    comment = FloorCreationRequestFactory.Comment(room.Number, name, ZoneLabel(zone.Finish));
+                }
+            }
+
+            planned.Add((zone, comment));
+        }
+
+        IReadOnlyList<FloorCreationRequest> requests = work.Factory.FromZones(planned);
+        int existing = 0;
+        if (work.Existing is not null)
+        {
+            ExistingSplit<FloorCreationRequest> split = ExistingElementMatcher.Split(requests, r => r.Id, work.Existing.FindFloor);
+            existing = split.Existing.Count;
+            requests = split.New;
+        }
+
+        results.AddRange(_service.CreateFloors(requests));
+        var lines = new List<string>
+        {
+            $"Zones with a finish of their own: {zones.Count}" + (existing > 0 ? $" ({existing} already in the model)." : ".")
+        };
+        lines.AddRange(planned.Select(p =>
+            $"{p.Zone.Finish.Id}: {p.Zone.Finish.Code}, {p.Zone.Finish.Boundary.Area / 1e6:0.00} m²" +
+            (p.Comment is null ? string.Empty : $" ({p.Comment})")));
+        sections.Add(new ImportReportSection("Floor zones", zones.Count, lines, ImportReportSeverity.Info));
+        AddSection(sections, "Floor zone warnings", issues, ImportReportSeverity.Warning);
+    }
+
+    /// <summary>The name of a zone for its comment: its label's text, or its id.</summary>
+    private static string ZoneLabel(FloorFinishModel zone) =>
+        string.IsNullOrWhiteSpace(zone.ZoneName) ? zone.Id : zone.ZoneName!;
 
     /// <summary>
     /// Raises or lowers the rooms by the level marks standing in them (marks in drawn finishes belong
@@ -319,10 +430,10 @@ public sealed class FloorImportModule : IImportModule
         }
 
         List<LevelMark> unused = marks.Where(m => !areas.Any(a => a.Boundary.Contains(m.PositionMm, 1.0))).ToList();
-        sections.Add(new ImportReportSection("Level marks", lines.Count - 1, lines, IsError: false));
+        sections.Add(new ImportReportSection("Level marks", lines.Count - 1, lines, ImportReportSeverity.Info));
         AddSection(sections, "Level mark warnings", unused.Select(m => FloorIssue.Warning(
             FloorIssueCode.LevelMarkOutsideFinishes, m.Handle, m.PositionMm,
-            $"Level mark {m.Text} ({m.SourceLayer}) stands in no finish area and was not used.")).ToList(), isError: false);
+            $"Level mark {m.Text} ({m.SourceLayer}) stands in no finish area and was not used.")).ToList(), ImportReportSeverity.Warning);
     }
 
     /// <summary>
@@ -395,7 +506,7 @@ public sealed class FloorImportModule : IImportModule
             $"Doorways: {work.Doorways.Count}, given a threshold: {planned.Count}" +
             (existing > 0 ? $" ({existing} already in the model)" : string.Empty) +
             (bare > 0 ? $", without a finish on either side: {bare}." : "."));
-        sections.Add(new ImportReportSection("Thresholds", planned.Count, lines, IsError: false));
+        sections.Add(new ImportReportSection("Thresholds", planned.Count, lines, ImportReportSeverity.Info));
     }
 
     /// <summary>What <see cref="Plan"/> prepared for the room finishes and thresholds, used in <see cref="Create"/>.</summary>
@@ -432,12 +543,12 @@ public sealed class FloorImportModule : IImportModule
     private static IReadOnlyList<ImportReportSection> IssueSections(IReadOnlyList<FloorIssue> issues)
     {
         var sections = new List<ImportReportSection>();
-        AddSection(sections, "Floor outlines not imported", issues.Where(i => i.Severity == FloorIssueSeverity.Error).ToList(), isError: true);
-        AddSection(sections, "Floor warnings", issues.Where(i => i.Severity == FloorIssueSeverity.Warning).ToList(), isError: false);
+        AddSection(sections, "Floor outlines not imported", issues.Where(i => i.Severity == FloorIssueSeverity.Error).ToList(), ImportReportSeverity.Error);
+        AddSection(sections, "Floor warnings", issues.Where(i => i.Severity == FloorIssueSeverity.Warning).ToList(), ImportReportSeverity.Warning);
         return sections;
     }
 
-    private static void AddSection(List<ImportReportSection> sections, string title, IReadOnlyList<FloorIssue> issues, bool isError)
+    private static void AddSection(List<ImportReportSection> sections, string title, IReadOnlyList<FloorIssue> issues, ImportReportSeverity severity)
     {
         if (issues.Count == 0)
             return;
@@ -449,6 +560,6 @@ public sealed class FloorImportModule : IImportModule
             return $"{group.Key} at {where}{more}: {group.First().Message}";
         }).ToList();
 
-        sections.Add(new ImportReportSection(title, issues.Count, lines, isError));
+        sections.Add(new ImportReportSection(title, issues.Count, lines, severity));
     }
 }

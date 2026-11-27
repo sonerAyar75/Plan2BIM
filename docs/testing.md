@@ -32,14 +32,11 @@ that it reads without a single issue:
 dotnet run --project scripts/SampleGenerator -- Samples/SampleRooms.dxf
 ```
 
-`Samples/DxfToRevit-Template.dxf` is the drawing template for users: every layer the add-in reads,
-with a colour and a description, the four blocks, and a legend on `NOTES`. `TemplateTests` checks
-the layers and block attributes and that importing it creates nothing. When the template is
-edited by hand in AutoCAD, save it back as DXF and run the tests; to start over:
-
-```bash
-dotnet run --project scripts/SampleGenerator -- --template Samples/DxfToRevit-Template.dxf
-```
+`Samples/DxfToRevit-Template.dxf` is the drawing template for users, drawn by hand in AutoCAD:
+every layer the add-in reads, the four blocks, a legend on `NOTES`, and a small flat drawn by the
+rules, with a bedroom bordered on `FLOOR-ZONE`. `TemplateTests` checks the layers, the block
+attributes and that the flat reads without errors; `FloorZoneTests` checks its zones. After
+editing it in AutoCAD, save it back as DXF and run the tests.
 
 ## What is covered
 

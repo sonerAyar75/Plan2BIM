@@ -22,7 +22,8 @@ attribute below; open it next to this guide, or import it to try the add-in.
 
 To start a drawing of your own, open `Samples/DxfToRevit-Template.dxf`: it has every layer the
 add-in reads, with a colour and a description, and the `door`, `window`, `opening` and `level`
-blocks ready to insert. Its legend is on `NOTES` and is not imported. Copy the layers and blocks
+blocks ready to insert, and a small flat drawn by these rules, with a bordered bedroom on
+`FLOOR-ZONE`. Its legend is on `NOTES` and is not imported. Copy the layers and blocks
 into your drawing (DesignCenter, or insert the template as a block and explode it), or draw in the
 template and save it under another name. Add layers by the same rules (`WALL-<cm>`,
 `FLOOR-FINISH-<code>-<cm>`); the blocks can be redrawn as long as they keep their rectangle, hinge
@@ -92,13 +93,26 @@ on `ROOM-SEPARATION`; it is drawn in the floor plan view of the level. A room wi
 outline keeps it, so draw complex rooms, or rooms with a special part, as outlines. The walls must
 be in the model or imported at the same time.
 
+When a room has **parts with a finish of their own** (a light marble border around a parquet
+middle on a dark marble floor), keep the room's label for its main finish and draw each part as
+a closed polyline on `FLOOR-ZONE`, all parts on that one layer whatever their material. Put a
+text on the part's finish layer inside each part: `Border` on `FLOOR-FINISH-MARBLE-3` between
+the two outlines of the border, a text on `FLOOR-FINISH-PARQUET-2` in the middle. The main finish
+is laid around the parts, each part around the parts inside it; all lie at the same finished
+floor, each with its own screed. To change a part's material, move its text to another finish
+layer. The room is not divided: it keeps one name, number and area, and its *Floor Finish* lists
+all its finishes, largest first (`MARBLE / PARQUET`). Every finish floor of a room gets the room's
+number and name in its *Comments*, a part also its own text (`103 Bedroom - Border`), so a floor
+schedule grouped by *Comments* gives the areas of each room. Zone outlines lie inside one another
+or apart, never crossing; keep a part at least a millimetre from the outline around it.
+
 Every door and passage gets a **threshold**: screed and finish in the doorway, with the finish of
 the room the door opens into. Thresholds have a type of their own (*Threshold CARPET 20 mm + …*),
 so to make them all marble, select one in Revit, *Select All Instances* and change the type.
 
 For a deliberate **level change** (steps up to a raised area, a bath a little lower), put a level
 mark block on `FLOOR-LEVEL` in the area, with an attribute holding the level in metres: `±0.00`,
-`+0.30`, `-0.02`. The level written most often is the finished floor of the storey; an area marked
+`+0.30`, `-0.02` (`±` only before zero: `±0.02` is not read). The level written most often is the finished floor of the storey; an area marked
 `+0.30` lies 30 cm higher, its screed 30 cm thicker. Finishes of different thickness on the same
 level need no mark. An area lowered so far that its finish no longer fits above the slab is not
 imported (a sunken slab is not made yet).
@@ -304,7 +318,9 @@ Door;*;M_Single-Flush::0915 x 2134mm
 
 ## 3. The import summary
 
-At the end a summary shows what was created and what needs attention:
+At the end a summary window shows what was created and what needs attention. Warnings and
+errors (sections that are not imported, failures, warnings of the modules and of Revit) are in
+**red**; plain information is in black. **Copy** puts the whole report on the clipboard.
 
 | Section | Meaning | What to do |
 |---------|---------|------------|

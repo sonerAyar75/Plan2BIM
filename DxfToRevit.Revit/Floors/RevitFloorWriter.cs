@@ -58,8 +58,17 @@ internal sealed class RevitFloorWriter
             if (offset is null || offset.IsReadOnly || !offset.Set(args.TopOffsetFeet))
                 throw new InvalidOperationException("Could not set the height offset of the floor.");
 
+            // The room the floor belongs to, so that takeoffs can be grouped by room.
+            string? note = null;
+            if (!string.IsNullOrWhiteSpace(args.Comment))
+            {
+                Parameter? comments = floor.get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS);
+                if (comments is null || comments.IsReadOnly || !comments.Set(args.Comment))
+                    note = "Comments could not be set.";
+            }
+
             tx.Commit();
-            return FloorCreationResult.Ok(request.Id, floor.Id.Value.ToString());
+            return new FloorCreationResult(request.Id, true, floor.Id.Value.ToString(), note);
         }
         catch (Exception ex)
         {

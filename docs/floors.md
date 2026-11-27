@@ -133,6 +133,34 @@ In the import (`FloorImportModule.Create`, after the walls and columns):
 The summary shows a *Room finishes* section (rooms on the level, placed now, separation lines,
 rooms given a finish) and the room issues. The *Floors* page switches room finishes off (see *Settings*).
 
+## Floor zones
+
+A room may have parts with a finish of their own: a dark marble floor with a light marble border
+around a parquet middle. The parts are closed outlines on `FLOOR-ZONE` (`DxfFloorReader.ZoneLayers`),
+all on that layer whatever their material, and each takes the finish of the label standing in it
+(`FloorZonePlanner`):
+
+| Rule | Detail |
+|------|--------|
+| Nesting | Zone outlines lie inside one another or apart; crossing or coinciding outlines are an error, both left out |
+| Labels | A label belongs to the smallest zone containing it; labels in no zone are room labels as before |
+| Area | A zone is its outline less the labelled zones directly inside it (an unlabelled zone in between is skipped) |
+| Finish | The zone's labels, the first text names it; none is a warning, different finishes an error, and the zone keeps the finish around it |
+| Checks | Zones become finishes (`FloorFinishModel.ZoneName`, ids `Z001`, ...) checked like drawn ones: build-up, level marks, slab, walls; a zone overlapping a drawn finish is an error |
+| Room | The room's finish is laid around its outermost zones (`FloorImportModule.CutZones`); the room itself is not divided |
+
+Why one zone layer and labels: the outlines stay on one tidy layer, the material is changed by
+moving a text to another finish layer, and the rule is the one of the rooms (outline + label).
+Zones are created after the rooms are placed, so that each gets its room in *Comments*:
+
+| Floor | Comments | Room's *Floor Finish* |
+|-------|----------|-----------------------|
+| Room finish | `103 Bedroom` (number and name) | all codes of the room, largest area first: `LAMINATE / CARPET / MARBLE` |
+| Zone | `103 Bedroom - Border` (the zone's text) | |
+
+A floor schedule grouped by *Comments* gives the finish areas of each room. A zone in no single
+room is created without a room and reported (`ZoneOutsideRoom`); the room around it is not cut.
+
 ## Thresholds
 
 The wall under a door is open down to the slab (see @ref openings), and so is a passage (an empty
@@ -172,6 +200,10 @@ The *Floors* page switches thresholds off or gives them one fixed finish (see *S
 | area with level marks of different levels | `ConflictingLevelMarks`, warning, stays on the datum |
 | level mark in no finish area | `LevelMarkOutsideFinishes`, warning, not used |
 | area lowered below the room its finish needs above the slab | `LoweredBelowSlab`, error, no finish |
+| zone outlines crossing or coinciding | `ZoneOutlinesCross`, error, both left out |
+| zone without a label | `ZoneWithoutLabel`, warning, keeps the finish around it |
+| zone with labels of different finishes | `ConflictingZoneLabels`, error, keeps the finish around it |
+| zone not inside one room | `ZoneOutsideRoom`, warning, the room is not cut |
 
 The finish of a room label is checked like a drawn one (thicker than the build-up, thin screed,
 not on a slab). The checks of the rooms need the rooms of the model (`RoomFinishMatcher`).
@@ -241,6 +273,7 @@ with their DXF locations.
 | Models | `SlabModel`, `FloorFinishModel`, `RoomFinishLabel`, `RoomSeparationLine` |
 | Heights | `FloorBuildUpCalculator`, `FloorBuildUp` |
 | Level marks | `LevelMark`, `LevelMarkParser`, `LevelMarkPlanner` |
+| Floor zones | `FloorZoneOutline`, `FloorZonePlanner` |
 | Checks | `FloorInterpreter`, `FloorInterpretation`, `FloorFinishPlan`, `RoomFinishPlan`, `FloorIssue`, `FloorIssueCode`, `FloorIssueSeverity` |
 | Thresholds | `ThresholdPlanner`, `ThresholdModel` |
 | Rooms | `RoomOutline`, `RoomFinishMatcher`, `RoomFinishMatch`, `RoomFinishAssignment`, `IRoomHost`, `RoomPlacement`, `RoomDescription`, `InMemoryRoomHost`, `RevitRoomHost` |
