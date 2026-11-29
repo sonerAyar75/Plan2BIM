@@ -43,6 +43,9 @@ public sealed class FloorTypeProperties
     /// </summary>
     public bool IsThreshold { get; private init; }
 
+    /// <summary>Material of a fill body of a raised floor (<c>BRICK</c>, <c>FILL</c>); <c>null</c> for other floors.</summary>
+    public string? FillCode { get; private init; }
+
     /// <summary>The type of a threshold: a finish type of its own (see <see cref="IsThreshold"/>).</summary>
     /// <param name="templateTypeKey">Host type to make it from, or <c>null</c>.</param>
     /// <param name="finishCode">Finish code.</param>
@@ -56,6 +59,16 @@ public sealed class FloorTypeProperties
 
     /// <summary>Total thickness in millimetres.</summary>
     public double TotalThicknessMm => Layers.Sum(l => l.ThicknessMm);
+
+    /// <summary>
+    /// The type of the fill body of a raised floor: one layer of the fill's thickness, made from the
+    /// slab template type, named after the fill's material.
+    /// </summary>
+    /// <param name="templateTypeKey">Template type key; <c>null</c> for the default type.</param>
+    /// <param name="fillCode">Material of the fill (<c>BRICK</c>, <c>FILL</c>).</param>
+    /// <param name="thicknessMm">Fill thickness in millimetres.</param>
+    public static FloorTypeProperties Fill(string? templateTypeKey, string fillCode, double thicknessMm) =>
+        new(templateTypeKey, new[] { new FloorTypeLayer(FloorTypeLayerRole.Structure, thicknessMm) }) { FillCode = fillCode };
 
     /// <summary>The type of a slab: one structure layer.</summary>
     /// <param name="templateTypeKey">Host type to make it from, or <c>null</c>.</param>

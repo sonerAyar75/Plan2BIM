@@ -1,7 +1,7 @@
 namespace DxfToRevit.Core.Floors;
 
 /// <summary>What <see cref="FloorInterpreter"/> made of the slabs and finishes of a drawing.</summary>
-/// <param name="Slabs">Slabs to create.</param>
+/// <param name="Slabs">Slabs to create, slab steps last.</param>
 /// <param name="Finishes">Finishes drawn as outlines to create, with their build-up.</param>
 /// <param name="Issues">Reading and checking issues; errors name the floors that are left out.</param>
 public sealed record class FloorInterpretation(
@@ -20,4 +20,16 @@ public sealed record class FloorInterpretation(
 
     /// <summary>The finished floor of the storey as the level marks give it (<see cref="LevelMarkPlanner.Datum"/>); <c>null</c> without marks.</summary>
     public double? LevelDatumMm { get; init; }
+
+    /// <summary>
+    /// Slab steps (<see cref="SlabStepPlanner"/>): lowered or raised parts cut from their slabs; their
+    /// slabs are in <see cref="Slabs"/> too, after the slabs of the storey.
+    /// </summary>
+    public IReadOnlyList<SlabStepPlan> SlabSteps { get; init; } = Array.Empty<SlabStepPlan>();
+
+    /// <summary>The drawn finish outlines that are not part of a raised floor (the ordinary drawn finishes).</summary>
+    public IReadOnlyList<FloorFinishModel> DrawnFinishes { get; init; } = Array.Empty<FloorFinishModel>();
+
+    /// <summary>Raised floors (<see cref="RaisedFloorPlanner"/>): a top, a side cladding and a body each.</summary>
+    public IReadOnlyList<RaisedFloorPlan> RaisedFloors { get; init; } = Array.Empty<RaisedFloorPlan>();
 }

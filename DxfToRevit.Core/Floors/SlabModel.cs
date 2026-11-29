@@ -46,4 +46,13 @@ public sealed class SlabModel
 
     /// <summary>Slab thickness in millimetres.</summary>
     public double ThicknessMm { get; }
+
+    /// <summary>DXF handles of the hole outlines, in the order of <see cref="FloorBoundary.Holes"/>; empty when unknown.</summary>
+    public IReadOnlyList<string> HoleHandles { get; init; } = Array.Empty<string>();
+
+    /// <summary>
+    /// Offset of the slab top from the level, in millimetres: 0 for a slab of the storey, the drop
+    /// (negative) or rise of a slab step (<see cref="SlabStepPlanner"/>).
+    /// </summary>
+    public double TopOffsetMm { get; init; }
 }

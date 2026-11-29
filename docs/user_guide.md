@@ -114,8 +114,25 @@ For a deliberate **level change** (steps up to a raised area, a bath a little lo
 mark block on `FLOOR-LEVEL` in the area, with an attribute holding the level in metres: `±0.00`,
 `+0.30`, `-0.02` (`±` only before zero: `±0.02` is not read). The level written most often is the finished floor of the storey; an area marked
 `+0.30` lies 30 cm higher, its screed 30 cm thicker. Finishes of different thickness on the same
-level need no mark. An area lowered so far that its finish no longer fits above the slab is not
-imported (a sunken slab is not made yet).
+level need no mark. An area lowered so far that its finish no longer fits above the slab needs a
+**slab step**: draw the outline of the lowered part inside the slab on the slab layer (for example
+`FLOOR-STRUCTURAL-15`), where the slab changes level, usually under the wall axis or the door.
+Write in it, on the slab layer, how far the slab drops, for example `-0.25` for a wet area whose
+slab drops 25 cm for the pipes; its finish keeps the level of its level mark (`-0.02`) and the
+screed fills the rest. Without that text the slab drops as far as the finished floor in the outline
+(a terrace at `-0.15` gets a slab 15 cm lower). An outline with no level in it stays a hole (a
+shaft). The summary lists the steps under *Slab steps*; a screed thicker than 15 cm is reported,
+as it usually needs a lightweight fill.
+
+A **raised floor** (a sculpture base, a stage) is drawn by where its materials end: every line is
+the finished face of a material, and the thickness from its layer is measured back from it (down
+from the top, in from a side). Draw the top's outline on its finish layer (for example
+`FLOOR-FINISH-MARBLE-3`) with its label and a level mark (`+0.20`) in it; if the sides are clad,
+the cladding's outer face on its layer (`FLOOR-FINISH-MARBLE-2`), 2 cm inside the top when the top
+overhangs by 2 cm, or right on top of the top's outline when it does not. Inside, the body: a
+`FLOOR-STRUCTURAL-<cm>` outline for concrete, a `FLOOR-FILL-<material>` outline for a fill (for
+example `FLOOR-FILL-BRICK`), or nothing, and a fill is made 2 cm in from the cladding. The side
+cladding becomes a slab edge in Revit; the summary lists the raised floors under *Raised floors*.
 
 - The model follows the order of the site: slab, walls on the slab, then screed and finish
   between the walls. The storey level is the **top of the slab**; the finished floor lies the

@@ -103,7 +103,7 @@ public sealed class FloorImportModule : IImportModule
         DxfFloorReadResult read = Read(context.Drawing);
         FloorInterpretation interpretation = interpreter.Interpret(
             read, context.Drawing.Analysis.WallSolids.Select(w => w.Outline));
-        _sections = IssueSections(interpretation.Issues);
+        _sections = StepSection(interpretation.SlabSteps, slabs).Concat(IssueSections(interpretation.Issues)).ToList();
 
         var factory = new FloorCreationRequestFactory(context.Session, options);
         List<FloorCreationRequest> requests = factory
@@ -123,7 +123,7 @@ public sealed class FloorImportModule : IImportModule
                     context.IsIncluded(ImportCategories.EmptyOpenings))
                 : Array.Empty<ThresholdModel>();
             _roomWork = new RoomFinishWork(
-                interpretation, read.Finishes, factory, context.Session.BaseLevelName,
+                interpretation, interpretation.DrawnFinishes, factory, context.Session.BaseLevelName,
                 context.SkipExisting ? context.Existing : null, doorways,
                 new FloorBuildUpCalculator(options.BuildUpDepthMm, options.MinScreedMm),
                 string.IsNullOrWhiteSpace(options.ThresholdCode)
@@ -131,7 +131,8 @@ public sealed class FloorImportModule : IImportModule
                     : (options.ThresholdCode.Trim().ToUpperInvariant(), options.ThresholdThicknessMm),
                 options.UseRoomLabels);
             later = (options.UseRoomLabels ? interpretation.RoomFinishes.Count : 0) + doorways.Count +
-                    interpretation.Finishes.Count(f => f.Finish.IsZone);
+                    interpretation.Finishes.Count(f => f.Finish.IsZone) +
+                    interpretation.RaisedFloors.Sum(r => r.FillCode is null ? 1 : 2);
         }
 
         if (!context.SkipExisting)
@@ -167,13 +168,14 @@ public sealed class FloorImportModule : IImportModule
             List<FloorFinishPlan> zones = _roomWork.Interpretation.Finishes.Where(f => f.Finish.IsZone).ToList();
 
             // The rooms are placed for the room labels and to name the room of each zone.
-            RoomPlacement? placement = _rooms is not null && _roomWork.UseRoomLabels && (labels > 0 || zones.Count > 0)
+            RoomPlacement? placement = _rooms is not null && _roomWork.UseRoomLabels && (labels > 0 || zones.Count > 0 || _roomWork.Interpretation.RaisedFloors.Count > 0)
                 ? _rooms.PlaceRooms(_roomWork.LevelName, _roomWork.Interpretation.Separations)
                 : null;
-            IReadOnlyList<RoomFinishAssignment> rooms = labels > 0 && _roomWork.UseRoomLabels
+            (IReadOnlyList<RoomFinishAssignment> rooms, IReadOnlyList<RoomFinishAssignment> parts) = labels > 0 && _roomWork.UseRoomLabels
                 ? CreateRoomFinishes(_roomWork, placement, zones, results, sections)
-                : Array.Empty<RoomFinishAssignment>();
+                : (Array.Empty<RoomFinishAssignment>(), Array.Empty<RoomFinishAssignment>());
             CreateZones(_roomWork, zones, placement, rooms, results, sections);
+            CreateRaised(_roomWork, placement, rooms, results, sections);
             if (labels > 0 && !_roomWork.UseRoomLabels)
             {
                 sections.Add(new ImportReportSection("Room finishes", 0,
@@ -181,7 +183,7 @@ public sealed class FloorImportModule : IImportModule
             }
 
             CreateThresholds(_roomWork, rooms, results, sections);
-            ReportLevels(_roomWork, rooms, sections);
+            ReportLevels(_roomWork, rooms.Concat(parts).ToList(), sections);
         }
 
         return new ImportModuleResult(Name, NoteTitle, _included,
@@ -190,10 +192,10 @@ public sealed class FloorImportModule : IImportModule
     }
 
     /// <summary>
-    /// Places the rooms, matches the labels and creates the finish floors of the rooms; returns the
-    /// rooms that have a finish now.
+    /// Places the rooms, matches the labels and creates the finish floors of the rooms and of the
+    /// slab steps inside them; returns the rooms that have a finish now and those step parts.
     /// </summary>
-    private IReadOnlyList<RoomFinishAssignment> CreateRoomFinishes(
+    private (IReadOnlyList<RoomFinishAssignment> Rooms, IReadOnlyList<RoomFinishAssignment> Parts) CreateRoomFinishes(
         RoomFinishWork work, RoomPlacement? placement, IReadOnlyList<FloorFinishPlan> zones,
         List<FloorCreationResult> results, List<ImportReportSection> sections)
     {
@@ -201,20 +203,39 @@ public sealed class FloorImportModule : IImportModule
         {
             sections.Add(new ImportReportSection("Room finishes", work.Interpretation.RoomFinishes.Count,
                 new[] { "Rooms are not available here; the room labels were not used." }, ImportReportSeverity.Error));
-            return Array.Empty<RoomFinishAssignment>();
+            return (Array.Empty<RoomFinishAssignment>(), Array.Empty<RoomFinishAssignment>());
         }
 
+        // Slab steps inside a room (a platform, a pit) get a finish of their own; a label standing on
+        // one is the step's, not the room's.
+        List<(RoomOutline Room, SlabStepPlan Step)> islands = StepsInRooms(
+            placement.Rooms, work.Interpretation.SlabSteps.Where(s => !work.Interpretation.RaisedFloors.Any(r => r.Step == s)).ToList(), zones);
+        List<RoomFinishPlan> onIslands = work.Interpretation.RoomFinishes
+            .Where(l => islands.Any(i => i.Step.Step.Boundary.Outer.Contains(l.Label.PositionMm, 1.0)))
+            .ToList();
         RoomFinishMatch found = new RoomFinishMatcher().Match(
-            placement.Rooms, work.Interpretation.RoomFinishes, work.DrawnFinishes);
+            placement.Rooms, work.Interpretation.RoomFinishes.Except(onIslands).ToList(), work.DrawnFinishes);
         var levelIssues = new List<FloorIssue>();
 
-        // The room's finish is laid around its zones: the outermost zones in it are cut out.
+        // The room's finish is laid around its zones and its steps: the outermost ones in it are cut out.
         List<RoomFinishAssignment> cut = found.Assignments
-            .Select(a => a with { Room = a.Room with { Boundary = CutZones(a.Room.Boundary, zones) } })
+            .Select(a => a with
+            {
+                Room = a.Room with
+                {
+                    Boundary = CutLoops(
+                        CutZones(a.Room.Boundary, zones),
+                        islands.Where(i => i.Room.Id == a.Room.Id).Select(i => i.Step.Step.Boundary.Outer)
+                            .Concat(RaisedIn(a.Room.Boundary.Outer, work.Interpretation.RaisedFloors).Select(r => r.FootOutline)))
+                }
+            })
             .ToList();
         RoomFinishMatch match = found with { Assignments = ApplyLevels(work, cut, levelIssues) };
+        List<(RoomFinishAssignment Part, string? Comment)> parts = PlanStepParts(work, islands, found.Assignments, onIslands, levelIssues);
 
-        IReadOnlyList<FloorCreationRequest> requests = work.Factory.FromRooms(match.Assignments);
+        IReadOnlyList<FloorCreationRequest> requests = work.Factory.FromRooms(match.Assignments)
+            .Concat(work.Factory.FromRoomParts(parts))
+            .ToList();
         var finished = new HashSet<string>(StringComparer.Ordinal);
         if (work.Existing is not null)
         {
@@ -227,6 +248,9 @@ public sealed class FloorImportModule : IImportModule
         IReadOnlyList<FloorCreationResult> created = _service.CreateFloors(requests);
         results.AddRange(created);
         finished.UnionWith(created.Where(r => r.Success).Select(r => r.RequestId));
+        List<RoomFinishAssignment> madeParts = parts.Select(p => p.Part)
+            .Where(p => finished.Contains(FloorCreationRequestFactory.RoomFinishId(p.Room.Id)))
+            .ToList();
 
         // Rooms whose finish is in the model are described; a room whose finish failed is left as it was.
         var notes = new List<string>(placement.Notes);
@@ -236,7 +260,7 @@ public sealed class FloorImportModule : IImportModule
                 continue;
 
             string? note = _rooms.DescribeRoom(assignment.Room.Id, new RoomDescription(
-                assignment.RoomName, FinishList(assignment, zones)));
+                assignment.RoomName, FinishList(assignment, zones, madeParts, work.Interpretation.RaisedFloors)));
             if (note is not null)
                 notes.Add($"Room {assignment.Room.Id}: {note}");
         }
@@ -248,11 +272,96 @@ public sealed class FloorImportModule : IImportModule
             $"Rooms given a finish: {match.Assignments.Count}" +
             (existing > 0 ? $", of which {existing} already had it in the model." : ".")
         };
+        lines.AddRange(parts.Select(p =>
+            $"{p.Part.Room.Id}: {p.Part.Finish.Label.Code} on the slab step, {p.Part.Room.Boundary.Area / 1e6:0.00} m²" +
+            (p.Comment is null ? "." : $" ({p.Comment}).")));
         lines.AddRange(notes);
         sections.Add(new ImportReportSection("Room finishes", match.Assignments.Count, lines, ImportReportSeverity.Info));
         sections.AddRange(IssueSections(match.Issues.Concat(levelIssues).ToList())
             .Select(s => s with { Title = "Room " + s.Title.ToLowerInvariant() }));
-        return match.Assignments.Where(a => finished.Contains(FloorCreationRequestFactory.RoomFinishId(a.Room.Id))).ToList();
+        return (match.Assignments.Where(a => finished.Contains(FloorCreationRequestFactory.RoomFinishId(a.Room.Id))).ToList(), madeParts);
+    }
+
+    /// <summary>
+    /// The slab steps lying inside a room, each with the smallest room around it; steps a zone is
+    /// drawn over are left to the zone, which gives their finish.
+    /// </summary>
+    private static List<(RoomOutline Room, SlabStepPlan Step)> StepsInRooms(
+        IReadOnlyList<RoomOutline> rooms, IReadOnlyList<SlabStepPlan> steps, IReadOnlyList<FloorFinishPlan> zones)
+    {
+        var islands = new List<(RoomOutline Room, SlabStepPlan Step)>();
+        foreach (SlabStepPlan step in steps)
+        {
+            FloorLoop outline = step.Step.Boundary.Outer;
+            if (zones.Any(z => outline.Points.All(p => z.Finish.Boundary.Outer.Contains(p, 1.0))))
+                continue;
+
+            RoomOutline? room = rooms
+                .Where(r => r.Boundary.Outer.Encloses(outline, 1.0) && !r.Boundary.Holes.Any(h => h.Encloses(outline, 1.0)))
+                .OrderBy(r => r.Boundary.Outer.Area)
+                .FirstOrDefault();
+            if (room is not null)
+                islands.Add((room, step));
+        }
+
+        return islands;
+    }
+
+    /// <summary>A room's outline with outlines inside it cut out (only the outermost ones): slab steps, feet of raised floors.</summary>
+    private static FloorBoundary CutLoops(FloorBoundary room, IEnumerable<FloorLoop> loops)
+    {
+        List<FloorLoop> outlines = loops.ToList();
+        List<FloorLoop> outermost = outlines
+            .Where(o => !outlines.Any(other => !ReferenceEquals(other, o) && other.Encloses(o, 1.0)))
+            .Where(o => !room.Holes.Any(h => h.Encloses(o, 1.0)))
+            .ToList();
+        return outermost.Count == 0 ? room : new FloorBoundary(room.Outer, room.Holes.Concat(outermost).ToList());
+    }
+
+    /// <summary>The raised floors whose top lies inside a room's outline.</summary>
+    private static IEnumerable<RaisedFloorPlan> RaisedIn(FloorLoop roomOuter, IEnumerable<RaisedFloorPlan> raised) =>
+        raised.Where(r => roomOuter.Encloses(r.Top.Boundary.Outer, 1.0));
+
+    /// <summary>
+    /// The finishes of the slab steps inside rooms: each takes the label standing on it, or else
+    /// the finish of its room, at the level of the level marks on it, with its screed measured from
+    /// the step. Its comment is the room's with the label's text (or the step's id) after a dash.
+    /// A step whose room has no finish and that has no label of its own gets none.
+    /// </summary>
+    private static List<(RoomFinishAssignment Part, string? Comment)> PlanStepParts(
+        RoomFinishWork work, IReadOnlyList<(RoomOutline Room, SlabStepPlan Step)> islands,
+        IReadOnlyList<RoomFinishAssignment> rooms, IReadOnlyList<RoomFinishPlan> onIslands, List<FloorIssue> issues)
+    {
+        List<LevelMark> marks = RoomMarks(work);
+        var parts = new List<(RoomFinishAssignment Part, string? Comment)>();
+        foreach ((RoomOutline room, SlabStepPlan step) in islands)
+        {
+            var outline = new FloorBoundary(step.Step.Boundary.Outer);
+            RoomFinishAssignment? owner = rooms.FirstOrDefault(r => r.Room.Id == room.Id);
+            RoomFinishPlan? own = onIslands.FirstOrDefault(l => outline.Contains(l.Label.PositionMm, 1.0));
+            RoomFinishLabel? label = own?.Label ?? owner?.Finish.Label;
+            if (label is null)
+                continue;
+
+            string name = $"Slab step {step.Step.Id} in room {room.Id}";
+            double offset = FloorInterpreter.LevelOffset(
+                outline, name, marks, work.Interpretation.LevelDatumMm, label.Handle, outline.Outer.Centroid, issues);
+            FloorBuildUp buildUp = work.BuildUp.ForFinish(label.FinishThicknessMm, offset, step.Step.TopOffsetMm);
+            if (!buildUp.Fits)
+            {
+                issues.Add(FloorInterpreter.LoweredBelowSlab(name, label.Handle, outline.Outer.Centroid, buildUp));
+                continue;
+            }
+
+            issues.AddRange(work.BuildUp.ScreedWarnings(buildUp, name, label.Handle, outline.Outer.Centroid));
+            string roomName = owner?.RoomName is { Length: > 0 } n ? n : room.Name;
+            string partName = own is not null && own.Label.RoomName.Length > 0 ? own.Label.RoomName : step.Step.Id;
+            var part = new RoomFinishAssignment(
+                room with { Id = $"{room.Id}-{step.Step.Id}", Boundary = outline }, new RoomFinishPlan(label, buildUp), roomName);
+            parts.Add((part, FloorCreationRequestFactory.Comment(room.Number, roomName, partName)));
+        }
+
+        return parts;
     }
 
     /// <summary>The zones lying inside a room's outline (any depth).</summary>
@@ -277,12 +386,17 @@ public sealed class FloorImportModule : IImportModule
 
     /// <summary>
     /// The room's floor finishes for its <c>Floor Finish</c>: the codes of its own finish and of its
-    /// zones, largest area first, for example <c>LAMINATE / CARPET / MARBLE</c>.
+    /// zones, of the slab steps and of the raised floors in it, largest area first, for example <c>LAMINATE / CARPET / MARBLE</c>.
     /// </summary>
-    private static string FinishList(RoomFinishAssignment room, IReadOnlyList<FloorFinishPlan> zones)
+    private static string FinishList(
+        RoomFinishAssignment room, IReadOnlyList<FloorFinishPlan> zones, IReadOnlyList<RoomFinishAssignment> parts,
+        IReadOnlyList<RaisedFloorPlan> raised)
     {
         var areas = new List<(string Code, double Area)> { (room.Finish.Label.Code, room.Room.Boundary.Area) };
         areas.AddRange(ZonesIn(room.Room.Boundary.Outer, zones).Select(z => (z.Finish.Code, z.Finish.Boundary.Area)));
+        areas.AddRange(parts.Where(p => p.Room.Id.StartsWith(room.Room.Id + "-", StringComparison.Ordinal))
+            .Select(p => (p.Finish.Label.Code, p.Room.Boundary.Area)));
+        areas.AddRange(RaisedIn(room.Room.Boundary.Outer, raised).Select(r => (r.Top.Code, r.Top.Boundary.Area)));
         return string.Join(" / ", areas
             .GroupBy(a => a.Code, StringComparer.OrdinalIgnoreCase)
             .OrderByDescending(g => g.Sum(a => a.Area))
@@ -349,14 +463,103 @@ public sealed class FloorImportModule : IImportModule
         AddSection(sections, "Floor zone warnings", issues, ImportReportSeverity.Warning);
     }
 
+    /// <summary>
+    /// Creates the raised floors: the top finish at the level of its level marks over the top
+    /// outline, with the side cladding along its edges down to the finished floor of the room around
+    /// it, and the fill body under it (a concrete body is a slab step, made with the slabs). Each
+    /// gets the comment of the room it stands in.
+    /// </summary>
+    private void CreateRaised(
+        RoomFinishWork work, RoomPlacement? placement, IReadOnlyList<RoomFinishAssignment> assigned,
+        List<FloorCreationResult> results, List<ImportReportSection> sections)
+    {
+        IReadOnlyList<RaisedFloorPlan> raised = work.Interpretation.RaisedFloors;
+        if (raised.Count == 0)
+            return;
+
+        var issues = new List<FloorIssue>();
+        var planned = new List<(RaisedFloorPlan Plan, FloorBuildUp TopBuildUp, string? Comment, FloorEdgeCladding? Cladding)>();
+        var lines = new List<string>();
+        foreach (RaisedFloorPlan plan in raised)
+        {
+            FloorFinishModel top = plan.Top;
+            double slabOffset = plan.Step?.Step.TopOffsetMm ?? plan.LevelOffsetMm;
+            FloorBuildUp buildUp = work.BuildUp.ForFinish(top.FinishThicknessMm, plan.LevelOffsetMm, slabOffset);
+            if (!buildUp.Fits)
+            {
+                issues.Add(FloorInterpreter.LoweredBelowSlab($"Raised floor {plan.Name}", top.Handle, top.Boundary.Outer.Centroid, buildUp));
+                continue;
+            }
+
+            issues.AddRange(work.BuildUp.ScreedWarnings(buildUp, $"Raised floor {plan.Name}", top.Handle, top.Boundary.Outer.Centroid));
+
+            // The room around it: its comment, and the finished floor the side cladding stands on.
+            RoomOutline? room = placement?.Rooms
+                .Where(r => r.Boundary.Outer.Encloses(top.Boundary.Outer, 1.0))
+                .OrderBy(r => r.Boundary.Outer.Area)
+                .FirstOrDefault();
+            RoomFinishAssignment? owner = room is null ? null : assigned.FirstOrDefault(a => a.Room.Id == room.Id);
+            string roomName = owner?.RoomName is { Length: > 0 } n ? n : room?.Name ?? string.Empty;
+            string? comment = FloorCreationRequestFactory.Comment(room?.Number, roomName, plan.Name);
+            double floorAround = owner?.Finish.BuildUp.TopOffsetMm ?? work.BuildUp.FinishTopOffsetMm;
+
+            FloorEdgeCladding? cladding = null;
+            if (plan.Side is FloorFinishModel side)
+            {
+                double height = buildUp.TopOffsetMm - top.FinishThicknessMm - floorAround;
+                if (height > 1)
+                {
+                    cladding = new FloorEdgeCladding(
+                        side.Code, work.Factory.FinishTypeKey(side.Code), side.FinishThicknessMm,
+                        top.FinishThicknessMm, height, plan.OverhangMm, side.SourceLayer);
+                }
+            }
+
+            planned.Add((plan, buildUp, comment, cladding));
+            string body = plan.Step is not null
+                ? $"concrete {plan.Step.Step.Id} ({plan.Step.Step.SourceLayer})"
+                : plan.FillDrawn
+                    ? $"fill {plan.FillCode}"
+                    : $"fill {plan.FillCode}, worked out from the {(plan.Side is null ? "top" : "side cladding")} (none drawn)";
+            lines.Add(
+                $"{plan.Name}: top {top.Code} {top.FinishThicknessMm / 10.0:0.#} cm at {FormatLevel(work, plan.LevelOffsetMm)}" +
+                (cladding is null
+                    ? plan.Side is null ? ", no side cladding" : ", no room for a side cladding"
+                    : $", sides {cladding.Code} {cladding.ThicknessMm / 10.0:0.#} cm, {cladding.HeightMm / 10.0:0.#} cm high") +
+                $", overhang {plan.OverhangMm / 10.0:0.#} cm" +
+                (plan.MortarMm > 0.5 ? $", mortar {plan.MortarMm / 10.0:0.#} cm" : string.Empty) +
+                $"; body: {body}" + (comment is null ? "." : $" ({comment})."));
+        }
+
+        IReadOnlyList<FloorCreationRequest> requests = work.Factory.FromRaised(planned);
+        int existing = 0;
+        if (work.Existing is not null)
+        {
+            ExistingSplit<FloorCreationRequest> split = ExistingElementMatcher.Split(requests, r => r.Id, work.Existing.FindFloor);
+            existing = split.Existing.Count;
+            requests = split.New;
+        }
+
+        results.AddRange(_service.CreateFloors(requests));
+        lines.Insert(0, $"Raised floors: {planned.Count}" + (existing > 0 ? $" ({existing} floor(s) already in the model)." : "."));
+        sections.Add(new ImportReportSection("Raised floors", planned.Count, lines, ImportReportSeverity.Info));
+        AddSection(sections, "Raised floor warnings", issues, ImportReportSeverity.Warning);
+    }
+
+    /// <summary>A level offset as the level written in the drawing (<c>+0.20</c>), or in cm without marks.</summary>
+    private static string FormatLevel(RoomFinishWork work, double offsetMm) =>
+        work.Interpretation.LevelDatumMm is double datum
+            ? LevelMarkParser.Format(datum + offsetMm)
+            : $"{offsetMm / 10.0:+0.#;-0.#} cm";
+
     /// <summary>The name of a zone for its comment: its label's text, or its id.</summary>
     private static string ZoneLabel(FloorFinishModel zone) =>
         string.IsNullOrWhiteSpace(zone.ZoneName) ? zone.Id : zone.ZoneName!;
 
     /// <summary>
     /// Raises or lowers the rooms by the level marks standing in them (marks in drawn finishes belong
-    /// to those): the screed takes up the difference. A room lowered so far that its finish does not
-    /// fit above the slab gets no finish.
+    /// to those) and lays them on the slab step they lie on: the screed takes up the difference. A
+    /// room lowered so far that its finish does not fit above the slab gets no finish.
     /// </summary>
     private static List<RoomFinishAssignment> ApplyLevels(
         RoomFinishWork work, IReadOnlyList<RoomFinishAssignment> assignments, List<FloorIssue> issues)
@@ -369,27 +572,30 @@ public sealed class FloorImportModule : IImportModule
             string name = $"Room {assignment.Room.Id}";
             double offset = FloorInterpreter.LevelOffset(
                 assignment.Room.Boundary, name, marks, work.Interpretation.LevelDatumMm, label.Handle, label.PositionMm, issues);
-            if (offset == 0)
+            double slabOffset = SlabStepPlanner.OffsetUnder(
+                work.Interpretation.SlabSteps, assignment.Room.Boundary, out SlabStepPlan? across);
+            if (across is not null)
+            {
+                issues.Add(FloorIssue.Warning(
+                    FloorIssueCode.FinishAcrossSlabStep, label.Handle, label.PositionMm,
+                    $"{name} lies partly on slab step {across.Step.Id} and partly beside it; its screed is worked out " +
+                    "on the slab around the step. Draw the step outline along the room's walls."));
+            }
+
+            if (offset == 0 && slabOffset == 0 && assignment.Finish.BuildUp.SlabOffsetMm == 0)
             {
                 result.Add(assignment);
                 continue;
             }
 
-            FloorBuildUp buildUp = work.BuildUp.ForFinish(label.FinishThicknessMm, offset);
+            FloorBuildUp buildUp = work.BuildUp.ForFinish(label.FinishThicknessMm, offset, slabOffset);
             if (!buildUp.Fits)
             {
                 issues.Add(FloorInterpreter.LoweredBelowSlab(name, label.Handle, label.PositionMm, buildUp));
                 continue;
             }
 
-            if (work.BuildUp.IsScreedTooThin(buildUp))
-            {
-                issues.Add(FloorIssue.Warning(
-                    FloorIssueCode.ScreedTooThin, label.Handle, label.PositionMm,
-                    $"{name} is lowered by {-offset / 10.0:0.#} cm and leaves {buildUp.ScreedThicknessMm / 10.0:0.#} cm of screed, " +
-                    $"less than {work.BuildUp.MinScreedMm / 10.0:0.#} cm."));
-            }
-
+            issues.AddRange(work.BuildUp.ScreedWarnings(buildUp, name, label.Handle, label.PositionMm));
             result.Add(assignment with { Finish = assignment.Finish with { BuildUp = buildUp } });
         }
 
@@ -414,6 +620,8 @@ public sealed class FloorImportModule : IImportModule
 
         var areas = work.Interpretation.Finishes
             .Select(f => (Name: $"Finish {f.Finish.Id} ({f.Finish.SourceLayer})", f.Finish.Boundary, f.BuildUp))
+            .Concat(work.Interpretation.RaisedFloors.Select(r => (Name: $"Raised floor {r.Name}", r.Top.Boundary,
+                BuildUp: work.BuildUp.ForFinish(r.Top.FinishThicknessMm, r.LevelOffsetMm, r.Step?.Step.TopOffsetMm ?? r.LevelOffsetMm))))
             .Concat(rooms.Select(r => (Name: $"Room {r.Room.Id}" + (r.RoomName.Length > 0 ? $" ({r.RoomName})" : string.Empty),
                 r.Room.Boundary, r.Finish.BuildUp)))
             .ToList();
@@ -481,8 +689,10 @@ public sealed class FloorImportModule : IImportModule
                 continue;
             }
 
-            double offset = LevelAt(FinishAt(doorway.SwingPointMm) is not null ? doorway.SwingPointMm : doorway.OtherPointMm);
-            FloorBuildUp buildUp = work.BuildUp.ForFinish(finish.Value.ThicknessMm, offset);
+            Vector2 side = FinishAt(doorway.SwingPointMm) is not null ? doorway.SwingPointMm : doorway.OtherPointMm;
+            double offset = LevelAt(side);
+            FloorBuildUp buildUp = work.BuildUp.ForFinish(
+                finish.Value.ThicknessMm, offset, SlabStepPlanner.OffsetAt(work.Interpretation.SlabSteps, side));
             if (!buildUp.Fits)
             {
                 lines.Add($"{doorway.OpeningId}: the threshold finish {finish.Value.Code} is thicker than the build-up; no threshold.");
@@ -537,6 +747,18 @@ public sealed class FloorImportModule : IImportModule
         }
 
         return _read;
+    }
+
+    /// <summary>The summary section of the slab steps: each step, how far it drops, what gave the drop and its area.</summary>
+    private static IEnumerable<ImportReportSection> StepSection(IReadOnlyList<SlabStepPlan> steps, bool slabs)
+    {
+        if (steps.Count == 0 || !slabs)
+            yield break;
+
+        yield return new ImportReportSection("Slab steps", steps.Count, steps.Select(s =>
+            $"{s.Step.Id} in slab {s.Parent.Id} ({s.Step.SourceLayer}): {Math.Abs(s.DropMm) / 10.0:0.#} cm " +
+            $"{(s.DropMm < 0 ? "lower" : "higher")} ({s.Source}), {s.Step.Boundary.Area / 1e6:0.00} m².").ToList(),
+            ImportReportSeverity.Info);
     }
 
     /// <summary>The errors and warnings as summary sections, grouped by issue code with up to five DXF locations each.</summary>

@@ -8,7 +8,9 @@ namespace DxfToRevit.Core.Floors;
 /// <remarks>
 /// <list type="bullet">
 /// <item><description>Slabs that overlap each other, or finishes that overlap each other, are errors (both are left out).</description></item>
-/// <item><description>A finish thicker than the storey build-up is an error; a thin or missing screed is a warning.</description></item>
+/// <item><description>Nested finish outlines around a body (a raised slab step, a fill outline, another finish outline) are raised floors (<see cref="RaisedFloorPlanner"/>) and not overlaps; the labels on their tops are theirs.</description></item>
+/// <item><description>Holes of slabs with a level in them, and slabs of another layer drawn inside a slab, become slab steps (<see cref="SlabStepPlanner"/>); the screed of a finish on a step is measured from the step, and a finish lying partly on one is a warning.</description></item>
+/// <item><description>A finish thicker than the storey build-up is an error; a thin, missing or very thick screed is a warning.</description></item>
 /// <item><description>A finish that is not entirely on a slab of the drawing is a warning (not checked without slabs, as they may already be in the model).</description></item>
 /// <item><description>A finish that runs under a wall is a warning: walls stand on the slab and screed and finish are laid between them.</description></item>
 /// <item><description>A room label inside a drawn finish outline is a warning and not used: the drawn outline wins. A label's finish must fit into the build-up like a drawn one.</description></item>
@@ -53,7 +55,11 @@ public sealed class FloorInterpreter
 
         var issues = new List<FloorIssue>(read.Issues);
 
-        HashSet<int> overlappingSlabs = FindOverlaps(read.Slabs.Select(s => s.Boundary).ToList());
+        // A slab of another layer drawn inside a slab is a step of it, not an overlap.
+        Dictionary<int, int> parentOf = FindNestedSlabs(read.Slabs);
+        HashSet<int> overlappingSlabs = FindOverlaps(
+            read.Slabs.Select(s => s.Boundary).ToList(),
+            (i, j) => parentOf.GetValueOrDefault(i, -1) == j || parentOf.GetValueOrDefault(j, -1) == i);
         foreach (int i in overlappingSlabs.Order())
         {
             SlabModel slab = read.Slabs[i];
@@ -64,18 +70,55 @@ public sealed class FloorInterpreter
                 $"Slab {slab.Id} ({slab.SourceLayer}) overlaps another slab and was not imported."));
         }
 
-        List<SlabModel> slabs = read.Slabs.Where((_, i) => !overlappingSlabs.Contains(i)).ToList();
+        var nested = new Dictionary<string, SlabModel>(StringComparer.Ordinal);
+        List<SlabModel> slabs = new();
+        for (int i = 0; i < read.Slabs.Count; i++)
+        {
+            if (overlappingSlabs.Contains(i))
+                continue;
+            if (parentOf.TryGetValue(i, out int p) && !overlappingSlabs.Contains(p))
+            {
+                nested[read.Slabs[i].Handle] = read.Slabs[i];
+                continue;
+            }
+
+            SlabModel slab = read.Slabs[i];
+            List<SlabModel> inside = parentOf.Where(c => c.Value == i && !overlappingSlabs.Contains(c.Key))
+                .Select(c => read.Slabs[c.Key]).ToList();
+            slabs.Add(inside.Count == 0 ? slab : new SlabModel(slab.Id, slab.SourceLayer, slab.Handle,
+                new FloorBoundary(slab.Boundary.Outer, slab.Boundary.Holes.Concat(inside.Select(c => c.Boundary.Outer)).ToList()),
+                slab.ThicknessMm)
+            {
+                HoleHandles = slab.HoleHandles.Concat(inside.Select(c => c.Handle)).ToList(),
+                TopOffsetMm = slab.TopOffsetMm
+            });
+        }
 
         double? datum = LevelMarkPlanner.Datum(read.LevelMarks);
+        IReadOnlyList<SlabStepPlan> steps = SlabStepPlanner.Plan(slabs, read.SlabLevels, read.LevelMarks, datum, issues, ToleranceMm, nested);
+
+        // A raised step no thicker than its rise stands on the slab, which is not cut under it.
+        var standing = new HashSet<string>(
+            steps.Where(s => s.DropMm > 0 && s.Step.ThicknessMm <= s.DropMm + 1e-6).Select(s => s.Step.Handle),
+            StringComparer.Ordinal);
+        slabs = slabs.Select(s => WithoutHoles(s, standing)).ToList();
+        List<SlabModel> allSlabs = slabs.Concat(steps.Select(s => s.Step)).ToList();
         (IReadOnlyList<FloorFinishModel> zones, IReadOnlyList<RoomFinishLabel> roomLabels) =
             FloorZonePlanner.Plan(read.Zones, read.Labels, issues, ToleranceMm);
 
+        // Raised floors take their outlines (top, side cladding) and the labels standing on them, also
+        // those of a raised floor that could not be made: such a label never names the room around.
+        (IReadOnlyList<RaisedFloorPlan> raised, IReadOnlySet<FloorFinishModel> taken) = RaisedFloorPlanner.Plan(
+            read.Finishes, read.Fills, steps, read.Labels, read.LevelMarks, datum, issues, ToleranceMm);
+        List<FloorFinishModel> drawn = read.Finishes.Where(f => !taken.Contains(f)).ToList();
+        roomLabels = roomLabels.Where(l => !taken.Any(f => f.Boundary.Contains(l.PositionMm, ToleranceMm))).ToList();
+
         // Drawn finishes must not overlap each other or a zone; zones are nested by construction.
-        HashSet<int> overlappingFinishes = FindOverlaps(read.Finishes.Select(f => f.Boundary).ToList());
+        HashSet<int> overlappingFinishes = FindOverlaps(drawn.Select(f => f.Boundary).ToList());
         var overlappingZones = new HashSet<FloorFinishModel>();
-        for (int i = 0; i < read.Finishes.Count; i++)
+        for (int i = 0; i < drawn.Count; i++)
         {
-            foreach (FloorFinishModel zone in zones.Where(z => Overlap(z.Boundary, read.Finishes[i].Boundary)))
+            foreach (FloorFinishModel zone in zones.Where(z => Overlap(z.Boundary, drawn[i].Boundary)))
             {
                 overlappingFinishes.Add(i);
                 overlappingZones.Add(zone);
@@ -83,7 +126,7 @@ public sealed class FloorInterpreter
         }
 
         var finishes = new List<FloorFinishPlan>();
-        List<FloorFinishModel> all = read.Finishes.Concat(zones).ToList();
+        List<FloorFinishModel> all = drawn.Concat(zones).ToList();
         for (int i = 0; i < all.Count; i++)
         {
             FloorFinishModel finish = all[i];
@@ -101,7 +144,16 @@ public sealed class FloorInterpreter
             }
 
             double offset = LevelOffset(finish.Boundary, name, read.LevelMarks, datum, finish.Handle, location, issues);
-            FloorBuildUp buildUp = _buildUp.ForFinish(finish.FinishThicknessMm, offset);
+            double slabOffset = SlabStepPlanner.OffsetUnder(steps, finish.Boundary, out SlabStepPlan? across, ToleranceMm);
+            if (across is not null)
+            {
+                issues.Add(FloorIssue.Warning(
+                    FloorIssueCode.FinishAcrossSlabStep, finish.Handle, location,
+                    $"{name} lies partly on slab step {across.Step.Id} and partly beside it; its screed is worked out on the slab around the step. " +
+                    "Split it along the step outline."));
+            }
+
+            FloorBuildUp buildUp = _buildUp.ForFinish(finish.FinishThicknessMm, offset, slabOffset);
             if (!buildUp.Fits && offset < 0)
             {
                 issues.Add(LoweredBelowSlab(name, finish.Handle, location, buildUp));
@@ -117,15 +169,9 @@ public sealed class FloorInterpreter
                 continue;
             }
 
-            if (_buildUp.IsScreedTooThin(buildUp))
-            {
-                issues.Add(FloorIssue.Warning(
-                    FloorIssueCode.ScreedTooThin, finish.Handle, location,
-                    $"{name} leaves {Math.Max(0, buildUp.ScreedThicknessMm) / 10.0:0.#} cm of screed, " +
-                    $"less than {_buildUp.MinScreedMm / 10.0:0.#} cm."));
-            }
+            issues.AddRange(_buildUp.ScreedWarnings(buildUp, name, finish.Handle, location));
 
-            if (read.Slabs.Count > 0 && !IsOnSlabs(finish.Boundary, read.Slabs))
+            if (read.Slabs.Count > 0 && !IsOnSlabs(finish.Boundary, allSlabs))
             {
                 issues.Add(FloorIssue.Warning(
                     FloorIssueCode.FinishOutsideSlab, finish.Handle, location,
@@ -142,9 +188,12 @@ public sealed class FloorInterpreter
             finishes.Add(new FloorFinishPlan(finish, buildUp));
         }
 
-        return new FloorInterpretation(slabs, finishes, issues)
+        return new FloorInterpretation(allSlabs, finishes, issues)
         {
-            RoomFinishes = CheckLabels(read, roomLabels, issues),
+            RoomFinishes = CheckLabels(read, drawn, roomLabels, steps, allSlabs, datum, issues),
+            DrawnFinishes = drawn,
+            RaisedFloors = raised,
+            SlabSteps = steps,
             Separations = read.Separations,
             LevelMarks = read.LevelMarks,
             LevelDatumMm = datum
@@ -184,14 +233,16 @@ public sealed class FloorInterpreter
         FloorIssue.Error(
             FloorIssueCode.LoweredBelowSlab, handle, location,
             $"{name} is lowered by {-buildUp.LevelOffsetMm / 10.0:0.#} cm, which leaves " +
-            $"{Math.Max(0, buildUp.TopOffsetMm) / 10.0:0.#} cm above the slab for a {buildUp.FinishThicknessMm / 10.0:0.#} cm finish; " +
-            "lower the slab there (a sunken slab), it gets no finish.");
+            $"{Math.Max(0, buildUp.TopOffsetMm - buildUp.SlabOffsetMm) / 10.0:0.#} cm above the slab for a {buildUp.FinishThicknessMm / 10.0:0.#} cm finish; " +
+            "it gets no finish. Lower the slab there: draw the outline of the sunken part on the slab layer (a slab step).");
 
     /// <summary>
     /// Checks the room labels: a label inside a drawn finish outline is not used (the outline is),
     /// and its finish must fit into the build-up like a drawn one.
     /// </summary>
-    private List<RoomFinishPlan> CheckLabels(DxfFloorReadResult read, IReadOnlyList<RoomFinishLabel> labels, List<FloorIssue> issues)
+    private List<RoomFinishPlan> CheckLabels(
+        DxfFloorReadResult read, IReadOnlyList<FloorFinishModel> drawn, IReadOnlyList<RoomFinishLabel> labels, IReadOnlyList<SlabStepPlan> steps,
+        IReadOnlyList<SlabModel> slabs, double? datum, List<FloorIssue> issues)
     {
         var plans = new List<RoomFinishPlan>();
         foreach (RoomFinishLabel label in labels)
@@ -199,16 +250,25 @@ public sealed class FloorInterpreter
             Vector2 location = label.PositionMm;
             string name = $"Room label {label.Id} ({label.SourceLayer})";
 
-            FloorFinishModel? drawn = read.Finishes.FirstOrDefault(f => f.Boundary.Contains(location, ToleranceMm));
-            if (drawn is not null)
+            FloorFinishModel? inDrawn = drawn.FirstOrDefault(f => f.Boundary.Contains(location, ToleranceMm));
+            if (inDrawn is not null)
             {
                 issues.Add(FloorIssue.Warning(
                     FloorIssueCode.LabelInDrawnFinish, label.Handle, location,
-                    $"{name} stands in the drawn finish {drawn.Id} ({drawn.SourceLayer}); the drawn outline is used."));
+                    $"{name} stands in the drawn finish {inDrawn.Id} ({inDrawn.SourceLayer}); the drawn outline is used."));
                 continue;
             }
 
-            FloorBuildUp buildUp = _buildUp.ForFinish(label.FinishThicknessMm);
+            double slabOffset = SlabStepPlanner.OffsetAt(steps, location, ToleranceMm);
+            // On a step the label takes the level of the marks on the step; the room's marks are applied later.
+            SlabStepPlan? step = steps
+                .Where(s => s.Step.Boundary.Outer.Contains(location, ToleranceMm))
+                .OrderBy(s => s.Step.Boundary.Outer.Area)
+                .FirstOrDefault();
+            double levelOffset = step is null
+                ? 0
+                : LevelMarkPlanner.OffsetOf(LevelMarkPlanner.MarksIn(new FloorBoundary(step.Step.Boundary.Outer), read.LevelMarks, ToleranceMm), datum) ?? 0;
+            FloorBuildUp buildUp = _buildUp.ForFinish(label.FinishThicknessMm, levelOffset, slabOffset);
             if (!buildUp.Fits)
             {
                 issues.Add(FloorIssue.Error(
@@ -218,15 +278,11 @@ public sealed class FloorInterpreter
                 continue;
             }
 
-            if (_buildUp.IsScreedTooThin(buildUp))
-            {
-                issues.Add(FloorIssue.Warning(
-                    FloorIssueCode.ScreedTooThin, label.Handle, location,
-                    $"{name} leaves {Math.Max(0, buildUp.ScreedThicknessMm) / 10.0:0.#} cm of screed, " +
-                    $"less than {_buildUp.MinScreedMm / 10.0:0.#} cm."));
-            }
+            // On a slab step the room's level marks decide the screed; it is checked once the rooms are known.
+            if (slabOffset == 0)
+                issues.AddRange(_buildUp.ScreedWarnings(buildUp, name, label.Handle, location));
 
-            if (read.Slabs.Count > 0 && !read.Slabs.Any(s => s.Boundary.Contains(location, ToleranceMm)))
+            if (read.Slabs.Count > 0 && !slabs.Any(s => s.Boundary.Contains(location, ToleranceMm)))
             {
                 issues.Add(FloorIssue.Warning(
                     FloorIssueCode.FinishOutsideSlab, label.Handle, location,
@@ -243,15 +299,57 @@ public sealed class FloorInterpreter
     private bool IsOnSlabs(FloorBoundary finish, IReadOnlyList<SlabModel> slabs) =>
         finish.Outer.Points.All(p => slabs.Any(s => s.Boundary.Contains(p, ToleranceMm)));
 
+    /// <summary>
+    /// The slabs drawn inside a slab of another layer, on its solid part (not in a hole), by index,
+    /// with the index of the smallest such slab around each.
+    /// </summary>
+    private Dictionary<int, int> FindNestedSlabs(IReadOnlyList<SlabModel> slabs)
+    {
+        var parentOf = new Dictionary<int, int>();
+        for (int c = 0; c < slabs.Count; c++)
+        {
+            FloorLoop inner = slabs[c].Boundary.Outer;
+            int parent = Enumerable.Range(0, slabs.Count)
+                .Where(p => p != c &&
+                            !string.Equals(slabs[p].SourceLayer, slabs[c].SourceLayer, StringComparison.OrdinalIgnoreCase) &&
+                            slabs[p].Boundary.Outer.Encloses(inner, ToleranceMm) &&
+                            inner.Points.All(pt => slabs[p].Boundary.Contains(pt, ToleranceMm)))
+                .OrderBy(p => slabs[p].Boundary.Outer.Area)
+                .DefaultIfEmpty(-1)
+                .First();
+            if (parent >= 0)
+                parentOf[c] = parent;
+        }
+
+        return parentOf;
+    }
+
+    /// <summary>A slab without the holes whose handles are given (filled back in).</summary>
+    private static SlabModel WithoutHoles(SlabModel slab, IReadOnlySet<string> handles)
+    {
+        List<int> keep = Enumerable.Range(0, slab.Boundary.Holes.Count)
+            .Where(i => i >= slab.HoleHandles.Count || !handles.Contains(slab.HoleHandles[i]))
+            .ToList();
+        if (keep.Count == slab.Boundary.Holes.Count)
+            return slab;
+
+        return new SlabModel(slab.Id, slab.SourceLayer, slab.Handle,
+            new FloorBoundary(slab.Boundary.Outer, keep.Select(i => slab.Boundary.Holes[i]).ToList()), slab.ThicknessMm)
+        {
+            HoleHandles = keep.Where(i => i < slab.HoleHandles.Count).Select(i => slab.HoleHandles[i]).ToList(),
+            TopOffsetMm = slab.TopOffsetMm
+        };
+    }
+
     /// <summary>Indexes of the boundaries that overlap at least one other boundary.</summary>
-    private HashSet<int> FindOverlaps(IReadOnlyList<FloorBoundary> boundaries)
+    private HashSet<int> FindOverlaps(IReadOnlyList<FloorBoundary> boundaries, Func<int, int, bool>? allowed = null)
     {
         var result = new HashSet<int>();
         for (int i = 0; i < boundaries.Count; i++)
         {
             for (int j = i + 1; j < boundaries.Count; j++)
             {
-                if (Overlap(boundaries[i], boundaries[j]))
+                if (allowed?.Invoke(i, j) != true && Overlap(boundaries[i], boundaries[j]))
                 {
                     result.Add(i);
                     result.Add(j);

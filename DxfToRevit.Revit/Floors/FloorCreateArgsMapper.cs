@@ -30,7 +30,11 @@ public sealed class FloorCreateArgsMapper
             request.Type,
             FloorTypeNaming.LayerName(request.Type))
         {
-            Comment = request.Comment
+            Comment = request.Comment,
+            Cladding = request.EdgeCladding is FloorEdgeCladding c
+                ? new FloorEdgeCladdingArgs(c.Code, c.TemplateTypeKey, Ft(c.ThicknessMm), Ft(c.TopBelowFloorTopMm), Ft(c.HeightMm),
+                    Ft(c.InsetMm), c.ThicknessMm, c.HeightMm)
+                : null
         };
     }
 

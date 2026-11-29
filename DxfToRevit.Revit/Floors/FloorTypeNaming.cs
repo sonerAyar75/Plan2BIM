@@ -25,6 +25,9 @@ public static class FloorTypeNaming
     {
         ArgumentNullException.ThrowIfNull(type);
 
+        if (type.FillCode is not null)
+            return $"Fill {type.FillCode} {Mm(type.TotalThicknessMm)} mm";
+
         if (type.FinishCode is null)
             return $"Slab {Mm(type.TotalThicknessMm)} mm";
 

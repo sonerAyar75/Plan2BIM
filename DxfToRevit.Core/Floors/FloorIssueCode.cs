@@ -70,5 +70,35 @@ public enum FloorIssueCode
     ConflictingZoneLabels,
 
     /// <summary>A zone does not lie inside one room (warning; the room's finish is not cut around it).</summary>
-    ZoneOutsideRoom
+    ZoneOutsideRoom,
+
+    /// <summary>A slab step has slab levels of different values (error; it stays a hole of its slab).</summary>
+    ConflictingSlabLevels,
+
+    /// <summary>A hole of a slab has level marks or a slab level at the slab's own level (warning; it stays a hole).</summary>
+    SlabStepAtSlabLevel,
+
+    /// <summary>A slab level stands on a slab, not in an outline inside it (warning; it is not used).</summary>
+    SlabLevelOutsideStep,
+
+    /// <summary>A slab step is lowered or raised by more than the slab's thickness (warning; the two parts do not touch).</summary>
+    SlabStepDeeperThanSlab,
+
+    /// <summary>A finish lies partly on a slab step and partly beside it (warning; its screed follows the main slab).</summary>
+    FinishAcrossSlabStep,
+
+    /// <summary>The screed under a finish is thicker than the thickest screed (warning; a fill may be needed).</summary>
+    ScreedTooThick,
+
+    /// <summary>The outlines of a raised floor coincide and no label tells which is the top (warning; not made).</summary>
+    RaisedTopUnclear,
+
+    /// <summary>A raised floor has more than a top and one side cladding outline (warning; the extra one is ignored).</summary>
+    ExtraRaisedOutline,
+
+    /// <summary>A side cladding is drawn closer to the body than it is thick (warning; it reaches into the body).</summary>
+    SideCladdingIntoBody,
+
+    /// <summary>A raised floor has no level mark above the storey's on it (warning; it is not raised).</summary>
+    RaisedWithoutLevel
 }

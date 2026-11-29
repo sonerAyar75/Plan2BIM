@@ -64,7 +64,7 @@ reported (`InvalidLevelMark`) and ignored.
 | Storey datum | The level written most often (`LevelMarkPlanner.Datum`), the nearest to zero when tied: `±0.00` on the ground floor, `+3.50` on an upper floor. It is the finished floor of the storey, level + build-up |
 | Area | A mark belongs to the drawn finish it stands in, else to the room given a finish by its label |
 | Offset | Mark − datum: on a `+3.50` storey a `+3.80` area lies 30 cm higher |
-| Heights | The finish top moves by the offset; the slab stays at the level and the screed takes up the difference (`FloorBuildUp.LevelOffsetMm`, `TopOffsetMm`) |
+| Heights | The finish top moves by the offset; the slab stays at the level (unless a slab step lowers it, below) and the screed takes up the difference (`FloorBuildUp.LevelOffsetMm`, `TopOffsetMm`) |
 | Thresholds | At the level of the side whose finish they take |
 
 ```
@@ -77,8 +77,100 @@ reported (`InvalidLevelMark`) and ignored.
 An area with marks of different levels stays on the datum (`ConflictingLevelMarks`, warning); a
 mark in no finish area is reported (`LevelMarkOutsideFinishes`). An area lowered so far that its
 finish does not fit above the slab gets no finish (`LoweredBelowSlab`, error): the slab must be
-lowered there (a sunken slab), which is not done yet; a thin screed is a warning as usual. The
+lowered there with a slab step (below); a thin screed is a warning as usual, and so is a screed
+thicker than 15 cm (`ScreedTooThick`), which usually needs a lightweight fill. The
 summary lists the datum and the areas off it (*Level marks*).
+
+## Slab steps
+
+Where the finished floor drops more than the screed can take, or the slab must drop for pipes and
+waterproofing, the slab itself steps down. Draw the outline of the lowered part **inside the slab,
+on the slab's layer**, where the slab changes level (usually under a wall axis or a door). On the
+reader's rules it is a hole of the slab; `SlabStepPlanner` turns it into a **slab step** when a
+level stands in it:
+
+| In the outline | The slab drops | The screed |
+|----------------|----------------|------------|
+| a slab level: a text on the slab layer such as `-0.25` (`DxfFloorReadResult.SlabLevels`) | by that much against the slab around it | fills from the step to the finished floor of the level marks |
+| no slab level, but level marks (`FLOOR-LEVEL`) | as far as the lowest finished floor in it drops against the storey | keeps its usual thickness |
+| neither | nothing: it stays a hole (a shaft, a stair) | |
+
+```
+ ±0.00  ═══════════╗              storey: screed 7 − 1 = 6 cm
+ -0.02             ╚══════════    bath finished floor (level mark)
+                   ░░░░░░░░░░     screed and fill 7 − 2 + 25 − 1 = 29 cm
+ level  ─────────┐                slab top
+ -0.25           └──────────      slab step S001-1 (slab level on FLOOR-STRUCTURAL-15)
+```
+
+A wet area whose slab drops 25 cm while its finished floor is 2 cm lower gets a slab level; a
+terrace or a pit whose slab follows its finished floor needs only its level mark. The slab level
+is relative to the slab around the step, not to the storey datum.
+
+The step is cut from its slab (the hole stays) and becomes a slab of its own with the slab's layer
+and thickness and its drop as top offset (`SlabModel.TopOffsetMm`), numbered after its slab:
+`S001-1`, `S001-2`. Slabs of the same layer inside the outline are islands and stay at the level. A raised step
+no thicker than its rise stands on the slab, which is then not cut under it (a 20 cm base at
++0.20 sits on the floor slab); a lowered step, or a raised one thicker than its rise, replaces the
+slab under it.
+Finishes, room finishes and thresholds on a step measure their screed from it
+(`FloorBuildUp.SlabOffsetMm`, `SlabStepPlanner.OffsetUnder`, `OffsetAt`). The summary lists the
+steps (*Slab steps*) with their drop, what gave it and their area.
+
+Other texts on slab layers are notes and are ignored. Slab levels are read like level marks
+(`LevelMarkParser`), so `±` is only accepted before zero.
+
+A slab of **another slab layer** drawn inside a slab (a 20 cm platform on a 15 cm floor) is a
+step too: it is cut from the slab and keeps its own layer and thickness, at the slab's level when
+no level stands in it (a thicker part). A step lying **inside a room** (a platform, a pit) is cut
+from the room's finish: the step gets a finish of its own, from the label standing on it or else
+the room's, at the level of its level marks, with the comment `<room> - <label text>`. Whether a
+step touches its slab is checked against the step's thickness when it is raised and the slab's
+when it is lowered (`SlabStepDeeperThanSlab`).
+
+## Raised floors
+
+A raised floor (a sculpture base, a stage, a podium) is drawn by its finished faces. The rule:
+**every line is where a material ends, seen from outside; the thickness of its layer is measured
+back from that line**: down from a top, in from a side. `RaisedFloorPlanner` finds them among
+nested outlines; a finish outline with another finish outline, a raised slab step or a fill
+outline close inside it (within 10 cm) is a raised floor, not an overlap:
+
+| Outline, from outside in | Layer | Is |
+|--------------------------|-------|----|
+| Outermost | `FLOOR-FINISH-<code>-<cm>` | the top finish; the label on it names it and its level marks give its finished floor |
+| Next (optional) | `FLOOR-FINISH-<code>-<cm>` | the outer face of the side cladding; its thickness is measured inwards |
+| Innermost (optional) | `FLOOR-STRUCTURAL-<cm>` | a concrete body (a slab step, above) |
+| | `FLOOR-FILL-<code>` | a fill body of that material, for example `FLOOR-FILL-BRICK` |
+
+```
+   ┌══════════════════════┐   top: MARBLE-3 outline, finished floor +0.20 (level mark)
+   ║  screed              ║
+   ║░ body: concrete,    ░║   side cladding: MARBLE-2 outline, 2 cm thick, inwards
+   ║░ drawn fill or fill ░║   overhang: top outline to side cladding outline
+═══╝                      ╚═══ ±0.00 finished floor around
+```
+
+- When the top and the side cladding end on the same face, draw both outlines on top of each
+  other: the outline on the layer of the label is the top. Without a label the outermost one is
+  the top; coinciding outlines without one are reported (`RaisedTopUnclear`).
+- Without a body drawn, the body is a fill (`FILL`) from the slab up to the top's screed: the side
+  cladding's outline moved in by its thickness, or the top's outline without a side cladding. The
+  summary says so, so that nothing is made up silently.
+- A gap between the side cladding and the body is mortar (reported); a side cladding drawn closer
+  to the body than it is thick reaches into it (`SideCladdingIntoBody`, warning).
+- The top finish lies over the top outline at the level of its marks, with the usual screed; the
+  side cladding hangs from under the top down to the finished floor of the room around it; the
+  room's finish runs under the side cladding up to the body: the cladding stands on it.
+- A single finish outline with nothing inside it stays an ordinary finish, raised by its screed.
+  Lowered floors (pits) are not drawn this way yet.
+
+In Revit the top is a finish floor (comment `<room> - <label text>`), the fill body a floor of the
+type *Fill &lt;code&gt; &lt;mm&gt;* made from the slab template (not structural, so takeoffs keep concrete
+and fill apart), and the side cladding a **slab edge** along the top's outer edges with a
+rectangular profile family generated per size (*DxfToRevit Cladding 20 x 170 mm ...*) and the
+finish material of the cladding's code (`RevitSlabEdgeCladding`). Should the cladding appear on
+the outer side of the edge, *Flip* on the slab edge turns it.
 
 ## Layer names
 
@@ -190,6 +282,7 @@ The *Floors* page switches thresholds off or gives them one fixed finish (see *S
 | two slabs overlap, or two finishes overlap | `Overlapping`, error, both left out |
 | finish thicker than the build-up | `FinishThickerThanBuildUp`, error |
 | screed thinner than the minimum (3 cm) or none | `ScreedTooThin`, warning |
+| screed thicker than 15 cm | `ScreedTooThick`, warning (a fill may be needed) |
 | finish not entirely on a slab of the drawing | `FinishOutsideSlab`, warning (not checked when the drawing has no slabs) |
 | finish reaching more than 5 mm into a wall footprint | `FinishUnderWall`, warning |
 | room label inside a drawn finish outline, or in a room that has one | `LabelInDrawnFinish`, warning, the drawn outline is used |
@@ -204,6 +297,15 @@ The *Floors* page switches thresholds off or gives them one fixed finish (see *S
 | zone without a label | `ZoneWithoutLabel`, warning, keeps the finish around it |
 | zone with labels of different finishes | `ConflictingZoneLabels`, error, keeps the finish around it |
 | zone not inside one room | `ZoneOutsideRoom`, warning, the room is not cut |
+| slab step with slab levels of different values | `ConflictingSlabLevels`, error, stays a hole |
+| hole with a level at the level of its slab | `SlabStepAtSlabLevel`, warning, stays a hole |
+| slab level on a slab, not in an outline inside it | `SlabLevelOutsideStep`, warning, not used |
+| slab step lower or higher than the slab is thick | `SlabStepDeeperThanSlab`, warning (the parts do not touch) |
+| finish or room partly on a slab step | `FinishAcrossSlabStep`, warning, measured from the main slab |
+| raised floor with coinciding outlines and no label | `RaisedTopUnclear`, warning, not made |
+| raised floor with more than a top and one side cladding | `ExtraRaisedOutline`, warning, the extra one ignored |
+| side cladding drawn closer to the body than it is thick | `SideCladdingIntoBody`, warning |
+| raised floor without a level mark above the storey's | `RaisedWithoutLevel`, warning, not raised |
 
 The finish of a room label is checked like a drawn one (thicker than the build-up, thin screed,
 not on a slab). The checks of the rooms need the rooms of the model (`RoomFinishMatcher`).
@@ -273,6 +375,8 @@ with their DXF locations.
 | Models | `SlabModel`, `FloorFinishModel`, `RoomFinishLabel`, `RoomSeparationLine` |
 | Heights | `FloorBuildUpCalculator`, `FloorBuildUp` |
 | Level marks | `LevelMark`, `LevelMarkParser`, `LevelMarkPlanner` |
+| Slab steps | `SlabStepPlanner`, `SlabStepPlan` |
+| Raised floors | `RaisedFloorPlanner`, `RaisedFloorPlan`, `FloorFillOutline`, `FloorEdgeCladding`, `RevitSlabEdgeCladding` |
 | Floor zones | `FloorZoneOutline`, `FloorZonePlanner` |
 | Checks | `FloorInterpreter`, `FloorInterpretation`, `FloorFinishPlan`, `RoomFinishPlan`, `FloorIssue`, `FloorIssueCode`, `FloorIssueSeverity` |
 | Thresholds | `ThresholdPlanner`, `ThresholdModel` |

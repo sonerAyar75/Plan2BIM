@@ -76,4 +76,7 @@ public sealed class FloorCreationRequest
     /// example <c>103 Bedroom</c>, so that takeoffs can be grouped by room; <c>null</c> for none.
     /// </summary>
     public string? Comment { get; init; }
+
+    /// <summary>Cladding along the floor's outer edges (the side cladding of a raised floor); <c>null</c> for none.</summary>
+    public FloorEdgeCladding? EdgeCladding { get; init; }
 }

@@ -34,9 +34,10 @@ dotnet run --project scripts/SampleGenerator -- Samples/SampleRooms.dxf
 
 `Samples/DxfToRevit-Template.dxf` is the drawing template for users, drawn by hand in AutoCAD:
 every layer the add-in reads, the four blocks, a legend on `NOTES`, and a small flat drawn by the
-rules, with a bedroom bordered on `FLOOR-ZONE`. `TemplateTests` checks the layers, the block
-attributes and that the flat reads without errors; `FloorZoneTests` checks its zones. After
-editing it in AutoCAD, save it back as DXF and run the tests.
+rules, with a bedroom bordered on `FLOOR-ZONE`, a bathroom and two marble-clad bases.
+`TemplateTests` checks the layers, the block attributes, that the flat reads without errors and
+the bases (`RaisedFloorTests` covers the rule); `FloorZoneTests` checks its zones.
+After editing it in AutoCAD, save it back as DXF and run the tests.
 
 ## What is covered
 

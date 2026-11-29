@@ -8,7 +8,8 @@ namespace DxfToRevit.Revit.Floors;
 /// <summary>
 /// Creates the floor of a request: the outline and its holes as curve loops (arcs kept), the type
 /// of <see cref="RevitFloorTypeResolver"/>, on its level with the top at the requested offset.
-/// Slabs are structural floors, finishes are not.
+/// Slabs are structural floors, finishes are not. A floor with an edge cladding (the top of a
+/// raised floor) gets a slab edge along its outer top edges (<see cref="RevitSlabEdgeCladding"/>).
 /// </summary>
 internal sealed class RevitFloorWriter
 {
@@ -16,6 +17,7 @@ internal sealed class RevitFloorWriter
     private readonly FloorCreateArgsMapper _mapper;
     private readonly RevitLevelResolver _levels;
     private readonly RevitFloorTypeResolver _types;
+    private readonly RevitSlabEdgeCladding _cladding;
 
     /// <summary>Creates the writer.</summary>
     /// <param name="document">Project document.</param>
@@ -28,6 +30,7 @@ internal sealed class RevitFloorWriter
         _mapper = mapper;
         _levels = levels;
         _types = types;
+        _cladding = new RevitSlabEdgeCladding(document);
     }
 
     /// <summary>Creates the floor of a request.</summary>
@@ -48,6 +51,16 @@ internal sealed class RevitFloorWriter
             if (type is null)
                 return FloorCreationResult.Fail(request.Id, typeError ?? "Floor type not resolved.");
 
+            // The side cladding's type loads a profile family, so it is made before the floor.
+            string? claddingNote = null;
+            SlabEdgeType? claddingType = null;
+            if (args.Cladding is FloorEdgeCladdingArgs cladding)
+            {
+                claddingType = _cladding.Resolve(cladding, out string? claddingError);
+                if (claddingType is null)
+                    claddingNote = claddingError ?? "Side cladding not made.";
+            }
+
             var loops = new List<CurveLoop> { Loop(args.Outer, level.Elevation) };
             loops.AddRange(args.Holes.Select(h => Loop(h, level.Elevation)));
 
@@ -66,6 +79,11 @@ internal sealed class RevitFloorWriter
                 if (comments is null || comments.IsReadOnly || !comments.Set(args.Comment))
                     note = "Comments could not be set.";
             }
+
+            if (claddingType is not null)
+                claddingNote = _cladding.Add(floor, claddingType);
+            if (claddingNote is not null)
+                note = note is null ? claddingNote : $"{note} {claddingNote}";
 
             tx.Commit();
             return new FloorCreationResult(request.Id, true, floor.Id.Value.ToString(), note);

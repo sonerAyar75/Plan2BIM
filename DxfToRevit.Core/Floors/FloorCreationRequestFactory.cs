@@ -4,7 +4,8 @@ namespace DxfToRevit.Core.Floors;
 
 /// <summary>
 /// Turns the slabs and finishes that passed the checks into creation requests: the slab top at
-/// the level, the finish top at level + build-up (the finished floor) plus the level offset of its level mark, and the type of each floor (slab thickness, or
+/// the level (a slab step below or above it by its drop), the finish top at level + build-up (the
+/// finished floor) plus the level offset of its level mark, and the type of each floor (slab thickness, or
 /// finish and screed with the template type of its code).
 /// </summary>
 public sealed class FloorCreationRequestFactory
@@ -37,7 +38,7 @@ public sealed class FloorCreationRequestFactory
             requests.Add(new FloorCreationRequest(
                 slab.Id, FloorLayerKind.Slab, slab.Boundary,
                 FloorTypeProperties.Slab(_options.SlabTypeKey, slab.ThicknessMm),
-                _session.BaseLevelName, _buildUp.SlabTopOffsetMm, slab.SourceLayer, slab.Handle));
+                _session.BaseLevelName, _buildUp.SlabTopOffsetMm + slab.TopOffsetMm, slab.SourceLayer, slab.Handle));
         }
 
         requests.AddRange(interpretation.Finishes.Where(p => !p.Finish.IsZone).Select(p => Finish(p, null)));
@@ -107,6 +108,67 @@ public sealed class FloorCreationRequestFactory
     }
 
     /// <summary>
+    /// The finish requests of the parts of rooms on slab steps (a platform, a pit): like room
+    /// finishes, with the part's own id (<c>RF-&lt;room id&gt;-&lt;step id&gt;</c>) and comment.
+    /// </summary>
+    /// <param name="parts">Parts as room assignments whose room is the part, with their comments.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="parts"/> is <c>null</c>.</exception>
+    public IReadOnlyList<FloorCreationRequest> FromRoomParts(IEnumerable<(RoomFinishAssignment Part, string? Comment)> parts)
+    {
+        ArgumentNullException.ThrowIfNull(parts);
+        return parts.Select(p =>
+        {
+            RoomFinishLabel label = p.Part.Finish.Label;
+            return new FloorCreationRequest(
+                RoomFinishId(p.Part.Room.Id), FloorLayerKind.Finish, p.Part.Room.Boundary,
+                FloorTypeProperties.Finish(_options.FinishTypeMap.Resolve(label.Code), label.Code, p.Part.Finish.BuildUp),
+                _session.BaseLevelName, p.Part.Finish.BuildUp.TopOffsetMm, label.SourceLayer, label.Handle)
+            {
+                Comment = p.Comment
+            };
+        }).ToList();
+    }
+
+    /// <summary>
+    /// The requests of raised floors: the top finish over the top outline (id of the top outline),
+    /// with the side cladding along its edges, and a fill body from the slab up to the top's screed
+    /// (<c>FL-&lt;top id&gt;</c>) unless the body is a concrete slab step, which is a slab request.
+    /// </summary>
+    /// <param name="raised">Raised floors with their top build-up, comment and cladding.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="raised"/> is <c>null</c>.</exception>
+    public IReadOnlyList<FloorCreationRequest> FromRaised(
+        IEnumerable<(RaisedFloorPlan Plan, FloorBuildUp TopBuildUp, string? Comment, FloorEdgeCladding? Cladding)> raised)
+    {
+        ArgumentNullException.ThrowIfNull(raised);
+        var requests = new List<FloorCreationRequest>();
+        foreach ((RaisedFloorPlan plan, FloorBuildUp buildUp, string? comment, FloorEdgeCladding? cladding) in raised)
+        {
+            FloorFinishModel top = plan.Top;
+            requests.Add(new FloorCreationRequest(
+                top.Id, FloorLayerKind.Finish, new FloorBoundary(top.Boundary.Outer),
+                FloorTypeProperties.Finish(_options.FinishTypeMap.Resolve(top.Code), top.Code, buildUp),
+                _session.BaseLevelName, buildUp.TopOffsetMm, top.SourceLayer, top.Handle)
+            {
+                Comment = comment,
+                EdgeCladding = cladding
+            });
+
+            if (plan.FillCode is not null && buildUp.SlabOffsetMm > 0)
+            {
+                requests.Add(new FloorCreationRequest(
+                    $"FL-{top.Id}", FloorLayerKind.Finish, new FloorBoundary(plan.BodyOutline),
+                    FloorTypeProperties.Fill(_options.SlabTypeKey, plan.FillCode, buildUp.SlabOffsetMm),
+                    _session.BaseLevelName, _buildUp.SlabTopOffsetMm + buildUp.SlabOffsetMm, "fill", plan.FillHandle)
+                {
+                    Comment = comment
+                });
+            }
+        }
+
+        return requests;
+    }
+
+    /// <summary>
     /// The threshold requests of doorways: the doorway at the finished floor, with a threshold
     /// type of the finish's code (<see cref="FloorTypeProperties.Threshold"/>). Ids are
     /// <c>TH-&lt;opening id&gt;</c>.
@@ -122,6 +184,10 @@ public sealed class FloorCreationRequestFactory
             FloorTypeProperties.Threshold(_options.FinishTypeMap.Resolve(t.Code), t.Code, t.BuildUp),
             _session.BaseLevelName, t.BuildUp.TopOffsetMm, "threshold", t.Doorway.Handle)).ToList();
     }
+
+    /// <summary>The template floor type key of a finish code (the finish type map), for the material of a side cladding.</summary>
+    /// <param name="code">Finish code.</param>
+    public string? FinishTypeKey(string code) => _options.FinishTypeMap.Resolve(code);
 
     /// <summary>Request id of the finish of a room.</summary>
     /// <param name="roomId">Host identifier of the room.</param>

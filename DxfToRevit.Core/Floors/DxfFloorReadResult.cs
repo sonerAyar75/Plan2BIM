@@ -20,4 +20,13 @@ public sealed record class DxfFloorReadResult(
 
     /// <summary>Outlines on the zone layers: parts of rooms with a finish of their own, given by their labels.</summary>
     public IReadOnlyList<FloorZoneOutline> Zones { get; init; } = Array.Empty<FloorZoneOutline>();
+
+    /// <summary>
+    /// Levels written on slab layers: how far the slab drops (or rises) in the outline each one
+    /// stands in, relative to the slab around it (see <see cref="SlabStepPlanner"/>).
+    /// </summary>
+    public IReadOnlyList<LevelMark> SlabLevels { get; init; } = Array.Empty<LevelMark>();
+
+    /// <summary>Outlines on the fill layers: bodies of raised floors built on the slab (see <see cref="RaisedFloorPlanner"/>).</summary>
+    public IReadOnlyList<FloorFillOutline> Fills { get; init; } = Array.Empty<FloorFillOutline>();
 }
