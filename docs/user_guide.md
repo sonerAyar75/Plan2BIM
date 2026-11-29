@@ -134,6 +134,18 @@ overhangs by 2 cm, or right on top of the top's outline when it does not. Inside
 example `FLOOR-FILL-BRICK`), or nothing, and a fill is made 2 cm in from the cladding. The side
 cladding becomes a slab edge in Revit; the summary lists the raised floors under *Raised floors*.
 
+A **shower falling to its drain** is drawn on `FLOOR-SLOPE`: the shower's outline, the drain's
+outline inside it (a circle for a point drain), and if you like the lines from the shower's corners
+to the drain's corners. Put a level mark in the drain (`-0.01`); the shower's edges take the
+bathroom's level, or a level mark in the shower outside the drain. The shower becomes a floor of
+its own with the bathroom's finish (or a label in it) and a screed that thins towards the drain;
+the summary lists the slopes under *Sloped floors* and warns below 1 % or above 3 %.
+
+**Keep 5 mm off the walls.** A shower, a zone, a base or a slab step inside a room is cut out of
+the room's finish as a hole, and Revit refuses a floor whose hole touches its outline. So draw
+such an outline at least 5 mm inside the wall faces, also where it runs along a wall: a shower
+between three walls is drawn 5 mm in from each of them.
+
 - The model follows the order of the site: slab, walls on the slab, then screed and finish
   between the walls. The storey level is the **top of the slab**; the finished floor lies the
   *storey build-up* (default 7 cm) above it. The screed fills the build-up under each finish

@@ -32,4 +32,7 @@ public sealed record class FloorInterpretation(
 
     /// <summary>Raised floors (<see cref="RaisedFloorPlanner"/>): a top, a side cladding and a body each.</summary>
     public IReadOnlyList<RaisedFloorPlan> RaisedFloors { get; init; } = Array.Empty<RaisedFloorPlan>();
+
+    /// <summary>Sloped areas (<see cref="FloorSlopePlanner"/>): showers falling to a drain, each a floor of its own.</summary>
+    public IReadOnlyList<FloorSlopePlan> Slopes { get; init; } = Array.Empty<FloorSlopePlan>();
 }

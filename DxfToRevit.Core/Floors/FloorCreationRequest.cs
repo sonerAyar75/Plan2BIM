@@ -79,4 +79,7 @@ public sealed class FloorCreationRequest
 
     /// <summary>Cladding along the floor's outer edges (the side cladding of a raised floor); <c>null</c> for none.</summary>
     public FloorEdgeCladding? EdgeCladding { get; init; }
+
+    /// <summary>Shape of a sloped floor (low points and creases); <c>null</c> for a flat floor.</summary>
+    public FloorShape? Shape { get; init; }
 }

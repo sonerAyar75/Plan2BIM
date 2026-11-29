@@ -29,4 +29,10 @@ public sealed record class DxfFloorReadResult(
 
     /// <summary>Outlines on the fill layers: bodies of raised floors built on the slab (see <see cref="RaisedFloorPlanner"/>).</summary>
     public IReadOnlyList<FloorFillOutline> Fills { get; init; } = Array.Empty<FloorFillOutline>();
+
+    /// <summary>Closed outlines on the slope layers: sloped areas and their drains (see <see cref="FloorSlopePlanner"/>).</summary>
+    public IReadOnlyList<FloorSlopeOutline> Slopes { get; init; } = Array.Empty<FloorSlopeOutline>();
+
+    /// <summary>Lines on the slope layers: creases of the sloped areas.</summary>
+    public IReadOnlyList<FloorSlopeLine> SlopeLines { get; init; } = Array.Empty<FloorSlopeLine>();
 }

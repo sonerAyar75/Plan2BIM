@@ -26,4 +26,7 @@ public sealed record class FloorCreateArgs(
 
     /// <summary>Cladding along the floor's outer edges (a slab edge); <c>null</c> for none.</summary>
     public FloorEdgeCladdingArgs? Cladding { get; init; }
+
+    /// <summary>Shape of a sloped floor (a shower); <c>null</c> for a flat floor.</summary>
+    public FloorShapeArgs? Shape { get; init; }
 }

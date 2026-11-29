@@ -82,10 +82,11 @@ public sealed class RoomFinishMatcher
 
             if (roomLabels.Select(p => (p.Label.Code, p.Label.FinishThicknessMm)).Distinct().Count() > 1)
             {
-                string finishes = string.Join(", ", roomLabels.Select(p => p.Label.SourceLayer).Distinct(StringComparer.OrdinalIgnoreCase));
+                string finishes = string.Join(", ", roomLabels.Select(p =>
+                    $"\"{p.Label.RoomName}\" on {p.Label.SourceLayer} at ({p.Label.PositionMm.X:F0}, {p.Label.PositionMm.Y:F0})"));
                 issues.Add(FloorIssue.Error(
                     FloorIssueCode.ConflictingLabels, roomLabels[0].Label.Handle, location,
-                    $"Room {room.Id} has labels of different finishes ({finishes}) and gets no finish."));
+                    $"Room {room.Id} has labels of different finishes ({finishes}) and gets no finish; keep one, or draw the other part on FLOOR-ZONE."));
                 continue;
             }
 

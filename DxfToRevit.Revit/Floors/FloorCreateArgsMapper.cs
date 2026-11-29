@@ -34,6 +34,12 @@ public sealed class FloorCreateArgsMapper
             Cladding = request.EdgeCladding is FloorEdgeCladding c
                 ? new FloorEdgeCladdingArgs(c.Code, c.TemplateTypeKey, Ft(c.ThicknessMm), Ft(c.TopBelowFloorTopMm), Ft(c.HeightMm),
                     Ft(c.InsetMm), c.ThicknessMm, c.HeightMm)
+                : null,
+            Shape = request.Shape is FloorShape s
+                ? new FloorShapeArgs(
+                    s.LowPoints.Select(p => (Ft(p.X), Ft(p.Y))).ToList(),
+                    Ft(s.FallMm),
+                    s.SplitLines.Select(l => ((Ft(l.From.X), Ft(l.From.Y)), (Ft(l.To.X), Ft(l.To.Y)))).ToList())
                 : null
         };
     }

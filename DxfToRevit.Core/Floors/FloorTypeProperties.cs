@@ -46,6 +46,13 @@ public sealed class FloorTypeProperties
     /// <summary>Material of a fill body of a raised floor (<c>BRICK</c>, <c>FILL</c>); <c>null</c> for other floors.</summary>
     public string? FillCode { get; private init; }
 
+    /// <summary>Whether the screed is variable, so that the floor's top can slope (a shower); see <see cref="FloorShape"/>.</summary>
+    public bool IsSloped { get; private init; }
+
+    /// <summary>The same type with a variable screed, for a sloped floor.</summary>
+    public FloorTypeProperties Sloped() =>
+        new(TemplateTypeKey, Layers, FinishCode) { IsThreshold = IsThreshold, FillCode = FillCode, IsSloped = true };
+
     /// <summary>The type of a threshold: a finish type of its own (see <see cref="IsThreshold"/>).</summary>
     /// <param name="templateTypeKey">Host type to make it from, or <c>null</c>.</param>
     /// <param name="finishCode">Finish code.</param>

@@ -100,5 +100,29 @@ public enum FloorIssueCode
     SideCladdingIntoBody,
 
     /// <summary>A raised floor has no level mark above the storey's on it (warning; it is not raised).</summary>
-    RaisedWithoutLevel
+    RaisedWithoutLevel,
+
+    /// <summary>A sloped area has no drain inside it (warning; it stays flat).</summary>
+    SlopeWithoutDrain,
+
+    /// <summary>A sloped area has more than one drain (warning; the extra ones are ignored).</summary>
+    ExtraDrain,
+
+    /// <summary>A drain has no level mark, or marks of different levels (warning; the area stays flat).</summary>
+    DrainWithoutLevel,
+
+    /// <summary>A line in a sloped area does not run from a corner to the drain (warning; ignored).</summary>
+    SlopeLineNotConnected,
+
+    /// <summary>The creases of a sloped area cross each other (error; the area stays flat).</summary>
+    SlopeLinesCross,
+
+    /// <summary>A drain does not lie below the edges of its area (warning; the area stays flat).</summary>
+    SlopeNotDown,
+
+    /// <summary>A slope is gentler than 1 % or steeper than 3 % (warning).</summary>
+    SlopeOutOfRange,
+
+    /// <summary>A sloped area has no label and no room finish around it (warning; it gets no floor).</summary>
+    SlopeWithoutFinish
 }

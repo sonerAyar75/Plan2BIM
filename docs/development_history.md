@@ -702,6 +702,13 @@ so that the cladding stands on the finished floor (first the cladding stood on t
 finish stopped at its face, leaving nothing under it). The side cladding is a slab edge with a generated profile
 (`RevitSlabEdgeCladding`); its side and offsets are still to be checked in Revit.
 
+Step 10, sloped floors: the bathroom's shower was drawn with loose lines on `FLOOR-ZONE`. A slope
+is geometry, not a material, so it got its own layer, `FLOOR-SLOPE`: the area's outline, the
+drain's outline (or a circle) inside it and optional creases; the level marks give the drain's
+and the edges' levels as everywhere else. The shower is a floor of its own with a variable screed
+whose top is shaped in Revit (`FloorSlopePlanner`, `FloorShape`, `RevitFloorWriter`), the same
+machinery ramps will use.
+
 ---
 
 # Part 3 - Class reference by need

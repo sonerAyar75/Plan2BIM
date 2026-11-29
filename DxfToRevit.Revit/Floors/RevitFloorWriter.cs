@@ -9,7 +9,8 @@ namespace DxfToRevit.Revit.Floors;
 /// Creates the floor of a request: the outline and its holes as curve loops (arcs kept), the type
 /// of <see cref="RevitFloorTypeResolver"/>, on its level with the top at the requested offset.
 /// Slabs are structural floors, finishes are not. A floor with an edge cladding (the top of a
-/// raised floor) gets a slab edge along its outer top edges (<see cref="RevitSlabEdgeCladding"/>).
+/// raised floor) gets a slab edge along its outer top edges (<see cref="RevitSlabEdgeCladding"/>); a
+/// sloped floor (a shower) is shaped: its drain points lower, creased to the corners.
 /// </summary>
 internal sealed class RevitFloorWriter
 {
@@ -80,6 +81,9 @@ internal sealed class RevitFloorWriter
                     note = "Comments could not be set.";
             }
 
+            if (args.Shape is FloorShapeArgs shape && ShapeFloor(floor, shape, level.Elevation + args.TopOffsetFeet) is string shapeNote)
+                note = note is null ? shapeNote : $"{note} {shapeNote}";
+
             if (claddingType is not null)
                 claddingNote = _cladding.Add(floor, claddingType);
             if (claddingNote is not null)
@@ -92,6 +96,50 @@ internal sealed class RevitFloorWriter
         {
             // An uncommitted change is rolled back when it is disposed.
             return FloorCreationResult.Fail(request.Id, ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Shapes a sloped floor: adds the drain's points lower by the fall and the creases between the
+    /// outline's corners and them. Call it inside the floor's change scope, after the floor is made.
+    /// </summary>
+    /// <returns>Why the shape could not be made; <c>null</c> when it was.</returns>
+    private string? ShapeFloor(Floor floor, FloorShapeArgs shape, double elevationFeet)
+    {
+        try
+        {
+            _document.Regenerate();
+            SlabShapeEditor editor = floor.GetSlabShapeEditor();
+            if (!editor.IsEnabled)
+                editor.Enable();
+
+            IList<SlabShapeVertex> low = editor.AddPoints(shape.LowPoints.Select(p => new XYZ(p.X, p.Y, elevationFeet)).ToList());
+            foreach (SlabShapeVertex vertex in low)
+                editor.ModifySubElement(vertex, -shape.FallFeet);
+
+            SlabShapeVertex? Nearest((double X, double Y) p) =>
+                editor.SlabShapeVertices.Cast<SlabShapeVertex>()
+                    .OrderBy(v => Math.Pow(v.Position.X - p.X, 2) + Math.Pow(v.Position.Y - p.Y, 2))
+                    .FirstOrDefault(v => Math.Abs(v.Position.X - p.X) < 0.01 && Math.Abs(v.Position.Y - p.Y) < 0.01);
+
+            int missing = 0;
+            foreach (((double X, double Y) from, (double X, double Y) to) in shape.SplitLines)
+            {
+                SlabShapeVertex? a = Nearest(from), b = Nearest(to);
+                if (a is null || b is null)
+                {
+                    missing++;
+                    continue;
+                }
+
+                editor.AddSplitLine(a, b);
+            }
+
+            return missing == 0 ? null : $"Slope: {missing} crease(s) could not be drawn; check the shape in Revit.";
+        }
+        catch (Exception ex)
+        {
+            return $"Slope not made: {ex.Message}";
         }
     }
 

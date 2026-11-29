@@ -113,6 +113,10 @@ public sealed class FloorInterpreter
         List<FloorFinishModel> drawn = read.Finishes.Where(f => !taken.Contains(f)).ToList();
         roomLabels = roomLabels.Where(l => !taken.Any(f => f.Boundary.Contains(l.PositionMm, ToleranceMm))).ToList();
 
+        // Sloped areas (showers) take the labels standing in them.
+        IReadOnlyList<FloorSlopePlan> slopes = FloorSlopePlanner.Plan(read.Slopes, read.SlopeLines, read.Labels, read.LevelMarks, datum, issues, ToleranceMm);
+        roomLabels = roomLabels.Where(l => !slopes.Any(s => s.Area.Loop.Contains(l.PositionMm, ToleranceMm))).ToList();
+
         // Drawn finishes must not overlap each other or a zone; zones are nested by construction.
         HashSet<int> overlappingFinishes = FindOverlaps(drawn.Select(f => f.Boundary).ToList());
         var overlappingZones = new HashSet<FloorFinishModel>();
@@ -193,6 +197,7 @@ public sealed class FloorInterpreter
             RoomFinishes = CheckLabels(read, drawn, roomLabels, steps, allSlabs, datum, issues),
             DrawnFinishes = drawn,
             RaisedFloors = raised,
+            Slopes = slopes,
             SlabSteps = steps,
             Separations = read.Separations,
             LevelMarks = read.LevelMarks,

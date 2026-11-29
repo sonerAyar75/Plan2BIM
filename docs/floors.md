@@ -172,6 +172,31 @@ rectangular profile family generated per size (*DxfToRevit Cladding 20 x 170 mm 
 finish material of the cladding's code (`RevitSlabEdgeCladding`). Should the cladding appear on
 the outer side of the edge, *Flip* on the slab edge turns it.
 
+## Sloped floors
+
+A shower falls to its drain. It is drawn on its own layer, `FLOOR-SLOPE` (`DxfFloorReader.SlopeLayers`),
+because a slope is geometry, not a material (`FloorSlopePlanner`):
+
+| On `FLOOR-SLOPE` | Is |
+|------------------|----|
+| a closed outline | the sloped area; its edges are its highest line |
+| a closed outline inside it | a linear drain |
+| a circle inside it | a point drain (its centre) |
+| lines from the area's corners to the drain's (optional) | creases; without them each corner falls to the nearest drain point |
+
+The drain's level is the level mark in it (`-0.01`); the edges' is the level mark in the area
+outside the drain, or the room's level without one. The area is cut from the room's finish and
+becomes a floor of its own, its finish from the label in it or the room's, comment
+`<room> - <label text>` (or `- Slope`), id `SL-<handle>`. Its type has a **variable screed**
+(*... sloped*): the top is shaped (Revit's *Shape Editing*): the drain's points lie lower by the
+fall, creased to the corners and along a linear drain, and the bottom stays flat.
+
+Checks: a slope gentler than 1 % or steeper than 3 % along a crease (`SlopeOutOfRange`), a screed
+at the drain thinner than the minimum (`ScreedTooThin`), no drain (`SlopeWithoutDrain`), a drain
+without a level (`DrainWithoutLevel`) or not below the edges (`SlopeNotDown`), crossing creases
+(`SlopeLinesCross`), lines that join no corner to the drain (`SlopeLineNotConnected`). The summary
+lists the areas (*Sloped floors*) with their levels, slopes and screed at the edges and the drain.
+
 ## Layer names
 
 `FloorLayerRule` reads the layer names:
@@ -306,6 +331,11 @@ The *Floors* page switches thresholds off or gives them one fixed finish (see *S
 | raised floor with more than a top and one side cladding | `ExtraRaisedOutline`, warning, the extra one ignored |
 | side cladding drawn closer to the body than it is thick | `SideCladdingIntoBody`, warning |
 | raised floor without a level mark above the storey's | `RaisedWithoutLevel`, warning, not raised |
+| sloped area without a drain, or a drain without a level or not below the edges | `SlopeWithoutDrain`, `DrainWithoutLevel`, `SlopeNotDown`, warning, stays flat |
+| sloped area with more than one drain | `ExtraDrain`, warning, the extra ones ignored |
+| creases crossing, or a line joining no corner to the drain | `SlopeLinesCross`, error, flat; `SlopeLineNotConnected`, warning |
+| slope gentler than 1 % or steeper than 3 % | `SlopeOutOfRange`, warning |
+| sloped area without a label or a room finish | `SlopeWithoutFinish`, warning, no floor |
 
 The finish of a room label is checked like a drawn one (thicker than the build-up, thin screed,
 not on a slab). The checks of the rooms need the rooms of the model (`RoomFinishMatcher`).
@@ -313,7 +343,10 @@ not on a slab). The checks of the rooms need the rooms of the model (`RoomFinish
 Floors that only touch along an edge (neighbouring rooms) do not overlap. A vertex repeated in a
 row is dropped before these checks.
 
-Known limits: a hole is recognised only on the layer of its floor, so a shaft through slab and
+Known limits: a sloped area, zone, raised floor or step that touches the outline of the room it is
+cut from makes a hole touching that outline, which Revit refuses; draw it at least 5 mm inside the
+wall faces (cutting the room's outline instead is not done yet); a hole is recognised only on
+the layer of its floor, so a shaft through slab and
 finish is drawn on both layers; whether a finish lies on a slab is checked at the finish vertices,
 so a finish covering a slab hole is not reported; outlines inside blocks and xrefs are not read.
 
@@ -377,6 +410,7 @@ with their DXF locations.
 | Level marks | `LevelMark`, `LevelMarkParser`, `LevelMarkPlanner` |
 | Slab steps | `SlabStepPlanner`, `SlabStepPlan` |
 | Raised floors | `RaisedFloorPlanner`, `RaisedFloorPlan`, `FloorFillOutline`, `FloorEdgeCladding`, `RevitSlabEdgeCladding` |
+| Sloped floors | `FloorSlopePlanner`, `FloorSlopePlan`, `FloorSlopeOutline`, `FloorSlopeLine`, `FloorShape`, `FloorShapeArgs` |
 | Floor zones | `FloorZoneOutline`, `FloorZonePlanner` |
 | Checks | `FloorInterpreter`, `FloorInterpretation`, `FloorFinishPlan`, `RoomFinishPlan`, `FloorIssue`, `FloorIssueCode`, `FloorIssueSeverity` |
 | Thresholds | `ThresholdPlanner`, `ThresholdModel` |

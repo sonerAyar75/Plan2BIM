@@ -132,7 +132,7 @@ public sealed class FloorImportModule : IImportModule
                 options.UseRoomLabels);
             later = (options.UseRoomLabels ? interpretation.RoomFinishes.Count : 0) + doorways.Count +
                     interpretation.Finishes.Count(f => f.Finish.IsZone) +
-                    interpretation.RaisedFloors.Sum(r => r.FillCode is null ? 1 : 2);
+                    interpretation.RaisedFloors.Sum(r => r.FillCode is null ? 1 : 2) + interpretation.Slopes.Count;
         }
 
         if (!context.SkipExisting)
@@ -168,7 +168,7 @@ public sealed class FloorImportModule : IImportModule
             List<FloorFinishPlan> zones = _roomWork.Interpretation.Finishes.Where(f => f.Finish.IsZone).ToList();
 
             // The rooms are placed for the room labels and to name the room of each zone.
-            RoomPlacement? placement = _rooms is not null && _roomWork.UseRoomLabels && (labels > 0 || zones.Count > 0 || _roomWork.Interpretation.RaisedFloors.Count > 0)
+            RoomPlacement? placement = _rooms is not null && _roomWork.UseRoomLabels && (labels > 0 || zones.Count > 0 || _roomWork.Interpretation.RaisedFloors.Count > 0 || _roomWork.Interpretation.Slopes.Count > 0)
                 ? _rooms.PlaceRooms(_roomWork.LevelName, _roomWork.Interpretation.Separations)
                 : null;
             (IReadOnlyList<RoomFinishAssignment> rooms, IReadOnlyList<RoomFinishAssignment> parts) = labels > 0 && _roomWork.UseRoomLabels
@@ -176,6 +176,7 @@ public sealed class FloorImportModule : IImportModule
                 : (Array.Empty<RoomFinishAssignment>(), Array.Empty<RoomFinishAssignment>());
             CreateZones(_roomWork, zones, placement, rooms, results, sections);
             CreateRaised(_roomWork, placement, rooms, results, sections);
+            CreateSlopes(_roomWork, placement, rooms, results, sections);
             if (labels > 0 && !_roomWork.UseRoomLabels)
             {
                 sections.Add(new ImportReportSection("Room finishes", 0,
@@ -226,7 +227,8 @@ public sealed class FloorImportModule : IImportModule
                     Boundary = CutLoops(
                         CutZones(a.Room.Boundary, zones),
                         islands.Where(i => i.Room.Id == a.Room.Id).Select(i => i.Step.Step.Boundary.Outer)
-                            .Concat(RaisedIn(a.Room.Boundary.Outer, work.Interpretation.RaisedFloors).Select(r => r.FootOutline)))
+                            .Concat(RaisedIn(a.Room.Boundary.Outer, work.Interpretation.RaisedFloors).Select(r => r.FootOutline))
+                            .Concat(work.Interpretation.Slopes.Select(s => s.Area.Loop).Where(l => a.Room.Boundary.Outer.Encloses(l, 1.0))))
                 }
             })
             .ToList();
@@ -260,7 +262,7 @@ public sealed class FloorImportModule : IImportModule
                 continue;
 
             string? note = _rooms.DescribeRoom(assignment.Room.Id, new RoomDescription(
-                assignment.RoomName, FinishList(assignment, zones, madeParts, work.Interpretation.RaisedFloors)));
+                assignment.RoomName, FinishList(assignment, zones, madeParts, work.Interpretation.RaisedFloors, work.Interpretation.Slopes)));
             if (note is not null)
                 notes.Add($"Room {assignment.Room.Id}: {note}");
         }
@@ -390,13 +392,15 @@ public sealed class FloorImportModule : IImportModule
     /// </summary>
     private static string FinishList(
         RoomFinishAssignment room, IReadOnlyList<FloorFinishPlan> zones, IReadOnlyList<RoomFinishAssignment> parts,
-        IReadOnlyList<RaisedFloorPlan> raised)
+        IReadOnlyList<RaisedFloorPlan> raised, IReadOnlyList<FloorSlopePlan> slopes)
     {
         var areas = new List<(string Code, double Area)> { (room.Finish.Label.Code, room.Room.Boundary.Area) };
         areas.AddRange(ZonesIn(room.Room.Boundary.Outer, zones).Select(z => (z.Finish.Code, z.Finish.Boundary.Area)));
         areas.AddRange(parts.Where(p => p.Room.Id.StartsWith(room.Room.Id + "-", StringComparison.Ordinal))
             .Select(p => (p.Finish.Label.Code, p.Room.Boundary.Area)));
         areas.AddRange(RaisedIn(room.Room.Boundary.Outer, raised).Select(r => (r.Top.Code, r.Top.Boundary.Area)));
+        areas.AddRange(slopes.Where(s => s.Label is not null && room.Room.Boundary.Outer.Encloses(s.Area.Loop, 1.0))
+            .Select(s => (s.Label!.Code, s.Area.Loop.Area)));
         return string.Join(" / ", areas
             .GroupBy(a => a.Code, StringComparer.OrdinalIgnoreCase)
             .OrderByDescending(g => g.Sum(a => a.Area))
@@ -546,6 +550,100 @@ public sealed class FloorImportModule : IImportModule
         AddSection(sections, "Raised floor warnings", issues, ImportReportSeverity.Warning);
     }
 
+    /// <summary>
+    /// Creates the sloped areas (showers): each a finish floor of its own, from the label in it or
+    /// the room's finish, its edges at their level mark (or the room's level) and its top falling to
+    /// the drain's level along its creases, the screed taking up the fall.
+    /// </summary>
+    private void CreateSlopes(
+        RoomFinishWork work, RoomPlacement? placement, IReadOnlyList<RoomFinishAssignment> assigned,
+        List<FloorCreationResult> results, List<ImportReportSection> sections)
+    {
+        IReadOnlyList<FloorSlopePlan> slopes = work.Interpretation.Slopes;
+        if (slopes.Count == 0)
+            return;
+
+        var issues = new List<FloorIssue>();
+        var planned = new List<(FloorSlopePlan Plan, RoomFinishLabel Label, FloorBuildUp BuildUp, double FallMm, string? Comment)>();
+        var lines = new List<string>();
+        foreach (FloorSlopePlan plan in slopes)
+        {
+            FloorLoop area = plan.Area.Loop;
+            Vector2 at = area.Centroid;
+            RoomOutline? room = placement?.Rooms
+                .Where(r => r.Boundary.Outer.Encloses(area, 1.0))
+                .OrderBy(r => r.Boundary.Outer.Area)
+                .FirstOrDefault();
+            RoomFinishAssignment? owner = room is null ? null : assigned.FirstOrDefault(a => a.Room.Id == room.Id);
+            RoomFinishLabel? label = plan.Label ?? owner?.Finish.Label;
+            if (label is null)
+            {
+                issues.Add(FloorIssue.Warning(FloorIssueCode.SlopeWithoutFinish, plan.Area.Handle, at,
+                    $"Sloped area {plan.Area.Handle} has no label and no room finish around it; put a label on a finish layer in it."));
+                continue;
+            }
+
+            string name = $"Sloped area {plan.Name}";
+            double edge = plan.EdgeOffsetMm ?? owner?.Finish.BuildUp.LevelOffsetMm ?? 0;
+            double fall = edge - plan.DrainOffsetMm;
+            if (fall <= 0)
+            {
+                issues.Add(FloorIssue.Warning(FloorIssueCode.SlopeNotDown, plan.Drain.Handle, at,
+                    $"The drain of {name} ({LevelMarkParser.Format((work.Interpretation.LevelDatumMm ?? 0) + plan.DrainOffsetMm)}) " +
+                    "does not lie below its edges; it stays flat."));
+                continue;
+            }
+
+            double slabOffset = SlabStepPlanner.OffsetUnder(work.Interpretation.SlabSteps, new FloorBoundary(area), out _);
+            FloorBuildUp buildUp = work.BuildUp.ForFinish(label.FinishThicknessMm, edge, slabOffset);
+            if (!buildUp.Fits)
+            {
+                issues.Add(FloorInterpreter.LoweredBelowSlab(name, plan.Area.Handle, at, buildUp));
+                continue;
+            }
+
+            issues.AddRange(work.BuildUp.ScreedWarnings(buildUp, name, plan.Area.Handle, at));
+            double atDrain = buildUp.ScreedThicknessMm - fall;
+            if (atDrain < work.BuildUp.MinScreedMm - 1e-6)
+            {
+                issues.Add(FloorIssue.Warning(FloorIssueCode.ScreedTooThin, plan.Drain.Handle, plan.Drain.Loop.Centroid,
+                    $"{name} leaves {Math.Max(0, atDrain) / 10.0:0.#} cm of screed at its drain, less than {work.BuildUp.MinScreedMm / 10.0:0.#} cm."));
+                if (atDrain < 0)
+                    continue;
+            }
+
+            IReadOnlyList<double> percent = plan.SlopesPercent(fall);
+            if (percent.Min() < 1 - 1e-6 || percent.Max() > 3 + 1e-6)
+            {
+                issues.Add(FloorIssue.Warning(FloorIssueCode.SlopeOutOfRange, plan.Area.Handle, at,
+                    $"{name} falls {percent.Min():0.#}–{percent.Max():0.#} %; showers usually fall 1–2 % (gentler drains slowly, steeper is slippery)."));
+            }
+
+            string roomName = owner?.RoomName is { Length: > 0 } n ? n : room?.Name ?? string.Empty;
+            string? comment = FloorCreationRequestFactory.Comment(room?.Number, roomName, plan.Name);
+            planned.Add((plan, label, buildUp, fall, comment));
+            double datum = work.Interpretation.LevelDatumMm ?? 0;
+            lines.Add(
+                $"{plan.Name}: {label.Code} {label.FinishThicknessMm / 10.0:0.#} cm, edges {LevelMarkParser.Format(datum + edge)}, " +
+                $"drain {LevelMarkParser.Format(datum + plan.DrainOffsetMm)}, slope {percent.Min():0.#}–{percent.Max():0.#} %, " +
+                $"screed {buildUp.ScreedThicknessMm / 10.0:0.#} → {atDrain / 10.0:0.#} cm" + (comment is null ? "." : $" ({comment})."));
+        }
+
+        IReadOnlyList<FloorCreationRequest> requests = work.Factory.FromSlopes(planned);
+        int existing = 0;
+        if (work.Existing is not null)
+        {
+            ExistingSplit<FloorCreationRequest> split = ExistingElementMatcher.Split(requests, r => r.Id, work.Existing.FindFloor);
+            existing = split.Existing.Count;
+            requests = split.New;
+        }
+
+        results.AddRange(_service.CreateFloors(requests));
+        lines.Insert(0, $"Sloped areas: {planned.Count}" + (existing > 0 ? $" ({existing} already in the model)." : "."));
+        sections.Add(new ImportReportSection("Sloped floors", planned.Count, lines, ImportReportSeverity.Info));
+        AddSection(sections, "Sloped floor warnings", issues, ImportReportSeverity.Warning);
+    }
+
     /// <summary>A level offset as the level written in the drawing (<c>+0.20</c>), or in cm without marks.</summary>
     private static string FormatLevel(RoomFinishWork work, double offsetMm) =>
         work.Interpretation.LevelDatumMm is double datum
@@ -602,10 +700,11 @@ public sealed class FloorImportModule : IImportModule
         return result;
     }
 
-    /// <summary>The level marks that do not stand in a drawn finish: those are for the rooms.</summary>
+    /// <summary>The level marks that do not stand in a drawn finish or a sloped area: those are for the rooms.</summary>
     private static List<LevelMark> RoomMarks(RoomFinishWork work) =>
         work.Interpretation.LevelMarks
-            .Where(m => !work.DrawnFinishes.Any(f => f.Boundary.Contains(m.PositionMm, 1.0)))
+            .Where(m => !work.DrawnFinishes.Any(f => f.Boundary.Contains(m.PositionMm, 1.0)) &&
+                        !work.Interpretation.Slopes.Any(s => s.Area.Loop.Contains(m.PositionMm, 1.0)))
             .ToList();
 
     /// <summary>

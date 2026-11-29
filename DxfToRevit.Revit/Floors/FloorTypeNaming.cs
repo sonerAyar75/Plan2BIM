@@ -35,6 +35,7 @@ public static class FloorTypeNaming
         double screed = type.ThicknessOf(FloorTypeLayerRole.Screed);
         if (screed > 0)
             name = $"{name} + screed {Mm(screed)} mm";
+        name = type.IsSloped ? $"{name} sloped" : name;
         return type.IsThreshold ? $"Threshold {name}" : name;
     }
 

@@ -169,6 +169,35 @@ public sealed class FloorCreationRequestFactory
     }
 
     /// <summary>
+    /// The requests of sloped areas (showers): a finish floor over the area's outline, its top at
+    /// the edges' level, with a variable screed and the shape falling to the drain. Ids are
+    /// <c>SL-&lt;handle of the area's outline&gt;</c>.
+    /// </summary>
+    /// <param name="slopes">Sloped areas with their finish label, build-up at the edges, fall and comment.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="slopes"/> is <c>null</c>.</exception>
+    public IReadOnlyList<FloorCreationRequest> FromSlopes(
+        IEnumerable<(FloorSlopePlan Plan, RoomFinishLabel Label, FloorBuildUp BuildUp, double FallMm, string? Comment)> slopes)
+    {
+        ArgumentNullException.ThrowIfNull(slopes);
+        return slopes.Select(s =>
+        {
+            var splitLines = new List<(netDxf.Vector2 From, netDxf.Vector2 To)>(s.Plan.Creases);
+            IReadOnlyList<netDxf.Vector2> low = s.Plan.DrainPoints;
+            if (low.Count > 1)
+                splitLines.AddRange(low.Select((p, i) => (p, low[(i + 1) % low.Count])));
+
+            return new FloorCreationRequest(
+                $"SL-{s.Plan.Area.Handle}", FloorLayerKind.Finish, new FloorBoundary(s.Plan.Area.Loop),
+                FloorTypeProperties.Finish(_options.FinishTypeMap.Resolve(s.Label.Code), s.Label.Code, s.BuildUp).Sloped(),
+                _session.BaseLevelName, s.BuildUp.TopOffsetMm, s.Plan.Area.SourceLayer, s.Plan.Area.Handle)
+            {
+                Comment = s.Comment,
+                Shape = new FloorShape(low, s.FallMm, splitLines)
+            };
+        }).ToList();
+    }
+
+    /// <summary>
     /// The threshold requests of doorways: the doorway at the finished floor, with a threshold
     /// type of the finish's code (<see cref="FloorTypeProperties.Threshold"/>). Ids are
     /// <c>TH-&lt;opening id&gt;</c>.
