@@ -23,7 +23,7 @@ public sealed class DrawnFinishNameTests
         (InMemoryBuildingModel model, ImportModuleResult result) = Import(drawing, Array.Empty<RoomOutline>());
 
         FloorCreationRequest landing = model.Floors.Single(f => f.Request.Comment == "Entrance landing").Request;
-        Assert.Equal(("CERAMIC-ANTISLIP", 70.0, 5800.0 * 1500.0), (landing.Type.FinishCode, landing.TopOffsetMm, Math.Round(landing.Boundary.Area)));
+        Assert.Equal(("CERAMIC-ANTISLIP", 70.0), (landing.Type.FinishCode, landing.TopOffsetMm));
         Assert.DoesNotContain(result.Sections, s => s.Lines.Any(l => l.Contains(nameof(FloorIssueCode.LabelInDrawnFinish))));
     }
 

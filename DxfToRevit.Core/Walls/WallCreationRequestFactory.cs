@@ -81,7 +81,14 @@ public sealed class WallCreationRequestFactory
             string id = WallIdForIndex(index++);
             if (solid.CenterLine.IsDegenerate)
                 continue;
-            list.Add(CreateRequest(id, solid.CenterLine, solid.ThicknessMm));
+            WallCreationRequest request = CreateRequest(id, solid.CenterLine, solid.ThicknessMm);
+            list.Add(solid.CenterArc is null
+                ? request
+                : new WallCreationRequest(request.Id, request.StartMm, request.EndMm, request.Type, request.Placement)
+                {
+                    ArcMidMm = solid.CenterArc.Mid,
+                    CenterArc = solid.CenterArc
+                });
         }
 
         return list;

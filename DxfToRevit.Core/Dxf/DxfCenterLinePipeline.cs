@@ -46,6 +46,9 @@ public sealed class DxfCenterLinePipeline
     private readonly OpeningRegionFilter _openingRegionFilter;
     private readonly OpeningInterpreter _openingInterpreter;
     private readonly UnmarkedGapReporter _unmarkedGapReporter;
+    private readonly WallLayerRule _wallLayerRule;
+    private readonly CurvedWallFinder _curvedWallFinder;
+    private readonly DxfGeometryReader _curveReader = new();
 
     /// <summary>Summary and products of one pipeline run.</summary>
     public sealed class Result
@@ -94,6 +97,12 @@ public sealed class DxfCenterLinePipeline
 
         /// <summary>Opening errors (not created) and warnings, including unmarked wall gaps.</summary>
         public IReadOnlyList<OpeningIssue> OpeningIssues { get; init; } = Array.Empty<OpeningIssue>();
+
+        /// <summary>Number of curved walls (arc pairs on the wall layers; a full circle counts twice).</summary>
+        public int CurvedWallCount { get; init; }
+
+        /// <summary>Arcs and circles on wall layers left without a pair, as messages; they make no wall.</summary>
+        public IReadOnlyList<string> UnpairedArcs { get; init; } = Array.Empty<string>();
     }
 
     /// <summary>Creates the pipeline with default collaborators (when there is no composition root).</summary>
@@ -124,7 +133,8 @@ public sealed class DxfCenterLinePipeline
             new DxfReader(),
             new DxfColumnReader((layerRules ?? LayerRules.Default).Columns),
             new DxfSimulationWriter(),
-            new DxfOpeningReader(openingDefinitions ?? throw new ArgumentNullException(nameof(openingDefinitions))))
+            new DxfOpeningReader(openingDefinitions ?? throw new ArgumentNullException(nameof(openingDefinitions))),
+            wallLayerRule: (layerRules ?? LayerRules.Default).Walls)
     {
     }
 
@@ -143,6 +153,7 @@ public sealed class DxfCenterLinePipeline
     /// <param name="openingRegionFilter">Removes jamb lines inside markers; default when <c>null</c>.</param>
     /// <param name="openingInterpreter">Attaches markers to walls; default when <c>null</c>.</param>
     /// <param name="unmarkedGapReporter">Reports unmarked wall gaps; default when <c>null</c>.</param>
+    /// <param name="wallLayerRule">Wall layer rule for the arcs, circles and polylines of the wall layers; the default rule when <c>null</c>.</param>
     /// <exception cref="ArgumentNullException">A required collaborator is <c>null</c>.</exception>
     public DxfCenterLinePipeline(
         DxfLineImportService importService,
@@ -158,12 +169,15 @@ public sealed class DxfCenterLinePipeline
         DxfOpeningReader? openingReader = null,
         OpeningRegionFilter? openingRegionFilter = null,
         OpeningInterpreter? openingInterpreter = null,
-        UnmarkedGapReporter? unmarkedGapReporter = null)
+        UnmarkedGapReporter? unmarkedGapReporter = null,
+        WallLayerRule? wallLayerRule = null)
     {
         _openingReader = openingReader ?? new DxfOpeningReader();
         _openingRegionFilter = openingRegionFilter ?? new OpeningRegionFilter();
         _openingInterpreter = openingInterpreter ?? new OpeningInterpreter();
         _unmarkedGapReporter = unmarkedGapReporter ?? new UnmarkedGapReporter();
+        _wallLayerRule = wallLayerRule ?? LayerRules.Default.Walls;
+        _curvedWallFinder = new CurvedWallFinder(_wallLayerRule);
         _importService = importService ?? throw new ArgumentNullException(nameof(importService));
         _pairFinder = pairFinder ?? throw new ArgumentNullException(nameof(pairFinder));
         _wallManager = wallManager ?? throw new ArgumentNullException(nameof(wallManager));
@@ -231,7 +245,12 @@ public sealed class DxfCenterLinePipeline
         // The DXF is loaded once; lines, columns and the simulation output share the same document.
         DxfDocument document = _dxfReader.Read(inputPath);
 
-        IReadOnlyList<ClassifiedDxfLine> classifiedLines = _importService.Import(document);
+        // Lines, and on the wall layers the straight segments of polylines; arcs and circles there are curved walls.
+        (IReadOnlyList<DxfLineModel> polylineLines, IReadOnlyList<DxfArcModel> arcs) = _curveReader.ReadCurves(document, _wallLayerRule.IsWallLayer);
+        IReadOnlyList<ClassifiedDxfLine> classifiedLines = _importService.Import(document)
+            .Concat(new DxfLineClassificationService(new DxfLineClassifier(_wallLayerRule)).Classify(polylineLines))
+            .ToList();
+        IReadOnlyList<CurvedWall> curvedWalls = _curvedWallFinder.Find(arcs, out IReadOnlyList<string> unpairedArcs);
         int wallCount = classifiedLines.Count(l => l.IsWallLayer);
 
         // Opening markers: jamb lines inside them are ignored and the wall runs through them.
@@ -263,9 +282,16 @@ public sealed class DxfCenterLinePipeline
 
         var merged = mergedWithThickness.Select(m => m.Segment).ToList();
         var mergedThicknesses = mergedWithThickness.Select(m => m.ThicknessMm).ToList();
-        IReadOnlyList<WallSolid2D> wallSolids = _footprintBuilder.BuildMany(merged, mergedThicknesses);
+        IReadOnlyList<WallSolid2D> straightSolids = _footprintBuilder.BuildMany(merged, mergedThicknesses);
+        IReadOnlyList<WallSolid2D> wallSolids = straightSolids
+            .Concat(curvedWalls.Select(c => WallSolid2D.FromArc(c.CenterArc, c.ThicknessMm)))
+            .ToList();
 
-        OpeningInterpretation openings = _openingInterpreter.Interpret(markers, wallSolids);
+        // Doors and windows are matched to straight walls only (curved walls take openings in a later step).
+        OpeningInterpretation openings = _openingInterpreter.Interpret(markers, straightSolids);
+
+        // A gap where a straight wall turns into a curved one is no opening.
+        openGaps = openGaps.Where(g => !curvedWalls.Any(c => TouchesEnd(g, c))).ToList();
         var openingIssues = markerResult.Issues
             .Concat(openings.Issues)
             .Concat(_unmarkedGapReporter.Report(openGaps, walls, columns))
@@ -293,8 +319,18 @@ public sealed class DxfCenterLinePipeline
             Columns = columns,
             OpeningMarkerCount = markers.Count,
             Openings = openings.Openings,
-            OpeningIssues = openingIssues
+            OpeningIssues = openingIssues,
+            CurvedWallCount = curvedWalls.Count,
+            UnpairedArcs = unpairedArcs
         });
+    }
+
+    /// <summary>Whether a gap between straight walls ends where a curved wall ends (within its thickness).</summary>
+    private static bool TouchesEnd(LineSegment2D gap, CurvedWall wall)
+    {
+        double reach = wall.ThicknessMm + GeometryTolerance.PointDistanceMm;
+        return new[] { wall.CenterArc.Start, wall.CenterArc.End }
+            .Any(e => Vector2.Distance(e, gap.Start) <= reach || Vector2.Distance(e, gap.End) <= reach);
     }
 
     /// <summary>

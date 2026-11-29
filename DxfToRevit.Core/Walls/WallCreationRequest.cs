@@ -95,9 +95,18 @@ public sealed class WallCreationRequest
     /// <summary>Unconnected height in millimetres (from <see cref="Placement"/>).</summary>
     public double? HeightMm => Placement.HeightMm;
 
-    /// <summary>Centerline as a segment.</summary>
+    /// <summary>
+    /// A point half way along the centre line arc of a curved wall (with <see cref="StartMm"/> and
+    /// <see cref="EndMm"/> it gives the arc); <c>null</c> for a straight wall.
+    /// </summary>
+    public Vector2? ArcMidMm { get; init; }
+
+    /// <summary>The centre line arc of a curved wall; <c>null</c> for a straight wall.</summary>
+    public Arc2D? CenterArc { get; init; }
+
+    /// <summary>The centre line from start to end (the chord of a curved wall).</summary>
     public LineSegment2D CenterLine => new(StartMm, EndMm);
 
-    /// <summary>Centerline length in millimetres.</summary>
-    public double LengthMm => CenterLine.Length;
+    /// <summary>Centre line length in millimetres (along the arc of a curved wall).</summary>
+    public double LengthMm => CenterArc?.Length ?? CenterLine.Length;
 }

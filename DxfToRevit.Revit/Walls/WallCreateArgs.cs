@@ -48,6 +48,9 @@ public sealed class WallCreateArgs
     /// <summary>Centerline length in feet.</summary>
     public double LengthFeet { get; }
 
+    /// <summary>A point half way along the centre line arc of a curved wall (feet); <c>null</c> for a straight wall.</summary>
+    public (double X, double Y)? ArcMidFeet { get; init; }
+
     /// <summary>Creates the arguments.</summary>
     /// <param name="requestId">Identifier of the originating request.</param>
     /// <param name="startXFeet">Start X in feet.</param>

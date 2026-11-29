@@ -43,9 +43,12 @@ internal sealed class RevitWallWriter
 
         try
         {
-            var line = Line.CreateBound(
-                new XYZ(args.StartXFeet, args.StartYFeet, 0),
-                new XYZ(args.EndXFeet, args.EndYFeet, 0));
+            // A curved wall runs along its centre line arc, through the point half way along it.
+            var start = new XYZ(args.StartXFeet, args.StartYFeet, 0);
+            var end = new XYZ(args.EndXFeet, args.EndYFeet, 0);
+            Curve line = args.ArcMidFeet is (double midX, double midY)
+                ? Arc.Create(start, end, new XYZ(midX, midY, 0))
+                : Line.CreateBound(start, end);
 
             if (!_levels.TryResolve(args.LevelName, args.TopLevelName, out Level level, out Level? topLevel, out string? levelError))
                 return WallCreationResult.Fail(request.Id, levelError!);
@@ -94,7 +97,7 @@ internal sealed class RevitWallWriter
     /// (Revit's Attach Top), so the wall follows that slab. Without such a slab, or when Revit
     /// refuses the attachment, the wall keeps its Top Offset.
     /// </summary>
-    private void AttachToSlabAbove(Wall wall, Line line, Level topLevel)
+    private void AttachToSlabAbove(Wall wall, Curve line, Level topLevel)
     {
         XYZ middle = line.Evaluate(0.5, true);
         Floor? slab = SlabsBelow(topLevel)

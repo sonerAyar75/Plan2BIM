@@ -63,7 +63,12 @@ public sealed class WallCreateArgsMapper
             thicknessMm: request.ThicknessMm,
             lengthFeet: lengthFt,
             topLevelName: placement.TopLevelName,
-            topOffsetFeet: placement.TopOffsetFeet);
+            topOffsetFeet: placement.TopOffsetFeet)
+        {
+            ArcMidFeet = request.ArcMidMm is netDxf.Vector2 mid
+                ? (LengthUnitConverter.MmToFeet(mid.X), LengthUnitConverter.MmToFeet(mid.Y))
+                : null
+        };
     }
 
     /// <summary>Converts several requests.</summary>

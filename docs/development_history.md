@@ -718,6 +718,15 @@ the showers. The template got an entrance ramp from -0.45 up to ±0.00 on a slab
 the landing outside the entrance, where no room is, a drawn finish: a closed outline on a finish
 layer, named by the label in it (its comment, after the room around it when there is one).
 
+Step 12, curved walls: the wall reader took only `LINE` entities, so arcs, circles and polylines on
+wall layers were silently left out. Curved walls follow the rule of the straight ones, two faces on
+the wall layer the thickness apart: `CurvedWallFinder` pairs concentric arcs and circles, the
+footprint is the ring sector between them and Revit gets the wall on its centre line arc. Polylines'
+straight segments are wall lines now too. They stay in the wall module rather than a module of
+their own: the same category, types and existing-element matching, and their joins with straight
+walls and later their doors need both kinds together. Doors and windows in curved walls are the
+second step.
+
 ---
 
 # Part 3 - Class reference by need
