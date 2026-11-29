@@ -70,5 +70,83 @@ public enum FloorIssueCode
     ConflictingZoneLabels,
 
     /// <summary>A zone does not lie inside one room (warning; the room's finish is not cut around it).</summary>
-    ZoneOutsideRoom
+    ZoneOutsideRoom,
+
+    /// <summary>A slab step has slab levels of different values (error; it stays a hole of its slab).</summary>
+    ConflictingSlabLevels,
+
+    /// <summary>A hole of a slab has level marks or a slab level at the slab's own level (warning; it stays a hole).</summary>
+    SlabStepAtSlabLevel,
+
+    /// <summary>A slab level stands on a slab, not in an outline inside it (warning; it is not used).</summary>
+    SlabLevelOutsideStep,
+
+    /// <summary>A slab step is lowered or raised by more than the slab's thickness (warning; the two parts do not touch).</summary>
+    SlabStepDeeperThanSlab,
+
+    /// <summary>A finish lies partly on a slab step and partly beside it (warning; its screed follows the main slab).</summary>
+    FinishAcrossSlabStep,
+
+    /// <summary>The screed under a finish is thicker than the thickest screed (warning; a fill may be needed).</summary>
+    ScreedTooThick,
+
+    /// <summary>The outlines of a raised floor coincide and no label tells which is the top (warning; not made).</summary>
+    RaisedTopUnclear,
+
+    /// <summary>A raised floor has more than a top and one side cladding outline (warning; the extra one is ignored).</summary>
+    ExtraRaisedOutline,
+
+    /// <summary>A side cladding is drawn closer to the body than it is thick (warning; it reaches into the body).</summary>
+    SideCladdingIntoBody,
+
+    /// <summary>A raised floor has no level mark above the storey's on it (warning; it is not raised).</summary>
+    RaisedWithoutLevel,
+
+    /// <summary>A sloped area has no drain inside it (warning; it stays flat).</summary>
+    SlopeWithoutDrain,
+
+    /// <summary>A sloped area has more than one drain (warning; the extra ones are ignored).</summary>
+    ExtraDrain,
+
+    /// <summary>A drain has no level mark, or marks of different levels (warning; the area stays flat).</summary>
+    DrainWithoutLevel,
+
+    /// <summary>A line in a sloped area does not run from a corner to the drain (warning; ignored).</summary>
+    SlopeLineNotConnected,
+
+    /// <summary>The creases of a sloped area cross each other (error; the area stays flat).</summary>
+    SlopeLinesCross,
+
+    /// <summary>A drain does not lie below the edges of its area (warning; the area stays flat).</summary>
+    SlopeNotDown,
+
+    /// <summary>A slope is gentler than 1 % or steeper than 3 % (warning).</summary>
+    SlopeOutOfRange,
+
+    /// <summary>A sloped area has no label and no room finish around it (warning; it gets no floor).</summary>
+    SlopeWithoutFinish,
+
+    /// <summary>A ramp has no running line (error; not made).</summary>
+    RampWithoutLine,
+
+    /// <summary>A ramp has more than one line in it (error; not made).</summary>
+    ExtraRampLine,
+
+    /// <summary>A ramp's running line does not reach both of its ends (warning).</summary>
+    RampLineShort,
+
+    /// <summary>A ramp lacks a level mark at an end of its running line, or has marks of different levels there (error; not made).</summary>
+    RampWithoutLevels,
+
+    /// <summary>A ramp has the same level at both ends (error; not made).</summary>
+    RampFlat,
+
+    /// <summary>A ramp is steeper than 8 % (warning) or 12 % (error; not made).</summary>
+    RampTooSteep,
+
+    /// <summary>A ramp is narrower than 120 cm (warning).</summary>
+    RampNarrow,
+
+    /// <summary>A ramp without a body rises more than its screed can take (error; not made).</summary>
+    RampNeedsBody
 }

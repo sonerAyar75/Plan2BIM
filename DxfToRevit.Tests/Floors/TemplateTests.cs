@@ -8,7 +8,9 @@ namespace DxfToRevit.Tests.Floors;
 /// <summary>
 /// The drawing template given to users (<c>Samples/DxfToRevit-Template.dxf</c>): every layer the
 /// add-in reads, the blocks with their attributes, and a small flat drawn by the rules, with a
-/// bedroom bordered on <c>FLOOR-ZONE</c>. The legend is on NOTES and is not imported.
+/// bedroom bordered on <c>FLOOR-ZONE</c>, a bathroom with a sloped shower, two marble-clad bases and an
+/// entrance ramp.
+/// The legend is on NOTES and is not imported.
 /// </summary>
 public sealed class TemplateTests
 {
@@ -47,9 +49,30 @@ public sealed class TemplateTests
         Assert.DoesNotContain(analysis.OpeningIssues, i => i.Severity == Core.Openings.OpeningIssueSeverity.Error);
 
         DxfFloorReadResult floors = new DxfFloorReader().Read(Drawing.Document);
-        Assert.Single(floors.Slabs);
+        Assert.Equal(new[] { "FLOOR-STRUCTURAL-15", "FLOOR-STRUCTURAL-15", "FLOOR-STRUCTURAL-20", "FLOOR-STRUCTURAL-20" }, floors.Slabs.Select(s => s.SourceLayer).Order());   // the floor, the ramp's slab and the bodies of the two bases
         Assert.Equal(2, floors.Zones.Count);
         Assert.DoesNotContain(floors.Labels, l => l.SourceLayer == "NOTES");
         Assert.DoesNotContain(floors.Issues, i => i.Severity == FloorIssueSeverity.Error);
+    }
+
+    [Fact]
+    public void Template_TwoMarbleCladBases_ConcreteBodiesStandOnTheFloorSlab()
+    {
+        DxfFloorReadResult floors = new DxfFloorReader().Read(Drawing.Document);
+        FloorInterpretation result = new FloorInterpreter(new FloorBuildUpCalculator(70)).Interpret(floors);
+
+        Dictionary<string, RaisedFloorPlan> bases = result.RaisedFloors.ToDictionary(r => r.Name);
+        Assert.Equal(new[] { "Sculpture Base", "Test Base" }, bases.Keys.Order());
+        foreach (RaisedFloorPlan raised in bases.Values)
+        {
+            Assert.Equal(("MARBLE", 30.0, "MARBLE", 20.0, 200.0),
+                (raised.Top.Code, raised.Top.FinishThicknessMm, raised.Side!.Code, raised.Side.FinishThicknessMm, raised.LevelOffsetMm));
+            Assert.Equal(("FLOOR-STRUCTURAL-20", 200.0), (raised.Step!.Step.SourceLayer, raised.Step.Step.TopOffsetMm));
+        }
+
+        Assert.Equal(20, bases["Sculpture Base"].OverhangMm, 6);   // the top reaches 2 cm beyond the sides
+        Assert.Equal(0, bases["Test Base"].OverhangMm, 6);         // top and sides drawn on top of each other
+        Assert.Empty(Assert.Single(result.Slabs, s => s.Id == "S001").Boundary.Holes);   // 20 cm bodies stand on the slab
+        Assert.DoesNotContain(result.Issues, i => i.Severity == FloorIssueSeverity.Error || i.Code == FloorIssueCode.SlabStepDeeperThanSlab);
     }
 }

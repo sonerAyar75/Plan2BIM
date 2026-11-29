@@ -679,6 +679,45 @@ The Doxygen warnings that had crept in since the openings were added are gone: r
 declared `record class`, which Doxygen reads as classes, and lists stand in `<remarks>`
 (see @ref documentation).
 
+Step 8, slab steps: an area lowered further than its screed allows was only reported. As agreed,
+hand, the user draws the outline of the lowered part on the slab layer; the program does not guess
+where the slab changes level, as that is usually under a wall axis or a door, not at the room's
+edge. Plans give finished floor levels while the slab of a wet area or a terrace usually drops
+further than its finished floor (25 cm for the pipes against 2 cm), so both are read: a slab level
+written in the outline on the slab layer gives the drop and the screed fills up to the finished
+floor; without one the slab follows the lowest level mark in it. A hole with neither stays a hole
+(`SlabStepPlanner`, `FloorBuildUp.SlabOffsetMm`). A screed thicker than 15 cm is now a warning
+(`ScreedTooThick`).
+
+Step 9, raised floors: a sculpture base clad in marble, with a 3 cm top reaching 2 cm beyond 2 cm
+sides, led to one drawing rule for everything built up from the floor: every line is the finished
+face of a material and the thickness of its layer is measured back from it. Nested finish outlines
+around a body are a raised floor (`RaisedFloorPlanner`): the outermost (or the one on the label's
+layer when they coincide) is the top, the next the side cladding, the innermost the body: concrete
+(a slab step; slabs of another slab layer inside a slab are now steps too), a drawn fill
+(`FLOOR-FILL-<material>`) or a fill worked out from the cladding. The drawing decides between
+concrete and fill, not a setting, so that the takeoffs follow the drawing. Rooms are cut around
+steps and raised floors inside them; the room's finish runs under a side cladding up to the body,
+so that the cladding stands on the finished floor (first the cladding stood on the finish but the
+finish stopped at its face, leaving nothing under it). The side cladding is a slab edge with a generated profile
+(`RevitSlabEdgeCladding`); its side and offsets are still to be checked in Revit.
+
+Step 10, sloped floors: the bathroom's shower was drawn with loose lines on `FLOOR-ZONE`. A slope
+is geometry, not a material, so it got its own layer, `FLOOR-SLOPE`: the area's outline, the
+drain's outline (or a circle) inside it and optional creases; the level marks give the drain's
+and the edges' levels as everywhere else. The shower is a floor of its own with a variable screed
+whose top is shaped in Revit (`FloorSlopePlanner`, `FloorShape`, `RevitFloorWriter`), the same
+machinery ramps will use.
+
+Step 11, ramps: drawn like the other floors, by their outline on `FLOOR-RAMP`, one running line
+and a level mark at each end of it; the drawing decides the body, as for raised floors: a slab
+around it slopes with it, a fill outline is a fill, and without either the screed takes up a
+small rise. Revit floors take a slope arrow, so a ramp and its slab are planes along the same
+arrow (`FloorRampPlanner`, `FloorSlopeArrow`); a ramp in its screed reuses the shape editing of
+the showers. The template got an entrance ramp from -0.45 up to ±0.00 on a slab of its own, and
+the landing outside the entrance, where no room is, a drawn finish: a closed outline on a finish
+layer, named by the label in it (its comment, after the room around it when there is one).
+
 ---
 
 # Part 3 - Class reference by need

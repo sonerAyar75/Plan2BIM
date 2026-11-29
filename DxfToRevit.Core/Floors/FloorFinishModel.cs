@@ -70,4 +70,7 @@ public sealed class FloorFinishModel
 
     /// <summary>Whether the finish is a zone of a room rather than an outline drawn on a finish layer.</summary>
     public bool IsZone => ZoneName is not null;
+
+    /// <summary>The text of the label standing in a drawn finish of the same finish, which names it (its comment); <c>null</c> without one.</summary>
+    public string? Name { get; init; }
 }

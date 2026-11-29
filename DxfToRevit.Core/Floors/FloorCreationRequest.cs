@@ -76,4 +76,24 @@ public sealed class FloorCreationRequest
     /// example <c>103 Bedroom</c>, so that takeoffs can be grouped by room; <c>null</c> for none.
     /// </summary>
     public string? Comment { get; init; }
+
+    /// <summary>Cladding along the floor's outer edges (the side cladding of a raised floor); <c>null</c> for none.</summary>
+    public FloorEdgeCladding? EdgeCladding { get; init; }
+
+    /// <summary>Shape of a sloped floor (low points and creases); <c>null</c> for a flat floor.</summary>
+    public FloorShape? Shape { get; init; }
+
+    /// <summary>Slope of a floor sloping as a plane (a ramp); <c>null</c> for a level floor.</summary>
+    public FloorSlopeArrow? Slope { get; init; }
+
+    /// <summary>The same request with another comment.</summary>
+    /// <param name="comment">The comment; <c>null</c> for none.</param>
+    public FloorCreationRequest WithComment(string? comment) =>
+        new(Id, Kind, Boundary, Type, LevelName, TopOffsetMm, SourceLayer, SourceHandle)
+        {
+            Comment = comment,
+            EdgeCladding = EdgeCladding,
+            Shape = Shape,
+            Slope = Slope
+        };
 }

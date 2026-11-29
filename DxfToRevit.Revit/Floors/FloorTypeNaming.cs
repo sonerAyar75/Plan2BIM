@@ -25,6 +25,9 @@ public static class FloorTypeNaming
     {
         ArgumentNullException.ThrowIfNull(type);
 
+        if (type.FillCode is not null)
+            return $"Fill {type.FillCode} {Mm(type.TotalThicknessMm)} mm{(type.IsSloped ? " sloped" : string.Empty)}";
+
         if (type.FinishCode is null)
             return $"Slab {Mm(type.TotalThicknessMm)} mm";
 
@@ -32,6 +35,7 @@ public static class FloorTypeNaming
         double screed = type.ThicknessOf(FloorTypeLayerRole.Screed);
         if (screed > 0)
             name = $"{name} + screed {Mm(screed)} mm";
+        name = type.IsSloped ? $"{name} sloped" : name;
         return type.IsThreshold ? $"Threshold {name}" : name;
     }
 

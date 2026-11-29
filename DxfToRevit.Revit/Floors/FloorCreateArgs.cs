@@ -23,4 +23,13 @@ public sealed record class FloorCreateArgs(
 {
     /// <summary>Text for the floor's <c>Comments</c>; <c>null</c> leaves them empty.</summary>
     public string? Comment { get; init; }
+
+    /// <summary>Cladding along the floor's outer edges (a slab edge); <c>null</c> for none.</summary>
+    public FloorEdgeCladdingArgs? Cladding { get; init; }
+
+    /// <summary>Shape of a sloped floor (a shower); <c>null</c> for a flat floor.</summary>
+    public FloorShapeArgs? Shape { get; init; }
+
+    /// <summary>Slope arrow of a floor sloping as a plane (a ramp); <c>null</c> for a level floor.</summary>
+    public FloorSlopeArrowArgs? Slope { get; init; }
 }
