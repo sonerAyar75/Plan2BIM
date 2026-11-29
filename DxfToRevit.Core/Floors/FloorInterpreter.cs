@@ -110,12 +110,17 @@ public sealed class FloorInterpreter
         // those of a raised floor that could not be made: such a label never names the room around.
         (IReadOnlyList<RaisedFloorPlan> raised, IReadOnlySet<FloorFinishModel> taken) = RaisedFloorPlanner.Plan(
             read.Finishes, read.Fills, steps, read.Labels, read.LevelMarks, datum, issues, ToleranceMm);
-        List<FloorFinishModel> drawn = read.Finishes.Where(f => !taken.Contains(f)).ToList();
+        List<FloorFinishModel> drawn = read.Finishes.Where(f => !taken.Contains(f)).Select(f => Named(f, read.Labels)).ToList();
         roomLabels = roomLabels.Where(l => !taken.Any(f => f.Boundary.Contains(l.PositionMm, ToleranceMm))).ToList();
 
         // Sloped areas (showers) take the labels standing in them.
         IReadOnlyList<FloorSlopePlan> slopes = FloorSlopePlanner.Plan(read.Slopes, read.SlopeLines, read.Labels, read.LevelMarks, datum, issues, ToleranceMm);
         roomLabels = roomLabels.Where(l => !slopes.Any(s => s.Area.Loop.Contains(l.PositionMm, ToleranceMm))).ToList();
+
+        // Ramps take the labels standing on them; slabs and fills under them are their bodies.
+        IReadOnlyList<FloorRampPlan> ramps = FloorRampPlanner.Plan(
+            read.Ramps, read.RampLines, allSlabs, read.Fills, read.Labels, read.LevelMarks, datum, issues, ToleranceMm);
+        roomLabels = roomLabels.Where(l => !ramps.Any(r => r.Area.Loop.Contains(l.PositionMm, ToleranceMm))).ToList();
 
         // Drawn finishes must not overlap each other or a zone; zones are nested by construction.
         HashSet<int> overlappingFinishes = FindOverlaps(drawn.Select(f => f.Boundary).ToList());
@@ -198,6 +203,7 @@ public sealed class FloorInterpreter
             DrawnFinishes = drawn,
             RaisedFloors = raised,
             Slopes = slopes,
+            Ramps = ramps,
             SlabSteps = steps,
             Separations = read.Separations,
             LevelMarks = read.LevelMarks,
@@ -255,12 +261,17 @@ public sealed class FloorInterpreter
             Vector2 location = label.PositionMm;
             string name = $"Room label {label.Id} ({label.SourceLayer})";
 
+            // A label in a drawn finish of the same finish names it; one of another finish is reported.
             FloorFinishModel? inDrawn = drawn.FirstOrDefault(f => f.Boundary.Contains(location, ToleranceMm));
             if (inDrawn is not null)
             {
-                issues.Add(FloorIssue.Warning(
-                    FloorIssueCode.LabelInDrawnFinish, label.Handle, location,
-                    $"{name} stands in the drawn finish {inDrawn.Id} ({inDrawn.SourceLayer}); the drawn outline is used."));
+                if (!string.Equals(inDrawn.Code, label.Code, StringComparison.OrdinalIgnoreCase) || inDrawn.FinishThicknessMm != label.FinishThicknessMm)
+                {
+                    issues.Add(FloorIssue.Warning(
+                        FloorIssueCode.LabelInDrawnFinish, label.Handle, location,
+                        $"{name} stands in the drawn finish {inDrawn.Id} ({inDrawn.SourceLayer}) of another finish; the drawn outline is used."));
+                }
+
                 continue;
             }
 
@@ -327,6 +338,20 @@ public sealed class FloorInterpreter
         }
 
         return parentOf;
+    }
+
+    /// <summary>A drawn finish named by the first label of the same finish standing in it, if any.</summary>
+    private FloorFinishModel Named(FloorFinishModel finish, IEnumerable<RoomFinishLabel> labels)
+    {
+        RoomFinishLabel? label = labels.FirstOrDefault(l =>
+            l.RoomName.Length > 0 && finish.Boundary.Contains(l.PositionMm, ToleranceMm) &&
+            string.Equals(l.Code, finish.Code, StringComparison.OrdinalIgnoreCase) && l.FinishThicknessMm == finish.FinishThicknessMm);
+        return label is null
+            ? finish
+            : new FloorFinishModel(finish.Id, finish.SourceLayer, finish.Handle, finish.Boundary, finish.Code, finish.FinishThicknessMm)
+            {
+                Name = label.RoomName
+            };
     }
 
     /// <summary>A slab without the holes whose handles are given (filled back in).</summary>

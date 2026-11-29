@@ -124,5 +124,29 @@ public enum FloorIssueCode
     SlopeOutOfRange,
 
     /// <summary>A sloped area has no label and no room finish around it (warning; it gets no floor).</summary>
-    SlopeWithoutFinish
+    SlopeWithoutFinish,
+
+    /// <summary>A ramp has no running line (error; not made).</summary>
+    RampWithoutLine,
+
+    /// <summary>A ramp has more than one line in it (error; not made).</summary>
+    ExtraRampLine,
+
+    /// <summary>A ramp's running line does not reach both of its ends (warning).</summary>
+    RampLineShort,
+
+    /// <summary>A ramp lacks a level mark at an end of its running line, or has marks of different levels there (error; not made).</summary>
+    RampWithoutLevels,
+
+    /// <summary>A ramp has the same level at both ends (error; not made).</summary>
+    RampFlat,
+
+    /// <summary>A ramp is steeper than 8 % (warning) or 12 % (error; not made).</summary>
+    RampTooSteep,
+
+    /// <summary>A ramp is narrower than 120 cm (warning).</summary>
+    RampNarrow,
+
+    /// <summary>A ramp without a body rises more than its screed can take (error; not made).</summary>
+    RampNeedsBody
 }

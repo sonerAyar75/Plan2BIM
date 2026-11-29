@@ -88,10 +88,18 @@ Draw each floor as a **closed** polyline (arcs are kept) or a circle:
 A finish can also be given to a whole room without drawing its outline: put a **text** on the
 finish layer inside the room, for example `Living room` on `FLOOR-FINISH-CARPET-2`. The import
 places Revit rooms between the walls, lays the finish over the room and names the room after the
-text (its *Floor Finish* is the code). For an open kitchen and living room, draw the dividing line
-on `ROOM-SEPARATION`; it is drawn in the floor plan view of the level. A room with a drawn finish
-outline keeps it, so draw complex rooms, or rooms with a special part, as outlines. The walls must
-be in the model or imported at the same time.
+text (its *Floor Finish* is the code). The rooms it places are numbered by storey, in reading
+order from the top left of the plan: 101, 102, ... on the first storey, 201, ... on the second,
+B101, ... in the first basement; rooms already in the project keep their numbers. For an open
+kitchen and living room, draw the dividing line on `ROOM-SEPARATION`; it is drawn in the floor
+plan view of the level. A room with a drawn finish outline keeps it, so draw complex rooms, or
+rooms with a special part, as outlines. The walls must be in the model or imported at the same
+time.
+
+**Areas without a room** (a landing outside the entrance, a terrace without walls) are drawn as a
+closed polyline on their finish layer, for example `FLOOR-FINISH-CERAMIC-ANTISLIP-1`: such a drawn
+finish needs no room. A text of the same finish in it (`Entrance landing`) names it: the floor's
+*Comments* get the text, after the number and name of the room around it when there is one.
 
 When a room has **parts with a finish of their own** (a light marble border around a parquet
 middle on a dark marble floor), keep the room's label for its main finish and draw each part as
@@ -145,6 +153,13 @@ the summary lists the slopes under *Sloped floors* and warns below 1 % or above 
 the room's finish as a hole, and Revit refuses a floor whose hole touches its outline. So draw
 such an outline at least 5 mm inside the wall faces, also where it runs along a wall: a shower
 between three walls is drawn 5 mm in from each of them.
+
+A **ramp** is drawn on `FLOOR-RAMP`: its outline, one line in it from end to end (the running line,
+as drawn with an arrow in plans) and a level mark at each end of that line (for example `-0.45` and
+`±0.00`). The label on it gives its finish (or the room's). Under it, draw its slab on a slab layer
+(it slopes with the ramp), or a `FLOOR-FILL-<material>` outline for a fill; a small ramp needs
+nothing, its screed takes up the rise. Steeper than 8 % or narrower than 120 cm is reported;
+steeper than 12 % is not made.
 
 - The model follows the order of the site: slab, walls on the slab, then screed and finish
   between the walls. The storey level is the **top of the slab**; the finished floor lies the
@@ -291,6 +306,27 @@ elements are created, and the summary lists how many were already in the model.
   correct the drawing.
 - Elements deleted from the drawing are not deleted from the model.
 - Without the option, every chosen element is created again; Revit then reports the overlaps.
+
+### Rooms left behind
+
+Revit does not delete a room with the walls around it, nor when the room is deleted in a view:
+the view only loses the room's placement. The room stays in the project as **Not Placed** (or
+**Not Enclosed** when its walls are gone), keeps its number and still counts in room schedules.
+The import leaves such rooms alone, so their numbers stay taken and the rooms it places get the
+next free ones (109 after an earlier 101–108).
+
+To remove them, which only you decide:
+
+1. **View → Schedules → Schedule/Quantities**, category **Rooms**, with the fields *Number*,
+   *Name* and *Area*.
+2. The rooms left behind show **Not Placed** or **Not Enclosed** in the *Area* column.
+3. Select those rows and press **Delete** (or *Rows → Delete* on the ribbon); confirm Revit's
+   question.
+
+Rooms whose walls were deleted can also be selected from Revit's warning *Room is not in a
+properly enclosed region* and deleted there. *Purge Unused* does not remove rooms. To try an
+import again, undo it (**Ctrl+Z**): the whole import, rooms and their numbers included, is one
+undo step and leaves nothing behind.
 
 ### Door and window types
 

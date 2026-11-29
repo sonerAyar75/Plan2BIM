@@ -8,7 +8,8 @@ namespace DxfToRevit.Tests.Floors;
 /// <summary>
 /// The drawing template given to users (<c>Samples/DxfToRevit-Template.dxf</c>): every layer the
 /// add-in reads, the blocks with their attributes, and a small flat drawn by the rules, with a
-/// bedroom bordered on <c>FLOOR-ZONE</c>, a bathroom and two marble-clad bases.
+/// bedroom bordered on <c>FLOOR-ZONE</c>, a bathroom with a sloped shower, two marble-clad bases and an
+/// entrance ramp.
 /// The legend is on NOTES and is not imported.
 /// </summary>
 public sealed class TemplateTests
@@ -48,7 +49,7 @@ public sealed class TemplateTests
         Assert.DoesNotContain(analysis.OpeningIssues, i => i.Severity == Core.Openings.OpeningIssueSeverity.Error);
 
         DxfFloorReadResult floors = new DxfFloorReader().Read(Drawing.Document);
-        Assert.Equal(new[] { "FLOOR-STRUCTURAL-15", "FLOOR-STRUCTURAL-20", "FLOOR-STRUCTURAL-20" }, floors.Slabs.Select(s => s.SourceLayer).Order());   // the floor and the bodies of the two bases
+        Assert.Equal(new[] { "FLOOR-STRUCTURAL-15", "FLOOR-STRUCTURAL-15", "FLOOR-STRUCTURAL-20", "FLOOR-STRUCTURAL-20" }, floors.Slabs.Select(s => s.SourceLayer).Order());   // the floor, the ramp's slab and the bodies of the two bases
         Assert.Equal(2, floors.Zones.Count);
         Assert.DoesNotContain(floors.Labels, l => l.SourceLayer == "NOTES");
         Assert.DoesNotContain(floors.Issues, i => i.Severity == FloorIssueSeverity.Error);

@@ -709,6 +709,15 @@ and the edges' levels as everywhere else. The shower is a floor of its own with 
 whose top is shaped in Revit (`FloorSlopePlanner`, `FloorShape`, `RevitFloorWriter`), the same
 machinery ramps will use.
 
+Step 11, ramps: drawn like the other floors, by their outline on `FLOOR-RAMP`, one running line
+and a level mark at each end of it; the drawing decides the body, as for raised floors: a slab
+around it slopes with it, a fill outline is a fill, and without either the screed takes up a
+small rise. Revit floors take a slope arrow, so a ramp and its slab are planes along the same
+arrow (`FloorRampPlanner`, `FloorSlopeArrow`); a ramp in its screed reuses the shape editing of
+the showers. The template got an entrance ramp from -0.45 up to ±0.00 on a slab of its own, and
+the landing outside the entrance, where no room is, a drawn finish: a closed outline on a finish
+layer, named by the label in it (its comment, after the room around it when there is one).
+
 ---
 
 # Part 3 - Class reference by need

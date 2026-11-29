@@ -82,4 +82,18 @@ public sealed class FloorCreationRequest
 
     /// <summary>Shape of a sloped floor (low points and creases); <c>null</c> for a flat floor.</summary>
     public FloorShape? Shape { get; init; }
+
+    /// <summary>Slope of a floor sloping as a plane (a ramp); <c>null</c> for a level floor.</summary>
+    public FloorSlopeArrow? Slope { get; init; }
+
+    /// <summary>The same request with another comment.</summary>
+    /// <param name="comment">The comment; <c>null</c> for none.</param>
+    public FloorCreationRequest WithComment(string? comment) =>
+        new(Id, Kind, Boundary, Type, LevelName, TopOffsetMm, SourceLayer, SourceHandle)
+        {
+            Comment = comment,
+            EdgeCladding = EdgeCladding,
+            Shape = Shape,
+            Slope = Slope
+        };
 }

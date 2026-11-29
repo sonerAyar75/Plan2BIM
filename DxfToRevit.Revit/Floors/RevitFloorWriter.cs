@@ -10,7 +10,8 @@ namespace DxfToRevit.Revit.Floors;
 /// of <see cref="RevitFloorTypeResolver"/>, on its level with the top at the requested offset.
 /// Slabs are structural floors, finishes are not. A floor with an edge cladding (the top of a
 /// raised floor) gets a slab edge along its outer top edges (<see cref="RevitSlabEdgeCladding"/>); a
-/// sloped floor (a shower) is shaped: its drain points lower, creased to the corners.
+/// sloped floor (a shower) is shaped: its drain points lower, creased to the corners; a ramp slopes
+/// along its slope arrow, or has its outline's points moved when its screed takes up the rise.
 /// </summary>
 internal sealed class RevitFloorWriter
 {
@@ -67,7 +68,11 @@ internal sealed class RevitFloorWriter
 
             using var tx = RevitChangeScope.Start(_document, "DxfToRevit Create Floor");
 
-            Floor floor = Floor.Create(_document, loops, type.Id, level.Id, args.IsStructural, null, 0.0);
+            // A ramp slopes as a plane along its arrow; the floor's offset is its height at the tail.
+            Line? arrow = args.Slope is FloorSlopeArrowArgs a
+                ? Line.CreateBound(new XYZ(a.TailX, a.TailY, level.Elevation), new XYZ(a.HeadX, a.HeadY, level.Elevation))
+                : null;
+            Floor floor = Floor.Create(_document, loops, type.Id, level.Id, args.IsStructural, arrow, args.Slope?.Ratio ?? 0.0);
             Parameter? offset = floor.get_Parameter(BuiltInParameter.FLOOR_HEIGHTABOVELEVEL_PARAM);
             if (offset is null || offset.IsReadOnly || !offset.Set(args.TopOffsetFeet))
                 throw new InvalidOperationException("Could not set the height offset of the floor.");
@@ -112,6 +117,18 @@ internal sealed class RevitFloorWriter
             SlabShapeEditor editor = floor.GetSlabShapeEditor();
             if (!editor.IsEnabled)
                 editor.Enable();
+
+            // A top sloping over a flat bottom: the outline's points move off the top.
+            foreach (((double X, double Y) point, double offset) in shape.EdgeOffsets ?? Array.Empty<((double X, double Y), double)>())
+            {
+                SlabShapeVertex? corner = editor.SlabShapeVertices.Cast<SlabShapeVertex>()
+                    .FirstOrDefault(v => Math.Abs(v.Position.X - point.X) < 0.01 && Math.Abs(v.Position.Y - point.Y) < 0.01);
+                if (corner is not null)
+                    editor.ModifySubElement(corner, offset);
+            }
+
+            if (shape.LowPoints.Count == 0)
+                return null;
 
             IList<SlabShapeVertex> low = editor.AddPoints(shape.LowPoints.Select(p => new XYZ(p.X, p.Y, elevationFeet)).ToList());
             foreach (SlabShapeVertex vertex in low)

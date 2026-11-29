@@ -10,7 +10,8 @@ namespace DxfToRevit.Revit.Floors;
 /// <summary>
 /// <see cref="IRoomHost"/> on a Revit document: draws the room separation lines in a plan view of
 /// the level, places a room in every enclosed area of the level without one
-/// (<c>NewRooms2</c>) and reads the room outlines at the faces of the walls and columns.
+/// (<c>NewRooms2</c>), numbers the new rooms by storey (<see cref="StoreyRoomNumbering"/>) and reads the
+/// room outlines at the faces of the walls and columns.
 /// </summary>
 internal sealed class RevitRoomHost : IRoomHost
 {
@@ -46,7 +47,9 @@ internal sealed class RevitRoomHost : IRoomHost
         try
         {
             using RevitChangeScope scope = RevitChangeScope.Start(_document, "DxfToRevit Place Rooms");
-            placed = _document.Create.NewRooms2(level).Count;
+            ICollection<ElementId> created = _document.Create.NewRooms2(level);
+            placed = created.Count;
+            NumberByStorey(level, created, notes);
             scope.Commit();
         }
         catch (Autodesk.Revit.Exceptions.ApplicationException ex)
@@ -73,6 +76,39 @@ internal sealed class RevitRoomHost : IRoomHost
         }
 
         return new RoomPlacement(rooms, placed, lines, notes);
+    }
+
+    /// <summary>
+    /// Numbers the rooms just placed by storey (101, 102, ... on the first storey; see
+    /// <see cref="StoreyRoomNumbering"/>), skipping the numbers already used in the project.
+    /// </summary>
+    private void NumberByStorey(Level level, ICollection<ElementId> created, List<string> notes)
+    {
+        List<Room> rooms = created.Select(id => _document.GetElement(id)).OfType<Room>().ToList();
+        if (rooms.Count == 0)
+            return;
+
+        _document.Regenerate();
+        List<double> elevations = new FilteredElementCollector(_document).OfClass(typeof(Level)).Cast<Level>()
+            .Select(l => l.Elevation).ToList();
+        string prefix = StoreyRoomNumbering.StoreyPrefix(elevations, level.Elevation);
+        var createdIds = new HashSet<ElementId>(created);
+        IEnumerable<string> used = new FilteredElementCollector(_document)
+            .OfCategory(BuiltInCategory.OST_Rooms).WhereElementIsNotElementType().OfType<Room>()
+            .Where(r => !createdIds.Contains(r.Id))
+            .Select(r => r.Number ?? string.Empty);
+        List<(double X, double Y)> positions = rooms
+            .Select(r => r.Location is LocationPoint p
+                ? (LengthUnitConverter.FeetToMm(p.Point.X), LengthUnitConverter.FeetToMm(p.Point.Y))
+                : (0.0, 0.0))
+            .ToList();
+
+        IReadOnlyList<string> numbers = StoreyRoomNumbering.Numbers(prefix, positions, used);
+        for (int i = 0; i < rooms.Count; i++)
+        {
+            if (!Set(rooms[i], BuiltInParameter.ROOM_NUMBER, numbers[i]))
+                notes.Add($"Room {rooms[i].Id.Value}: its number {numbers[i]} could not be set.");
+        }
     }
 
     /// <inheritdoc />

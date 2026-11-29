@@ -35,4 +35,7 @@ public sealed record class FloorInterpretation(
 
     /// <summary>Sloped areas (<see cref="FloorSlopePlanner"/>): showers falling to a drain, each a floor of its own.</summary>
     public IReadOnlyList<FloorSlopePlan> Slopes { get; init; } = Array.Empty<FloorSlopePlan>();
+
+    /// <summary>Ramps (<see cref="FloorRampPlanner"/>): planes rising along their running lines, with their bodies.</summary>
+    public IReadOnlyList<FloorRampPlan> Ramps { get; init; } = Array.Empty<FloorRampPlan>();
 }

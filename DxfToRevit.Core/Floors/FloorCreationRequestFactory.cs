@@ -35,13 +35,19 @@ public sealed class FloorCreationRequestFactory
         var requests = new List<FloorCreationRequest>();
         foreach (SlabModel slab in interpretation.Slabs)
         {
+            // The slab under a ramp slopes with it: its top at the low end lies the build-up below the finish.
+            FloorRampPlan? ramp = interpretation.Ramps.FirstOrDefault(r => ReferenceEquals(r.Body, slab));
             requests.Add(new FloorCreationRequest(
                 slab.Id, FloorLayerKind.Slab, slab.Boundary,
                 FloorTypeProperties.Slab(_options.SlabTypeKey, slab.ThicknessMm),
-                _session.BaseLevelName, _buildUp.SlabTopOffsetMm + slab.TopOffsetMm, slab.SourceLayer, slab.Handle));
+                _session.BaseLevelName,
+                _buildUp.SlabTopOffsetMm + (ramp?.LowOffsetMm ?? slab.TopOffsetMm), slab.SourceLayer, slab.Handle)
+            {
+                Slope = ramp is null ? null : new FloorSlopeArrow(ramp.Low, ramp.High, ramp.Ratio)
+            });
         }
 
-        requests.AddRange(interpretation.Finishes.Where(p => !p.Finish.IsZone).Select(p => Finish(p, null)));
+        requests.AddRange(interpretation.Finishes.Where(p => !p.Finish.IsZone).Select(p => Finish(p, p.Finish.Name)));
         return requests;
     }
 
@@ -195,6 +201,58 @@ public sealed class FloorCreationRequestFactory
                 Shape = new FloorShape(low, s.FallMm, splitLines)
             };
         }).ToList();
+    }
+
+    /// <summary>
+    /// The requests of ramps (ids <c>RP-&lt;handle&gt;</c>): the finish over the ramp's outline, and the
+    /// fill under it when its body is a fill (<c>RPF-&lt;handle&gt;</c>); a slab body is a slab request
+    /// with the same slope (see <see cref="FromInterpretation"/>).
+    /// </summary>
+    /// <remarks>
+    /// On a body the finish keeps its thickness and slopes as a plane (a slope arrow from the low end
+    /// to the high end; <paramref name="ramps"/> gives its build-up at the low end). Without a body
+    /// the slab stays flat and the screed takes up the rise: the finish's top is shaped as a plane
+    /// over a flat bottom (its build-up at the high end). A fill's top slopes over a flat bottom too.
+    /// </remarks>
+    /// <param name="ramps">Ramps with their finish label, build-up, comment, and whether the screed takes up the rise.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="ramps"/> is <c>null</c>.</exception>
+    public IReadOnlyList<FloorCreationRequest> FromRamps(
+        IEnumerable<(FloorRampPlan Plan, RoomFinishLabel Label, FloorBuildUp BuildUp, string? Comment, bool InScreed)> ramps)
+    {
+        ArgumentNullException.ThrowIfNull(ramps);
+        var requests = new List<FloorCreationRequest>();
+        foreach ((FloorRampPlan plan, RoomFinishLabel label, FloorBuildUp buildUp, string? comment, bool inScreed) in ramps)
+        {
+            FloorLoop loop = plan.Area.Loop;
+            FloorTypeProperties finish = FloorTypeProperties.Finish(_options.FinishTypeMap.Resolve(label.Code), label.Code, buildUp);
+            List<(netDxf.Vector2 Point, double OffsetMm)> ToHigh() =>
+                loop.Vertices.Select(v => (v, plan.OffsetAt(v) - plan.HighOffsetMm)).ToList();
+
+            requests.Add(new FloorCreationRequest(
+                $"RP-{plan.Area.Handle}", FloorLayerKind.Finish, new FloorBoundary(loop),
+                inScreed ? finish.Sloped() : finish,
+                _session.BaseLevelName, buildUp.TopOffsetMm, plan.Area.SourceLayer, plan.Area.Handle)
+            {
+                Comment = comment,
+                Slope = inScreed ? null : new FloorSlopeArrow(plan.Low, plan.High, plan.Ratio),
+                Shape = inScreed ? new FloorShape(Array.Empty<netDxf.Vector2>(), 0, Array.Empty<(netDxf.Vector2, netDxf.Vector2)>(), ToHigh()) : null
+            });
+
+            if (plan.Body is null && plan.Fill is FloorFillOutline fill)
+            {
+                requests.Add(new FloorCreationRequest(
+                    $"RPF-{plan.Area.Handle}", FloorLayerKind.Finish, new FloorBoundary(fill.Loop),
+                    FloorTypeProperties.Fill(_options.SlabTypeKey, fill.Code, plan.HighOffsetMm).Sloped(),
+                    _session.BaseLevelName, _buildUp.SlabTopOffsetMm + plan.HighOffsetMm, "fill", fill.Handle)
+                {
+                    Comment = comment,
+                    Shape = new FloorShape(Array.Empty<netDxf.Vector2>(), 0, Array.Empty<(netDxf.Vector2, netDxf.Vector2)>(),
+                        fill.Loop.Vertices.Select(v => (v, plan.OffsetAt(v) - plan.HighOffsetMm)).ToList())
+                });
+            }
+        }
+
+        return requests;
     }
 
     /// <summary>

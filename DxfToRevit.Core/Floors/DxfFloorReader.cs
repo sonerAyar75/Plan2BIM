@@ -22,7 +22,8 @@ namespace DxfToRevit.Core.Floors;
 /// of a room with a finish of their own (<see cref="FloorZonePlanner"/>). Levels written on slab
 /// layers (texts such as <c>-0.25</c>) are slab levels: they turn the hole they stand in into a
 /// slab step (<see cref="SlabStepPlanner"/>); other texts on slab layers are ignored. Outlines on
-/// <see cref="SlopeLayers"/> are sloped areas and drains, lines there their creases.
+/// <see cref="SlopeLayers"/> are sloped areas and drains, lines there their creases; outlines on
+/// <see cref="RampLayers"/> are ramps, a line in each its running line.
 /// </remarks>
 public sealed class DxfFloorReader
 {
@@ -56,11 +57,14 @@ public sealed class DxfFloorReader
         var fills = new List<FloorFillOutline>();
         var slopes = new List<FloorSlopeOutline>();
         var slopeLines = new List<FloorSlopeLine>();
+        var ramps = new List<FloorSlopeOutline>();
+        var rampLines = new List<FloorSlopeLine>();
         foreach (Polyline2D poly in document.Entities.Polylines2D)
         {
             bool zone = IsZoneLayer(poly.Layer?.Name);
             string? fill = FillCode(poly.Layer?.Name);
-            bool slope = IsSlopeLayer(poly.Layer?.Name);
+            bool ramp = IsRampLayer(poly.Layer?.Name);
+            bool slope = ramp || IsSlopeLayer(poly.Layer?.Name);
             if (!zone && !slope && fill is null && (!_layerRule.IsFloorLayer(poly.Layer?.Name) || IsLevelMarkLayer(poly.Layer?.Name)))
                 continue;
 
@@ -80,7 +84,7 @@ public sealed class DxfFloorReader
             if (slope && !poly.IsClosed && vertices.Count >= 2 && Vector2.Distance(vertices[0], vertices[^1]) > ClosureToleranceMm)
             {
                 for (int i = 0; i + 1 < vertices.Count; i++)
-                    slopeLines.Add(new FloorSlopeLine(poly.Handle, vertices[i], vertices[i + 1]));
+                    (ramp ? rampLines : slopeLines).Add(new FloorSlopeLine(poly.Handle, vertices[i], vertices[i + 1]));
                 continue;
             }
 
@@ -113,7 +117,7 @@ public sealed class DxfFloorReader
             if (zone)
                 zones.Add(new FloorZoneOutline(poly.Handle, poly.Layer!.Name, loop));
             else if (slope)
-                slopes.Add(new FloorSlopeOutline(poly.Handle, poly.Layer!.Name, loop));
+                (ramp ? ramps : slopes).Add(new FloorSlopeOutline(poly.Handle, poly.Layer!.Name, loop));
             else if (fill is not null)
                 fills.Add(new FloorFillOutline(poly.Handle, poly.Layer!.Name, fill, loop));
             else
@@ -125,7 +129,8 @@ public sealed class DxfFloorReader
             var center = new Vector2(circle.Center.X, circle.Center.Y);
             bool zone = IsZoneLayer(circle.Layer?.Name);
             string? fill = FillCode(circle.Layer?.Name);
-            bool slope = IsSlopeLayer(circle.Layer?.Name);
+            bool ramp = IsRampLayer(circle.Layer?.Name);
+            bool slope = ramp || IsSlopeLayer(circle.Layer?.Name);
             FloorLayerName? layer = null;
             if (!zone && !slope && fill is null && !TryGetLayer(circle.Layer?.Name, circle.Handle, center, issues, invalidLayers, out layer))
                 continue;
@@ -144,7 +149,7 @@ public sealed class DxfFloorReader
             if (zone)
                 zones.Add(new FloorZoneOutline(circle.Handle, circle.Layer!.Name, loop));
             else if (slope)
-                slopes.Add(new FloorSlopeOutline(circle.Handle, circle.Layer!.Name, loop, center));
+                (ramp ? ramps : slopes).Add(new FloorSlopeOutline(circle.Handle, circle.Layer!.Name, loop, center));
             else if (fill is not null)
                 fills.Add(new FloorFillOutline(circle.Handle, circle.Layer!.Name, fill, loop));
             else
@@ -186,7 +191,9 @@ public sealed class DxfFloorReader
             Zones = zones,
             Fills = fills,
             Slopes = slopes,
-            SlopeLines = slopeLines.Concat(ReadSlopeLines(document)).ToList()
+            SlopeLines = slopeLines.Concat(ReadLines(document, IsSlopeLayer)).ToList(),
+            Ramps = ramps,
+            RampLines = rampLines.Concat(ReadLines(document, IsRampLayer)).ToList()
         };
     }
 
@@ -231,10 +238,18 @@ public sealed class DxfFloorReader
         layerName is not null &&
         SlopeLayers.Any(l => string.Equals(l, layerName.Trim(), StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>The lines on the slope layers, in the plan: creases of the sloped areas.</summary>
-    private List<FloorSlopeLine> ReadSlopeLines(DxfDocument document) =>
+    /// <summary>Layers of the ramps (case-insensitive): closed outlines are ramps, a line in each its running line (see <see cref="FloorRampPlanner"/>).</summary>
+    public IReadOnlyList<string> RampLayers { get; init; } = new[] { "FLOOR-RAMP" };
+
+    /// <summary>Whether a layer is a ramp layer.</summary>
+    private bool IsRampLayer(string? layerName) =>
+        layerName is not null &&
+        RampLayers.Any(l => string.Equals(l, layerName.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The lines on some layers, in the plan: creases of sloped areas, running lines of ramps.</summary>
+    private List<FloorSlopeLine> ReadLines(DxfDocument document, Func<string?, bool> onLayer) =>
         document.Entities.Lines
-            .Where(l => IsSlopeLayer(l.Layer?.Name) && DxfPlanCoordinates.IsInPlan(l.Normal))
+            .Where(l => onLayer(l.Layer?.Name) && DxfPlanCoordinates.IsInPlan(l.Normal))
             .Select(l => new FloorSlopeLine(l.Handle, new Vector2(l.StartPoint.X, l.StartPoint.Y), new Vector2(l.EndPoint.X, l.EndPoint.Y)))
             .Where(l => Vector2.Distance(l.Start, l.End) > ClosureToleranceMm)
             .ToList();
@@ -263,7 +278,7 @@ public sealed class DxfFloorReader
 
     /// <summary>Whether a layer is a readable slab layer.</summary>
     private bool IsSlabLayer(string? layerName) =>
-        _layerRule.IsFloorLayer(layerName) && !IsLevelMarkLayer(layerName) && !IsZoneLayer(layerName) && !IsSlopeLayer(layerName) && FillCode(layerName) is null &&
+        _layerRule.IsFloorLayer(layerName) && !IsLevelMarkLayer(layerName) && !IsZoneLayer(layerName) && !IsSlopeLayer(layerName) && !IsRampLayer(layerName) && FillCode(layerName) is null &&
         _layerRule.TryParse(layerName, out FloorLayerName? layer) && layer!.Kind == FloorLayerKind.Slab;
 
     /// <summary>
@@ -429,7 +444,7 @@ public sealed class DxfFloorReader
         out FloorLayerName? layer)
     {
         layer = null;
-        if (!_layerRule.IsFloorLayer(layerName) || IsLevelMarkLayer(layerName) || IsZoneLayer(layerName) || IsSlopeLayer(layerName) || FillCode(layerName) is not null)
+        if (!_layerRule.IsFloorLayer(layerName) || IsLevelMarkLayer(layerName) || IsZoneLayer(layerName) || IsSlopeLayer(layerName) || IsRampLayer(layerName) || FillCode(layerName) is not null)
             return false;
         if (_layerRule.TryParse(layerName, out layer))
             return true;

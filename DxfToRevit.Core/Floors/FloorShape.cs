@@ -10,7 +10,9 @@ namespace DxfToRevit.Core.Floors;
 /// <param name="LowPoints">The drain's points, in millimetres.</param>
 /// <param name="FallMm">How far the low points lie below the floor's top (positive).</param>
 /// <param name="SplitLines">Creases from the outline's corners to the low points, and along a linear drain.</param>
+/// <param name="EdgeOffsets">Points of the outline moved off the floor's top (negative down), for a top sloping as a plane over a flat bottom (a ramp in its screed); none for a shower.</param>
 public sealed record class FloorShape(
     IReadOnlyList<Vector2> LowPoints,
     double FallMm,
-    IReadOnlyList<(Vector2 From, Vector2 To)> SplitLines);
+    IReadOnlyList<(Vector2 From, Vector2 To)> SplitLines,
+    IReadOnlyList<(Vector2 Point, double OffsetMm)>? EdgeOffsets = null);

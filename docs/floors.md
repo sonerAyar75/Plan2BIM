@@ -197,6 +197,41 @@ without a level (`DrainWithoutLevel`) or not below the edges (`SlopeNotDown`), c
 (`SlopeLinesCross`), lines that join no corner to the drain (`SlopeLineNotConnected`). The summary
 lists the areas (*Sloped floors*) with their levels, slopes and screed at the edges and the drain.
 
+## Ramps
+
+A ramp is drawn on `FLOOR-RAMP` (`DxfFloorReader.RampLayers`) and read by `FloorRampPlanner`:
+
+| Drawn | Is |
+|-------|----|
+| a closed outline on `FLOOR-RAMP` | the ramp: the edges of its finished surface |
+| one line in it on `FLOOR-RAMP` | the running line, from end to end (which way it is drawn does not matter) |
+| a level mark at each end of the line | the finished floor at the low and the high end (`-0.45`, `±0.00`) |
+
+The ramp is a plane rising along its running line: rise over the line's length is its slope. A
+level mark belongs to the line end it is nearer to. Its finish comes from the label on it or the
+room's; a room around it is cut around it (comment `<room> - <label text>`, id `RP-<handle>`).
+Turning ramps are drawn as one outline and running line per flight; landings are ordinary areas.
+
+The body under it, decided by the drawing:
+
+| Under the ramp | In Revit |
+|----------------|----------|
+| a slab outline around it (on any slab layer, within 10 cm; a slab step or a slab of its own) | the slab slopes with the ramp (a slope arrow), its top the build-up below the finish |
+| a `FLOOR-FILL-<material>` outline | a fill from the slab up to under the finish, its top sloping over a flat bottom |
+| nothing, and the screed can take up the rise | the slab stays flat; the finish's variable screed takes up the rise |
+| nothing, and the low end lies below what the screed can give | not made (`RampNeedsBody`, error) |
+
+On a body the finish keeps its thickness and slopes along the same slope arrow
+(`FloorSlopeArrow`, the floor's slope arrow in Revit; its top offset is its height at the low end).
+Without one its top is shaped as a plane over a flat bottom (`FloorShape.EdgeOffsets`).
+
+Checks: steeper than 8 % (`RampTooSteep`, warning; TS 9111 for short ramps) or 12 % (error, not
+made), narrower than 120 cm (`RampNarrow`, warning), no running line or more than one
+(`RampWithoutLine`, `ExtraRampLine`, errors), a level missing at an end (`RampWithoutLevels`), the
+same level at both ends (`RampFlat`), a running line not reaching both ends (`RampLineShort`,
+warning). The summary lists the ramps (*Ramps*) with their levels, slope, length, width and body.
+Railings and kerbs are not made yet.
+
 ## Layer names
 
 `FloorLayerRule` reads the layer names:
@@ -221,7 +256,7 @@ gives the whole room that finish (`RoomFinishLabel`), and the text is the room n
 | Entity | Meaning |
 |--------|---------|
 | TEXT or MTEXT on `FLOOR-FINISH-CARPET-2` | The room it stands in gets carpet, 2 cm, over its whole outline; the text names the room |
-| closed polyline on `FLOOR-FINISH-<code>-<cm>` | A finish drawn as an outline, as before; it wins over the labels of its room |
+| closed polyline on `FLOOR-FINISH-<code>-<cm>` | A finish drawn as an outline, as before, with or without a room around it (a landing outside); it wins over the labels of its room. A label of the same finish in it names it: comment `<room> - <label text>`, or the label text alone outside the rooms |
 | line or polyline on `ROOM-SEPARATION` | Closes a room where there is no wall (an open kitchen); arcs count as their chords |
 
 The room outlines come from the model, not the drawing: in Revit the rooms bounded by the wall
@@ -310,7 +345,7 @@ The *Floors* page switches thresholds off or gives them one fixed finish (see *S
 | screed thicker than 15 cm | `ScreedTooThick`, warning (a fill may be needed) |
 | finish not entirely on a slab of the drawing | `FinishOutsideSlab`, warning (not checked when the drawing has no slabs) |
 | finish reaching more than 5 mm into a wall footprint | `FinishUnderWall`, warning |
-| room label inside a drawn finish outline, or in a room that has one | `LabelInDrawnFinish`, warning, the drawn outline is used |
+| room label of another finish inside a drawn finish outline, or in a room that has one | `LabelInDrawnFinish`, warning, the drawn outline is used (a label of the same finish names the outline) |
 | room label standing in no room | `LabelOutsideRooms`, warning, not used |
 | room with labels of different finishes | `ConflictingLabels`, error, the room gets no finish |
 | room with neither a label nor a drawn finish | `RoomWithoutFinish`, warning |
@@ -336,6 +371,10 @@ The *Floors* page switches thresholds off or gives them one fixed finish (see *S
 | creases crossing, or a line joining no corner to the drain | `SlopeLinesCross`, error, flat; `SlopeLineNotConnected`, warning |
 | slope gentler than 1 % or steeper than 3 % | `SlopeOutOfRange`, warning |
 | sloped area without a label or a room finish | `SlopeWithoutFinish`, warning, no floor |
+| ramp without exactly one running line, a level at an end, or with the same level at both ends | `RampWithoutLine`, `ExtraRampLine`, `RampWithoutLevels`, `RampFlat`, error, not made |
+| ramp steeper than 8 % / 12 % | `RampTooSteep`, warning / error, not made |
+| ramp narrower than 120 cm, or its running line short of an end | `RampNarrow`, `RampLineShort`, warning |
+| ramp without a body whose low end the screed cannot reach | `RampNeedsBody`, error, not made |
 
 The finish of a room label is checked like a drawn one (thicker than the build-up, thin screed,
 not on a slab). The checks of the rooms need the rooms of the model (`RoomFinishMatcher`).
@@ -411,10 +450,11 @@ with their DXF locations.
 | Slab steps | `SlabStepPlanner`, `SlabStepPlan` |
 | Raised floors | `RaisedFloorPlanner`, `RaisedFloorPlan`, `FloorFillOutline`, `FloorEdgeCladding`, `RevitSlabEdgeCladding` |
 | Sloped floors | `FloorSlopePlanner`, `FloorSlopePlan`, `FloorSlopeOutline`, `FloorSlopeLine`, `FloorShape`, `FloorShapeArgs` |
+| Ramps | `FloorRampPlanner`, `FloorRampPlan`, `FloorSlopeArrow`, `FloorSlopeArrowArgs` |
 | Floor zones | `FloorZoneOutline`, `FloorZonePlanner` |
 | Checks | `FloorInterpreter`, `FloorInterpretation`, `FloorFinishPlan`, `RoomFinishPlan`, `FloorIssue`, `FloorIssueCode`, `FloorIssueSeverity` |
 | Thresholds | `ThresholdPlanner`, `ThresholdModel` |
-| Rooms | `RoomOutline`, `RoomFinishMatcher`, `RoomFinishMatch`, `RoomFinishAssignment`, `IRoomHost`, `RoomPlacement`, `RoomDescription`, `InMemoryRoomHost`, `RevitRoomHost` |
+| Rooms | `RoomOutline`, `RoomFinishMatcher`, `RoomFinishMatch`, `RoomFinishAssignment`, `IRoomHost`, `RoomPlacement`, `RoomDescription`, `InMemoryRoomHost`, `RevitRoomHost`, `StoreyRoomNumbering` (new rooms numbered 101, 102, ... by storey) |
 | Requests | `FloorCreationRequest`, `FloorCreationRequestFactory`, `FloorTypeProperties`, `FloorTypeLayer`, `FloorTypeLayerRole`, `FloorCreationValidator`, `FloorCreationResult`, `IFloorCreator`, `InMemoryFloorCreator` |
 | Module and options | `FloorImportModule`, `FloorImportOptions`, `FloorImportSettings`, `FloorFinishTypeMap`, `ExistingFloor` |
 | Revit | `FloorCreateArgsMapper`, `FloorCreateArgs`, `FloorCurveArgs`, `FloorTypeNaming`, `RevitFloorTypeResolver`, `RevitFloorWriter`, `RevitFloorCreator` |

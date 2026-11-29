@@ -35,4 +35,10 @@ public sealed record class DxfFloorReadResult(
 
     /// <summary>Lines on the slope layers: creases of the sloped areas.</summary>
     public IReadOnlyList<FloorSlopeLine> SlopeLines { get; init; } = Array.Empty<FloorSlopeLine>();
+
+    /// <summary>Closed outlines on the ramp layers: ramps (see <see cref="FloorRampPlanner"/>).</summary>
+    public IReadOnlyList<FloorSlopeOutline> Ramps { get; init; } = Array.Empty<FloorSlopeOutline>();
+
+    /// <summary>Lines on the ramp layers: running lines of the ramps, from one end to the other.</summary>
+    public IReadOnlyList<FloorSlopeLine> RampLines { get; init; } = Array.Empty<FloorSlopeLine>();
 }

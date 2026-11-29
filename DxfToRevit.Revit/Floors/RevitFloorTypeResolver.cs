@@ -147,6 +147,8 @@ internal sealed class RevitFloorTypeResolver
         structure.StructuralMaterialIndex = layers.Count - 1;
         // A sloped floor (a shower) gets a variable screed: its top follows the shape points, its bottom stays flat.
         int screed = type.Layers.ToList().FindIndex(l => l.Role == FloorTypeLayerRole.Screed);
+        if (screed < 0 && type.FillCode is not null)
+            screed = type.Layers.Count - 1;   // a fill body sloping on top: the fill itself varies
         if (type.IsSloped && screed >= 0 && structure.CanLayerBeVariable(screed))
             structure.VariableLayerIndex = screed;
         return structure;

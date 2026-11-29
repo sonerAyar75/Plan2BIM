@@ -39,7 +39,11 @@ public sealed class FloorCreateArgsMapper
                 ? new FloorShapeArgs(
                     s.LowPoints.Select(p => (Ft(p.X), Ft(p.Y))).ToList(),
                     Ft(s.FallMm),
-                    s.SplitLines.Select(l => ((Ft(l.From.X), Ft(l.From.Y)), (Ft(l.To.X), Ft(l.To.Y)))).ToList())
+                    s.SplitLines.Select(l => ((Ft(l.From.X), Ft(l.From.Y)), (Ft(l.To.X), Ft(l.To.Y)))).ToList(),
+                    s.EdgeOffsets?.Select(e => ((Ft(e.Point.X), Ft(e.Point.Y)), Ft(e.OffsetMm))).ToList())
+                : null,
+            Slope = request.Slope is FloorSlopeArrow a
+                ? new FloorSlopeArrowArgs(Ft(a.Tail.X), Ft(a.Tail.Y), Ft(a.Head.X), Ft(a.Head.Y), a.Ratio)
                 : null
         };
     }
