@@ -727,6 +727,15 @@ their own: the same category, types and existing-element matching, and their joi
 walls and later their doors need both kinds together. Doors and windows in curved walls are the
 second step.
 
+Step 13, DWG: users save their plans as DWG. Rewriting every reader for another library would
+have touched all of them, so DWG gets an intermediate layer instead: ACadSharp reads the DWG and
+`DwgDocumentConverter` turns it into the netDxf document the readers already use; only the entry
+point (`DxfReader`) chooses by the file's extension. The shorter way, writing a DXF with ACadSharp
+and loading it with netDxf, failed: netDxf rejects the objects section ACadSharp writes. A
+dynamic block's anonymous block keeps its link to its source block, and `DwgReadingTests` checks
+that the template saved as DWG in AutoCAD reads exactly like the DXF. The same pattern will let a DWG linked
+into Revit feed the readers.
+
 ---
 
 # Part 3 - Class reference by need

@@ -115,6 +115,7 @@ Source: "{#SourceDir}\DxfToRevit.Addin.dll"; DestDir: "{app}"; Flags: ignorevers
 Source: "{#SourceDir}\DxfToRevit.Addin.deps.json"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\DxfToRevit.Core.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\netDxf.netstandard.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\ACadSharp.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\Microsoft.Extensions.DependencyInjection.Abstractions.dll"; DestDir: "{app}"; Flags: ignoreversion
 
 ; Ribbon icons and the application icon.

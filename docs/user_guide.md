@@ -29,6 +29,11 @@ template and save it under another name. Add layers by the same rules (`WALL-<cm
 `FLOOR-FINISH-<code>-<cm>`); the blocks can be redrawn as long as they keep their rectangle, hinge
 circle and attributes.
 
+**DXF or DWG.** The import reads a DXF, or a DWG saved by AutoCAD directly: choose either in the
+file dialog. A DWG is read the same way as the same drawing saved as DXF. The import reads lines,
+arcs, circles, polylines, texts and blocks; anything else in a DWG (hatches, dimensions, ...) is
+left out, and the first lines of the summary say which kinds and how many.
+
 ### General
 
 | Rule | Detail |

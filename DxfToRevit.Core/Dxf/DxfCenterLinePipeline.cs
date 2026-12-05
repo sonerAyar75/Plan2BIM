@@ -103,6 +103,9 @@ public sealed class DxfCenterLinePipeline
 
         /// <summary>Arcs and circles on wall layers left without a pair, as messages; they make no wall.</summary>
         public IReadOnlyList<string> UnpairedArcs { get; init; } = Array.Empty<string>();
+
+        /// <summary>For a DWG: the entity types it held that the readers do not use, with their counts; empty for a DXF.</summary>
+        public IReadOnlyDictionary<string, int> SkippedDwgEntities { get; init; } = new Dictionary<string, int>();
     }
 
     /// <summary>Creates the pipeline with default collaborators (when there is no composition root).</summary>
@@ -321,7 +324,8 @@ public sealed class DxfCenterLinePipeline
             Openings = openings.Openings,
             OpeningIssues = openingIssues,
             CurvedWallCount = curvedWalls.Count,
-            UnpairedArcs = unpairedArcs
+            UnpairedArcs = unpairedArcs,
+            SkippedDwgEntities = _dxfReader.SkippedDwgEntities
         });
     }
 

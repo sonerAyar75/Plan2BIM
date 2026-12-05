@@ -146,13 +146,13 @@ public sealed class ImportDxfCommand : IExternalCommand
         }
     }
 
-    /// <summary>Asks the user for a DXF file; returns <c>null</c> when cancelled.</summary>
+    /// <summary>Asks the user for a DXF or DWG file; returns <c>null</c> when cancelled.</summary>
     private static string? PickDxf()
     {
         using var dialog = new System.Windows.Forms.OpenFileDialog
         {
-            Title = "Select DXF file",
-            Filter = "DXF files (*.dxf)|*.dxf|All files (*.*)|*.*",
+            Title = "Select DXF or DWG file",
+            Filter = "DXF or DWG files (*.dxf;*.dwg)|*.dxf;*.dwg|DXF files (*.dxf)|*.dxf|DWG files (*.dwg)|*.dwg|All files (*.*)|*.*",
             CheckFileExists = true
         };
 
@@ -173,7 +173,10 @@ public sealed class ImportDxfCommand : IExternalCommand
         IReadOnlyList<RevitWarningGroup> revitWarnings)
     {
         var text = new SummaryText();
-        text.Add($"DXF: {System.IO.Path.GetFileName(path)}");
+        text.Add($"{(DxfReader.IsDwg(path) ? "DWG" : "DXF")}: {System.IO.Path.GetFileName(path)}");
+        if (pipe.SkippedDwgEntities.Count > 0)
+            text.Add("Not read from the DWG (not used by the import): " +
+                     string.Join(", ", pipe.SkippedDwgEntities.OrderBy(s => s.Key).Select(s => $"{s.Key} x{s.Value}")) + ".");
         text.Add($"Wall lines: {pipe.WallLineCount}, face pairs: {pipe.PairCount}, wall solids: {pipe.WallSolidCount}" +
                  (pipe.CurvedWallCount > 0 ? $", curved walls: {pipe.CurvedWallCount}" : string.Empty));
         foreach (ImportModuleResult r in results.Where(r => r.Included))

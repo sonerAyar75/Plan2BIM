@@ -4,7 +4,9 @@ namespace DxfToRevit.Core.Dxf;
 
 /// <summary>
 /// Loads DXF files from disk into a netDxf <see cref="DxfDocument"/>, with path validation and
-/// consistent error reporting. Entities on layers switched off or frozen are left out
+/// consistent error reporting; DWG files are read with ACadSharp and turned into the same document
+/// (<see cref="DwgDocumentConverter"/>), so every reader works on both. Entities on layers switched
+/// off or frozen are left out
 /// (<see cref="DxfHiddenLayers"/>), as they are not shown in AutoCAD either.
 /// </summary>
 public sealed class DxfReader
@@ -21,7 +23,7 @@ public sealed class DxfReader
     public DxfDocument Read(string filePath)
     {
         ValidatePath(filePath);
-        return Prepare(Load(filePath));
+        return Prepare(LoadAny(filePath));
     }
 
     /// <summary>
@@ -41,7 +43,7 @@ public sealed class DxfReader
         return await Task.Run(() =>
         {
             cancellationToken.ThrowIfCancellationRequested();
-            return Prepare(Load(filePath));
+            return Prepare(LoadAny(filePath));
         }, cancellationToken).ConfigureAwait(false);
     }
 
@@ -50,6 +52,31 @@ public sealed class DxfReader
     {
         if (SkipHiddenLayers)
             DxfHiddenLayers.RemoveHiddenEntities(document);
+        return document;
+    }
+
+    /// <summary>
+    /// Entity types a DWG held that the readers do not use (hatches, dimensions, ...), with their
+    /// counts, from the last DWG read; empty after a DXF.
+    /// </summary>
+    public IReadOnlyDictionary<string, int> SkippedDwgEntities { get; private set; } = new Dictionary<string, int>();
+
+    /// <summary>Whether a path is a DWG file, read through <see cref="DwgDocumentConverter"/>.</summary>
+    /// <param name="filePath">File path.</param>
+    public static bool IsDwg(string? filePath) =>
+        string.Equals(Path.GetExtension(filePath), ".dwg", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Loads a DXF with netDxf, or a DWG with ACadSharp turned into the same document.</summary>
+    private DxfDocument LoadAny(string filePath)
+    {
+        if (!IsDwg(filePath))
+        {
+            SkippedDwgEntities = new Dictionary<string, int>();
+            return Load(filePath);
+        }
+
+        DxfDocument document = DwgDocumentConverter.Read(filePath, out IReadOnlyDictionary<string, int> skipped);
+        SkippedDwgEntities = skipped;
         return document;
     }
 

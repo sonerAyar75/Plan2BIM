@@ -20,7 +20,9 @@ dotnet test DxfToRevit.Revit.Tests
 dotnet test DxfToRevit.Revit.Tests -p:RevitApiDir="C:\Program Files\Autodesk\Revit 2025"
 ```
 
-Sample drawings used by the tests are in `Samples/`.
+Sample drawings used by the tests are in `Samples/`. `DwgReadingTests` reads the template saved as
+DWG in AutoCAD (`Samples/DxfToRevit-Template.dwg`) and checks that walls, openings, floors and
+levels read exactly as from the DXF: save both again after editing the template.
 
 `Samples/SampleRooms.dxf` shows every layer and attribute of the import in one 12 × 8 m flat
 (walls `WALL-20` / `WALL-10`, columns, `door`, `window` and `opening` blocks with `TYPE`, `HEIGHT`,

@@ -30,6 +30,7 @@
     <None Include="TestData\**\*" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Samples\SampleRooms.dxf" Link="TestData\SampleRooms.dxf" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Samples\DxfToRevit-Template.dxf" Link="TestData\DxfToRevit-Template.dxf" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Samples\DxfToRevit-Template.dwg" Link="TestData\DxfToRevit-Template.dwg" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
