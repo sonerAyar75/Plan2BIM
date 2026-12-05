@@ -52,7 +52,7 @@ centimetres:
 | `WALL-25` | 250 mm |
 
 - The two faces of a wall must be parallel and exactly the thickness apart (±1 mm), on the same layer.
-- Use lines, not polylines. Explode polylines before saving.
+- Lines and polylines both work; a polyline's straight segments count as lines.
 - Corners (L) and T junctions are found automatically; you do not need to draw the centreline.
 - A wall may have a niche or a pocket on one side: as long as the other face continues, the wall
   continues.
@@ -62,6 +62,14 @@ centimetres:
   inside a door, window or opening block they are ignored.
 - When the same face line could pair with two different lines, the program does not choose; the
   wall is skipped and reported as an *ambiguous face pair*.
+
+**Curved walls** are drawn the same way: both faces as **concentric arcs** on the wall layer (`ARC`
+entities or the arc segments of a polyline), their radii the layer's thickness apart; a round
+room is two concentric **circles**. The wall runs where both faces are drawn, along the arc between
+them, and joins the straight walls at its ends when their centre lines meet there (a straight
+face continuing into an arc does). An arc without its pair is reported (*Wall arcs ignored*);
+ellipses and splines are not read, so convert them to arcs. Doors and windows in curved walls are
+not imported yet.
 
 ### Columns
 

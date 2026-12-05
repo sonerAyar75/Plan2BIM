@@ -174,7 +174,8 @@ public sealed class ImportDxfCommand : IExternalCommand
     {
         var text = new SummaryText();
         text.Add($"DXF: {System.IO.Path.GetFileName(path)}");
-        text.Add($"Wall lines: {pipe.WallLineCount}, face pairs: {pipe.PairCount}, wall solids: {pipe.WallSolidCount}");
+        text.Add($"Wall lines: {pipe.WallLineCount}, face pairs: {pipe.PairCount}, wall solids: {pipe.WallSolidCount}" +
+                 (pipe.CurvedWallCount > 0 ? $", curved walls: {pipe.CurvedWallCount}" : string.Empty));
         foreach (ImportModuleResult r in results.Where(r => r.Included))
             text.Add($"{r.Name} created: {r.Created} / {r.Entries.Count}{(r.CountSuffix is null ? string.Empty : " " + r.CountSuffix)}");
 
@@ -201,6 +202,13 @@ public sealed class ImportDxfCommand : IExternalCommand
         {
             text.Section($"Ambiguous face pairs skipped ({pipe.AmbiguityCount}):", problem: true);
             foreach (string a in pipe.Ambiguities.Take(MaxListedItems))
+                text.Item(a, problem: true);
+        }
+
+        if (pipe.UnpairedArcs.Count > 0)
+        {
+            text.Section($"Wall arcs ignored ({pipe.UnpairedArcs.Count}):", problem: true);
+            foreach (string a in pipe.UnpairedArcs.Take(MaxListedItems))
                 text.Item(a, problem: true);
         }
 

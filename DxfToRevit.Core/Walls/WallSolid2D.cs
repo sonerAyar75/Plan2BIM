@@ -46,4 +46,26 @@ public sealed class WallSolid2D
         ThicknessMm = thicknessMm;
         Outline = outline.ToList().AsReadOnly();
     }
+
+    /// <summary>
+    /// The centre line arc of a curved wall; <c>null</c> for a straight wall. A curved wall's
+    /// <see cref="CenterLine"/> is the chord from the arc's start to its end.
+    /// </summary>
+    public Arc2D? CenterArc { get; private init; }
+
+    /// <summary>Whether the wall is curved.</summary>
+    public bool IsCurved => CenterArc is not null;
+
+    /// <summary>A curved wall: its outline is the ring sector between its faces, as points.</summary>
+    /// <param name="centerArc">The centre line arc.</param>
+    /// <param name="thicknessMm">Wall thickness in millimetres.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="centerArc"/> is <c>null</c>.</exception>
+    public static WallSolid2D FromArc(Arc2D centerArc, double thicknessMm)
+    {
+        ArgumentNullException.ThrowIfNull(centerArc);
+        IReadOnlyList<Vector2> outer = centerArc.WithRadius(centerArc.Radius + thicknessMm / 2).Points();
+        IReadOnlyList<Vector2> inner = centerArc.WithRadius(centerArc.Radius - thicknessMm / 2).Points();
+        List<Vector2> outline = outer.Concat(inner.Reverse()).ToList();
+        return new WallSolid2D(new LineSegment2D(centerArc.Start, centerArc.End), thicknessMm, outline) { CenterArc = centerArc };
+    }
 }

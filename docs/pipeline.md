@@ -8,7 +8,8 @@ result without writing anything; `Run(path, output)` also writes the simulation 
 
 | Element | DXF representation |
 |---------|--------------------|
-| Wall face | `LINE` on a layer `WALL` or `WALL-*` |
+| Wall face | `LINE`, or a polyline's straight segment, on a layer `WALL` or `WALL-*` |
+| Curved wall face | `ARC`, a polyline's arc segment or a `CIRCLE` on a wall layer |
 | Wall thickness | Layer suffix in centimetres: `WALL-15` → 150 mm, `WALL-20` → 200 mm |
 | Column | Closed `LWPOLYLINE` or `CIRCLE` on `COLUMN`, `COLUMNS` or `COLUMN-*` |
 | Door, window, empty opening | Rectangular (dynamic) block `door`, `window` or `opening` on the wall (see @ref openings) |
@@ -32,7 +33,8 @@ with its analysis, which is the input of the import modules (see @ref import_mod
 
 `DxfReader` loads the file once. `DxfLineImportService` extracts the `LINE` entities
 (`DxfGeometryReader`) and classifies each by layer (`DxfLineClassifier` + `WallLayerRule`):
-wall or not, and the encoded thickness.
+wall or not, and the encoded thickness. On the wall layers the polylines' straight segments are
+lines too, and their arcs, the `ARC` and the `CIRCLE` entities are arcs (`DxfGeometryReader.ReadCurves`).
 
 ### 2. Face pairing
 
@@ -98,6 +100,19 @@ turns them into world coordinates, so a polyline with a −Z normal (drawn in a 
 or exploded from a mirrored block) is read where it appears. Entities whose normal is not ±Z are
 skipped. `LINE` end points and `CIRCLE` centres are already world coordinates, so wall lines need
 no conversion.
+
+### Curved walls
+
+`CurvedWallFinder` pairs the arcs of the wall layers: two arcs on one layer with the same centre
+(within 2 mm), their radii the layer's thickness apart (within 2 mm) and overlapping angles are a
+curved wall (`CurvedWall`) along their overlap, its centre line the arc between them (`Arc2D`).
+A pair of full circles becomes two half walls, as Revit makes no closed wall in one piece. Arcs
+without a pair are reported (`Result.UnpairedArcs`). Curved walls do not go through the straight
+stages: `WallSolid2D.FromArc` makes their footprint (the ring sector between the faces), and their
+requests carry the arc (`WallCreationRequest.CenterArc`, `ArcMidMm`), from which Revit makes the
+wall on an `Arc`. A straight wall meets a curved one where their centre lines end at the same point;
+a gap between straight walls that ends at a curved wall's end is not reported as an unmarked gap.
+Openings are matched to straight walls only for now.
 
 ## Thickness assignment
 
