@@ -118,11 +118,11 @@ public static class RevitExistingElementReader
             if (document.GetElement(floor.SketchId) is not Sketch sketch)
                 continue;
 
-            List<netDxf.Vector2>? outer = null;
+            List<Vector2>? outer = null;
             double outerArea = 0;
             foreach (CurveArray loop in sketch.Profile)
             {
-                var points = new List<netDxf.Vector2>();
+                var points = new List<Vector2>();
                 foreach (Curve curve in loop)
                 {
                     IList<XYZ> tessellated = curve.Tessellate();
@@ -138,7 +138,7 @@ public static class RevitExistingElementReader
                 }
             }
 
-            if (outer is null || !PolygonMetrics2D.TryGetAreaCentroid(outer, out netDxf.Vector2 centroid))
+            if (outer is null || !PolygonMetrics2D.TryGetAreaCentroid(outer, out Vector2 centroid))
                 continue;
 
             bool structural = floor.get_Parameter(BuiltInParameter.FLOOR_PARAM_IS_STRUCTURAL)?.AsInteger() == 1;
@@ -153,7 +153,7 @@ public static class RevitExistingElementReader
     private static string? LevelName(Document document, ElementId levelId) =>
         levelId == ElementId.InvalidElementId ? null : (document.GetElement(levelId) as Level)?.Name;
 
-    private static netDxf.Vector2 ToMm(XYZ point) =>
+    private static Vector2 ToMm(XYZ point) =>
         new(LengthUnitConverter.FeetToMm(point.X), LengthUnitConverter.FeetToMm(point.Y));
 }
 #endif

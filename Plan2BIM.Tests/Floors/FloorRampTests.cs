@@ -1,4 +1,5 @@
 using Plan2BIM.Core.Dxf;
+using Vector2 = Plan2BIM.Core.Geometry.Vector2;
 using Plan2BIM.Core.Floors;
 using Plan2BIM.Core.Import;
 using Plan2BIM.Core.InMemory;
@@ -44,7 +45,7 @@ public sealed class FloorRampTests
     {
         var doc = new DxfDocument();
         var layer = new Layer(Ramp);
-        doc.Entities.Add(new Polyline2D(new[] { new Vector2(0, 0), new Vector2(1500, 0), new Vector2(1500, 7000), new Vector2(0, 7000) }, true) { Layer = layer });
+        doc.Entities.Add(new Polyline2D(new netDxf.Vector2[] { new Vector2(0, 0), new Vector2(1500, 0), new Vector2(1500, 7000), new Vector2(0, 7000) }, true) { Layer = layer });
         doc.Entities.Add(new Line(new Vector2(750, 0), new Vector2(750, 7000)) { Layer = layer });
 
         DxfFloorReadResult read = new DxfFloorReader().Read(doc);
@@ -177,7 +178,7 @@ public sealed class FloorRampTests
     {
         if (!doc.Layers.Contains(layer))
             doc.Layers.Add(new Layer(layer));
-        doc.Entities.Add(new Polyline2D(new[]
+        doc.Entities.Add(new Polyline2D(new netDxf.Vector2[]
         {
             new Vector2(x, y), new Vector2(x + w, y), new Vector2(x + w, y + h), new Vector2(x, y + h)
         }, true) { Layer = doc.Layers[layer] });

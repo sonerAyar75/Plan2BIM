@@ -1,7 +1,6 @@
 ﻿
 using Plan2BIM.Core.Dxf;
 using Plan2BIM.Core.Geometry;
-using netDxf;
 
 namespace Plan2BIM.Tests.Dxf;
 

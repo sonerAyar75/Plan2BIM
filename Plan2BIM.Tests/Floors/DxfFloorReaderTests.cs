@@ -1,4 +1,5 @@
 using Plan2BIM.Core.Floors;
+using Vector2 = Plan2BIM.Core.Geometry.Vector2;
 using netDxf.Entities;
 using netDxf.Tables;
 using netDxf;
@@ -13,7 +14,7 @@ public sealed class DxfFloorReaderTests
         if (!doc.Layers.Contains(layer))
             doc.Layers.Add(new Layer(layer));
 
-        var poly = new Polyline2D(new[]
+        var poly = new Polyline2D(new netDxf.Vector2[]
         {
             new Vector2(x, y), new Vector2(x + w, y), new Vector2(x + w, y + h), new Vector2(x, y + h)
         }, closed)
@@ -62,7 +63,7 @@ public sealed class DxfFloorReaderTests
         doc.Entities.Add(new Text("Slab note", new Vector2(100, 100), 250) { Layer = doc.Layers["FLOOR-STRUCTURAL-15"] });
         doc.Entities.Add(new Text("Not a label", new Vector2(100, 100), 250) { Layer = doc.Layers["NOTES"] });
         doc.Entities.Add(new Line(new Vector2(5000, 0), new Vector2(5000, 4000)) { Layer = doc.Layers["ROOM-SEPARATION"] });
-        doc.Entities.Add(new Polyline2D(new[] { new Vector2(0, 4000), new Vector2(2500, 4000), new Vector2(5000, 4000) })
+        doc.Entities.Add(new Polyline2D(new netDxf.Vector2[] { new Vector2(0, 4000), new Vector2(2500, 4000), new Vector2(5000, 4000) })
         {
             Layer = doc.Layers["ROOM-SEPARATION"]
         });
@@ -155,7 +156,7 @@ public sealed class DxfFloorReaderTests
     {
         var doc = new DxfDocument();
         doc.Layers.Add(new Layer("FLOOR-STRUCTURAL-15"));
-        doc.Entities.Add(new Polyline2D(new[]
+        doc.Entities.Add(new Polyline2D(new Polyline2DVertex[]
         {
             new Polyline2DVertex(0, 0), new Polyline2DVertex(2000, 0),
             new Polyline2DVertex(2000, 1000, 1.0), new Polyline2DVertex(0, 1000)
@@ -175,7 +176,7 @@ public sealed class DxfFloorReaderTests
         if (!doc.Layers.Contains(layer))
             doc.Layers.Add(new Layer(layer));
 
-        var poly = new Polyline2D(points, isClosed: true) { Layer = doc.Layers[layer] };
+        var poly = new Polyline2D(points.Select(p => (netDxf.Vector2)p), isClosed: true) { Layer = doc.Layers[layer] };
         doc.Entities.Add(poly);
         return poly;
     }

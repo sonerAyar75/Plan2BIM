@@ -1,3 +1,4 @@
+using Vector2 = Plan2BIM.Core.Geometry.Vector2;
 using Plan2BIM.Core.Dxf;
 using Plan2BIM.Core.Geometry;
 using Plan2BIM.Core.Walls;
@@ -84,7 +85,7 @@ public sealed class CurvedWallTests
         var wall = new Layer("WALL-15");
         doc.Entities.Add(new Arc(new Vector3(0, 0, 0), 2000, 0, 90) { Layer = wall });
         doc.Entities.Add(new Circle(new Vector3(5000, 0, 0), 500) { Layer = wall });
-        doc.Entities.Add(new Polyline2D(new[] { new Polyline2DVertex(0, 0), new Polyline2DVertex(1000, 0, 1), new Polyline2DVertex(2000, 0) }) { Layer = wall });
+        doc.Entities.Add(new Polyline2D(new Polyline2DVertex[] { new Polyline2DVertex(0, 0), new Polyline2DVertex(1000, 0, 1), new Polyline2DVertex(2000, 0) }) { Layer = wall });
         doc.Entities.Add(new Arc(new Vector3(0, 0, 0), 900, 0, 90) { Layer = new Layer("NOTES") });
 
         (IReadOnlyList<DxfLineModel> lines, IReadOnlyList<DxfArcModel> arcs) = new DxfGeometryReader().ReadCurves(doc, new WallLayerRule().IsWallLayer);

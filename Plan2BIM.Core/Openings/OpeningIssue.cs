@@ -1,4 +1,4 @@
-using netDxf;
+using Plan2BIM.Core.Geometry;
 
 namespace Plan2BIM.Core.Openings;
 

@@ -1,7 +1,6 @@
 using Plan2BIM.Core.Geometry;
 using Plan2BIM.Core.Openings;
 using Plan2BIM.Core.Walls;
-using netDxf;
 using static Plan2BIM.Tests.Openings.OpeningTestFixtures;
 
 namespace Plan2BIM.Tests.Openings;

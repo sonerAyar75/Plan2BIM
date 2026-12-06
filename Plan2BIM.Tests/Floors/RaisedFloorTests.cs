@@ -1,4 +1,5 @@
 using Plan2BIM.Core.Dxf;
+using Vector2 = Plan2BIM.Core.Geometry.Vector2;
 using Plan2BIM.Core.Floors;
 using Plan2BIM.Core.Import;
 using Plan2BIM.Core.InMemory;
@@ -130,7 +131,7 @@ public sealed class RaisedFloorTests
     public void Read_FillLayer_OutlinesAreFills_NotInvalidLayers()
     {
         var doc = new DxfDocument();
-        doc.Entities.Add(new Polyline2D(new[] { new Vector2(0, 0), new Vector2(1000, 0), new Vector2(1000, 1000), new Vector2(0, 1000) }, true)
+        doc.Entities.Add(new Polyline2D(new netDxf.Vector2[] { new Vector2(0, 0), new Vector2(1000, 0), new Vector2(1000, 1000), new Vector2(0, 1000) }, true)
             { Layer = new Layer("FLOOR-FILL-BRICK") });
         doc.Entities.Add(new Circle(new Vector2(3000, 0), 500) { Layer = new Layer("FLOOR-FILL") });
 
@@ -192,7 +193,7 @@ public sealed class RaisedFloorTests
     {
         if (!doc.Layers.Contains(layer))
             doc.Layers.Add(new Layer(layer));
-        doc.Entities.Add(new Polyline2D(new[]
+        doc.Entities.Add(new Polyline2D(new netDxf.Vector2[]
         {
             new Vector2(x, y), new Vector2(x + w, y), new Vector2(x + w, y + h), new Vector2(x, y + h)
         }, true) { Layer = doc.Layers[layer] });

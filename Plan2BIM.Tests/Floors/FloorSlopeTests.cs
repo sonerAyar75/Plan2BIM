@@ -1,4 +1,5 @@
 using Plan2BIM.Core.Dxf;
+using Vector2 = Plan2BIM.Core.Geometry.Vector2;
 using Plan2BIM.Core.Floors;
 using Plan2BIM.Core.Import;
 using Plan2BIM.Core.InMemory;
@@ -41,10 +42,10 @@ public sealed class FloorSlopeTests
     {
         var doc = new DxfDocument();
         var layer = new Layer(Slope);
-        doc.Entities.Add(new Polyline2D(new[] { new Vector2(0, 0), new Vector2(2000, 0), new Vector2(2000, 1000), new Vector2(0, 1000) }, true) { Layer = layer });
+        doc.Entities.Add(new Polyline2D(new netDxf.Vector2[] { new Vector2(0, 0), new Vector2(2000, 0), new Vector2(2000, 1000), new Vector2(0, 1000) }, true) { Layer = layer });
         doc.Entities.Add(new Circle(new Vector2(1000, 500), 50) { Layer = layer });
         doc.Entities.Add(new Line(new Vector2(0, 0), new Vector2(1000, 500)) { Layer = layer });
-        doc.Entities.Add(new Polyline2D(new[] { new Vector2(2000, 0), new Vector2(1000, 500), new Vector2(2000, 1000) }, false) { Layer = layer });
+        doc.Entities.Add(new Polyline2D(new netDxf.Vector2[] { new Vector2(2000, 0), new Vector2(1000, 500), new Vector2(2000, 1000) }, false) { Layer = layer });
 
         DxfFloorReadResult read = new DxfFloorReader().Read(doc);
 
@@ -151,7 +152,7 @@ public sealed class FloorSlopeTests
     {
         if (!doc.Layers.Contains(layer))
             doc.Layers.Add(new Layer(layer));
-        doc.Entities.Add(new Polyline2D(new[]
+        doc.Entities.Add(new Polyline2D(new netDxf.Vector2[]
         {
             new Vector2(x, y), new Vector2(x + w, y), new Vector2(x + w, y + h), new Vector2(x, y + h)
         }, true) { Layer = doc.Layers[layer] });

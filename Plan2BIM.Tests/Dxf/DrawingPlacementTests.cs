@@ -2,7 +2,6 @@ using Plan2BIM.Core.Dxf;
 using Plan2BIM.Core.Floors;
 using Plan2BIM.Core.Geometry;
 using Plan2BIM.Tests.Openings;
-using netDxf;
 
 namespace Plan2BIM.Tests.Dxf;
 

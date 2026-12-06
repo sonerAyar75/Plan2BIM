@@ -1,4 +1,5 @@
 using Plan2BIM.Core.Columns;
+using Vector2 = Plan2BIM.Core.Geometry.Vector2;
 using Plan2BIM.Core.Geometry;
 using Plan2BIM.Core.Import;
 using Plan2BIM.Core.InMemory;
@@ -18,7 +19,7 @@ public sealed class DxfColumnReaderFreeformTests
     {
         var doc = new DxfDocument();
         doc.Layers.Add(new Layer("COLUMN"));
-        var poly = new Polyline2D(new[]
+        var poly = new Polyline2D(new netDxf.Vector2[]
         {
             new Vector2(0, 0),
             new Vector2(400, 0),
@@ -43,7 +44,7 @@ public sealed class DxfColumnReaderFreeformTests
         var doc = new DxfDocument();
         doc.Layers.Add(new Layer("COLUMN"));
         // IsClosed=false ama son≈ilk
-        var poly = new Polyline2D(new[]
+        var poly = new Polyline2D(new netDxf.Vector2[]
         {
             new Vector2(0, 0),
             new Vector2(300, 0),

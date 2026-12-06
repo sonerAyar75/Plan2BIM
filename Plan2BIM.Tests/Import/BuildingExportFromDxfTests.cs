@@ -1,4 +1,5 @@
 using Plan2BIM.Core.Geometry;
+using Vector2 = Plan2BIM.Core.Geometry.Vector2;
 using Plan2BIM.Core.Import;
 using Plan2BIM.Core.InMemory;
 using Plan2BIM.Core.Walls;
@@ -29,7 +30,7 @@ public sealed class BuildingExportFromDxfTests
 
         var doc = new DxfDocument();
         doc.Layers.Add(new netDxf.Tables.Layer("COLUMN"));
-        var poly = new Polyline2D(new[]
+        var poly = new Polyline2D(new netDxf.Vector2[]
         {
             new Vector2(5000, 5000),
             new Vector2(5300, 5000),

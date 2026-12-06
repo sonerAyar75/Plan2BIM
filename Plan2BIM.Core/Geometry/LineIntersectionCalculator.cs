@@ -1,4 +1,3 @@
-using netDxf;
 
 namespace Plan2BIM.Core.Geometry;
 

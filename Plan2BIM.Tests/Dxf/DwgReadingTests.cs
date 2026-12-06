@@ -1,3 +1,4 @@
+using Vector2 = Plan2BIM.Core.Geometry.Vector2;
 using Plan2BIM.Core.Dxf;
 using Plan2BIM.Core.Floors;
 using Plan2BIM.Core.Walls;

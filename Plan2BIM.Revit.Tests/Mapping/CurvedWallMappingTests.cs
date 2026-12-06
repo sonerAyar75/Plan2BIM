@@ -2,7 +2,6 @@ using Plan2BIM.Core.Geometry;
 using Plan2BIM.Core.Walls;
 using Plan2BIM.Revit.Common;
 using Plan2BIM.Revit.Walls;
-using netDxf;
 
 namespace Plan2BIM.Revit.Tests.Mapping;
 

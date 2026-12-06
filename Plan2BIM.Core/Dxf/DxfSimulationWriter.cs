@@ -1,3 +1,4 @@
+using Vector2 = Plan2BIM.Core.Geometry.Vector2;
 using Plan2BIM.Core.Columns;
 using Plan2BIM.Core.Geometry;
 using Plan2BIM.Core.Walls;
@@ -133,7 +134,7 @@ public sealed class DxfSimulationWriter
         IReadOnlyList<Vector2> outline,
         Layer layer)
     {
-        var points = outline.Select(p => new Vector2(p.X, p.Y)).ToList();
+        var points = outline.Select(p => new netDxf.Vector2(p.X, p.Y)).ToList();
         return new Polyline2D(points, isClosed: true)
         {
             Layer = layer

@@ -1,3 +1,4 @@
+using Vector2 = Plan2BIM.Core.Geometry.Vector2;
 using Plan2BIM.Core.Dxf;
 using netDxf.Entities;
 using netDxf;

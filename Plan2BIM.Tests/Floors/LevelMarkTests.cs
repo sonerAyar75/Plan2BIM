@@ -1,4 +1,5 @@
 using Plan2BIM.Core.Dxf;
+using Vector2 = Plan2BIM.Core.Geometry.Vector2;
 using Plan2BIM.Core.Floors;
 using Plan2BIM.Core.Import;
 using Plan2BIM.Core.InMemory;
@@ -79,7 +80,7 @@ public sealed class LevelMarkTests
         doc.Entities.Add(new Insert(blank, new Vector2(0, 0)) { Layer = layer });
         doc.Entities.Add(new Text("-0.02", new Vector2(500, 0), 100) { Layer = layer });
         doc.Entities.Add(new Text("+1.00", new Vector2(900, 0), 100) { Layer = new netDxf.Tables.Layer("NOTES") });
-        doc.Entities.Add(new Polyline2D(new[] { new Vector2(0, 0), new Vector2(10, 0), new Vector2(0, 10) }, true) { Layer = layer });
+        doc.Entities.Add(new Polyline2D(new netDxf.Vector2[] { new Vector2(0, 0), new Vector2(10, 0), new Vector2(0, 10) }, true) { Layer = layer });
 
         DxfFloorReadResult read = new DxfFloorReader().Read(doc);
 

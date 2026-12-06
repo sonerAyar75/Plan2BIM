@@ -1,3 +1,4 @@
+using Vector2 = Plan2BIM.Core.Geometry.Vector2;
 using Plan2BIM.Core.Dxf;
 using netDxf.Entities;
 using netDxf;
@@ -107,7 +108,7 @@ public sealed class DxfOpeningReader
     {
         foreach (Polyline2D polyline in entities.OfType<Polyline2D>())
         {
-            var vertices = polyline.Vertexes.Select(v => v.Position).ToList();
+            var vertices = polyline.Vertexes.Select(v => (Vector2)v.Position).ToList();
             if (vertices.Count == 5 && Vector2.Distance(vertices[0], vertices[4]) < 1e-6)
                 vertices.RemoveAt(4);
 

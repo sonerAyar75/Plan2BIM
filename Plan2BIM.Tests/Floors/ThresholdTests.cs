@@ -2,7 +2,7 @@ using Plan2BIM.Core.Dxf;
 using Plan2BIM.Core.Floors;
 using Plan2BIM.Core.Import;
 using Plan2BIM.Core.InMemory;
-using netDxf;
+using Plan2BIM.Core.Geometry;
 using static Plan2BIM.Tests.Openings.OpeningTestFixtures;
 
 namespace Plan2BIM.Tests.Floors;

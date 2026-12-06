@@ -1,4 +1,5 @@
 using Plan2BIM.Core.Dxf;
+using Vector2 = Plan2BIM.Core.Geometry.Vector2;
 using Plan2BIM.Core.Floors;
 using Plan2BIM.Core.Import;
 using Plan2BIM.Core.InMemory;
@@ -39,7 +40,7 @@ public sealed class FloorImportModuleTests
     {
         if (!doc.Layers.Contains(layer))
             doc.Layers.Add(new Layer(layer));
-        doc.Entities.Add(new Polyline2D(new[]
+        doc.Entities.Add(new Polyline2D(new netDxf.Vector2[]
         {
             new Vector2(x, y), new Vector2(x + w, y), new Vector2(x + w, y + h), new Vector2(x, y + h)
         }, true) { Layer = doc.Layers[layer] });

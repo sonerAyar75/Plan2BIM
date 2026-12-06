@@ -1,3 +1,4 @@
+using Plan2BIM.Core.Geometry;
 namespace Plan2BIM.Core.Floors;
 
 /// <summary>
@@ -109,7 +110,7 @@ public sealed class FloorBuildUpCalculator
     /// <param name="name">Name of the area for the message.</param>
     /// <param name="handle">DXF handle for the issue.</param>
     /// <param name="location">Location for the issue.</param>
-    public IEnumerable<FloorIssue> ScreedWarnings(FloorBuildUp buildUp, string name, string? handle, netDxf.Vector2 location)
+    public IEnumerable<FloorIssue> ScreedWarnings(FloorBuildUp buildUp, string name, string? handle, Vector2 location)
     {
         if (IsScreedTooThin(buildUp))
         {

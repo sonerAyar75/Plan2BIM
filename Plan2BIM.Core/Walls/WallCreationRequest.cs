@@ -1,6 +1,5 @@
 using Plan2BIM.Core.Geometry;
 using Plan2BIM.Core.Import;
-using netDxf;
 
 namespace Plan2BIM.Core.Walls;
 

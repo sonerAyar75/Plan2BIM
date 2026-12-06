@@ -1,3 +1,4 @@
+using Plan2BIM.Core.Geometry;
 using Plan2BIM.Core.Import;
 
 namespace Plan2BIM.Core.Floors;
@@ -187,8 +188,8 @@ public sealed class FloorCreationRequestFactory
         ArgumentNullException.ThrowIfNull(slopes);
         return slopes.Select(s =>
         {
-            var splitLines = new List<(netDxf.Vector2 From, netDxf.Vector2 To)>(s.Plan.Creases);
-            IReadOnlyList<netDxf.Vector2> low = s.Plan.DrainPoints;
+            var splitLines = new List<(Vector2 From, Vector2 To)>(s.Plan.Creases);
+            IReadOnlyList<Vector2> low = s.Plan.DrainPoints;
             if (low.Count > 1)
                 splitLines.AddRange(low.Select((p, i) => (p, low[(i + 1) % low.Count])));
 
@@ -225,7 +226,7 @@ public sealed class FloorCreationRequestFactory
         {
             FloorLoop loop = plan.Area.Loop;
             FloorTypeProperties finish = FloorTypeProperties.Finish(_options.FinishTypeMap.Resolve(label.Code), label.Code, buildUp);
-            List<(netDxf.Vector2 Point, double OffsetMm)> ToHigh() =>
+            List<(Vector2 Point, double OffsetMm)> ToHigh() =>
                 loop.Vertices.Select(v => (v, plan.OffsetAt(v) - plan.HighOffsetMm)).ToList();
 
             requests.Add(new FloorCreationRequest(
@@ -235,7 +236,7 @@ public sealed class FloorCreationRequestFactory
             {
                 Comment = comment,
                 Slope = inScreed ? null : new FloorSlopeArrow(plan.Low, plan.High, plan.Ratio),
-                Shape = inScreed ? new FloorShape(Array.Empty<netDxf.Vector2>(), 0, Array.Empty<(netDxf.Vector2, netDxf.Vector2)>(), ToHigh()) : null
+                Shape = inScreed ? new FloorShape(Array.Empty<Vector2>(), 0, Array.Empty<(Vector2, Vector2)>(), ToHigh()) : null
             });
 
             if (plan.Body is null && plan.Fill is FloorFillOutline fill)
@@ -246,7 +247,7 @@ public sealed class FloorCreationRequestFactory
                     _session.BaseLevelName, _buildUp.SlabTopOffsetMm + plan.HighOffsetMm, "fill", fill.Handle)
                 {
                     Comment = comment,
-                    Shape = new FloorShape(Array.Empty<netDxf.Vector2>(), 0, Array.Empty<(netDxf.Vector2, netDxf.Vector2)>(),
+                    Shape = new FloorShape(Array.Empty<Vector2>(), 0, Array.Empty<(Vector2, Vector2)>(),
                         fill.Loop.Vertices.Select(v => (v, plan.OffsetAt(v) - plan.HighOffsetMm)).ToList())
                 });
             }

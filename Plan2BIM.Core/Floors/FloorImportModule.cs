@@ -1,6 +1,6 @@
 using Plan2BIM.Core.Dxf;
 using Plan2BIM.Core.Import;
-using netDxf;
+using Plan2BIM.Core.Geometry;
 
 namespace Plan2BIM.Core.Floors;
 

@@ -97,5 +97,5 @@ public sealed class CurvedWallFinder
         return walls;
     }
 
-    private static double Distance(Arc2D a, Arc2D b) => netDxf.Vector2.Distance(a.Center, b.Center);
+    private static double Distance(Arc2D a, Arc2D b) => Vector2.Distance(a.Center, b.Center);
 }

@@ -1,4 +1,5 @@
 using Plan2BIM.Core.Dxf;
+using Vector2 = Plan2BIM.Core.Geometry.Vector2;
 using Plan2BIM.Core.Floors;
 using Plan2BIM.Core.Import;
 using Plan2BIM.Core.InMemory;
@@ -49,8 +50,8 @@ public sealed class SlabStepTests
     {
         var doc = new DxfDocument();
         var slab = new Layer(SlabLayer);
-        doc.Entities.Add(new Polyline2D(new[] { new Vector2(0, 0), new Vector2(5000, 0), new Vector2(5000, 5000), new Vector2(0, 5000) }, true) { Layer = slab });
-        var hole = new Polyline2D(new[] { new Vector2(1000, 1000), new Vector2(2000, 1000), new Vector2(2000, 2000), new Vector2(1000, 2000) }, true) { Layer = slab };
+        doc.Entities.Add(new Polyline2D(new netDxf.Vector2[] { new Vector2(0, 0), new Vector2(5000, 0), new Vector2(5000, 5000), new Vector2(0, 5000) }, true) { Layer = slab });
+        var hole = new Polyline2D(new netDxf.Vector2[] { new Vector2(1000, 1000), new Vector2(2000, 1000), new Vector2(2000, 2000), new Vector2(1000, 2000) }, true) { Layer = slab };
         doc.Entities.Add(hole);
         doc.Entities.Add(new Text("-0.25", new Vector2(1500, 1500), 100) { Layer = slab });
         doc.Entities.Add(new Text("D1 slab", new Vector2(3000, 3000), 100) { Layer = slab });
@@ -251,7 +252,7 @@ public sealed class SlabStepTests
     {
         if (!doc.Layers.Contains(layer))
             doc.Layers.Add(new Layer(layer));
-        doc.Entities.Add(new Polyline2D(new[]
+        doc.Entities.Add(new Polyline2D(new netDxf.Vector2[]
         {
             new Vector2(x, y), new Vector2(x + w, y), new Vector2(x + w, y + h), new Vector2(x, y + h)
         }, true) { Layer = doc.Layers[layer] });
