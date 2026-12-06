@@ -183,6 +183,26 @@ public sealed class LayerMapTests
     }
 
     [Fact]
+    public void LayerMapSample_WithItsMapFile_ReadsLikeTheTemplate()
+    {
+        // The sample is the template saved in AutoCAD on other layer names (duvar-15, gypsumboard,
+        // dis_duvar); Samples/LayerMap.txt reads them as Plan2BIM layers.
+        LayerMap map = LayerMapFile.Read(OpeningTestFixtures.TestDataPath("LayerMap.txt"), out IReadOnlyList<string> errors);
+        Assert.Empty(errors);
+        var rules = LayerRules.Default with { Map = map };
+
+        DxfDrawing template = new DxfCenterLinePipeline().AnalyzeDrawing(OpeningTestFixtures.TestDataPath("Plan2BIM-Template.dxf"));
+        DxfDrawing sample = new DxfCenterLinePipeline(Core.Openings.OpeningDefinitionRegistry.CreateDefault(), rules)
+            .AnalyzeDrawing(OpeningTestFixtures.TestDataPath("Plan2BIM-LayerMapSample.dxf"));
+
+        Assert.Equal(Walls(template), Walls(sample));
+        Assert.Equal(template.Analysis.Openings.Count, sample.Analysis.Openings.Count);
+        Assert.Equal(new[] { "NOTES" }, LayerReport.Unread(sample.Analysis.LayerContents, rules).Select(l => l.Layer));
+        Assert.Equal(new[] { "dis_duvar", "duvar-15", "gypsumboard" },
+            sample.Analysis.MappedLayers.Select(m => m.Source).Order(StringComparer.OrdinalIgnoreCase));
+    }
+
+    [Fact]
     public void Template_OnlyItsNotesAreUnread_DoorBlocksCountAsRead()
     {
         DxfDrawing drawing = new DxfCenterLinePipeline().AnalyzeDrawing(OpeningTestFixtures.TestDataPath("Plan2BIM-Template.dxf"));
