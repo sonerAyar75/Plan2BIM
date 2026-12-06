@@ -1,4 +1,4 @@
-DxfToRevit uses third-party software. Their copyright notices and licenses are listed below.
+Plan2BIM uses third-party software. Their copyright notices and licenses are listed below.
 Autodesk Revit API assemblies are referenced at build time only and are not distributed.
 
 ===============================================================================

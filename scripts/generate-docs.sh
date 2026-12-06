@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Generates the DxfToRevit documentation with Doxygen.
+# Generates the Plan2BIM documentation with Doxygen.
 # Output: doxygen_out/html/index.html, warnings: doxygen_out/doxygen_warnings.log
 set -euo pipefail
 

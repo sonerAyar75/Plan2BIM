@@ -168,7 +168,7 @@ outline close inside it (within 10 cm) is a raised floor, not an overlap:
 In Revit the top is a finish floor (comment `<room> - <label text>`), the fill body a floor of the
 type *Fill &lt;code&gt; &lt;mm&gt;* made from the slab template (not structural, so takeoffs keep concrete
 and fill apart), and the side cladding a **slab edge** along the top's outer edges with a
-rectangular profile family generated per size (*DxfToRevit Cladding 20 x 170 mm ...*) and the
+rectangular profile family generated per size (*Plan2BIM Cladding 20 x 170 mm ...*) and the
 finish material of the cladding's code (`RevitSlabEdgeCladding`). Should the cladding appear on
 the outer side of the edge, *Flip* on the slab edge turns it.
 
@@ -463,6 +463,6 @@ with their DXF locations.
 ## Status
 
 Done: reading, checks, heights, requests, the module, the Revit writer and type resolver and the
-settings, covered by the tests in `DxfToRevit.Tests/Floors` and `DxfToRevit.Revit.Tests/Mapping`.
+settings, covered by the tests in `Plan2BIM.Tests/Floors` and `Plan2BIM.Revit.Tests/Mapping`.
 Not yet tried in Revit on a real project. Possible next steps: saving the finish type map to a
 file (like the opening type map), and storeys other than the Base Level.

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RevitAddIns>
+  <!-- Ribbon application: creates the "Plan2BIM" tab with Import DXF/DWG, Settings and About buttons.
+       Plan2BIM is the successor of DxfToRevit with its own add-in ids, so both can be installed side by side. -->
+  <AddIn Type="Application">
+    <Name>Plan2BIM Ribbon</Name>
+    <Assembly>Plan2BIM\Plan2BIM.Addin.dll</Assembly>
+    <FullClassName>Plan2BIM.Addin.Plan2BIMApplication</FullClassName>
+    <AddInId>46b10933-2757-40a4-9824-3eddf747e5c9</AddInId>
+    <VendorId>PLAN2BIM</VendorId>
+    <VendorDescription>Plan2BIM</VendorDescription>
+  </AddIn>
+  <!-- Also exposes the import command under Add-Ins > External Tools. -->
+  <AddIn Type="Command">
+    <Name>Plan2BIM Import DXF/DWG</Name>
+    <Assembly>Plan2BIM\Plan2BIM.Addin.dll</Assembly>
+    <FullClassName>Plan2BIM.Addin.ImportDxfCommand</FullClassName>
+    <AddInId>7fdc8406-bee8-43e7-b05e-4510dbd04b9a</AddInId>
+    <VendorId>PLAN2BIM</VendorId>
+    <VendorDescription>Plan2BIM</VendorDescription>
+  </AddIn>
+</RevitAddIns>

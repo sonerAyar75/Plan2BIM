@@ -1,13 +1,13 @@
 # Development history {#development_history}
 
-How DxfToRevit grew from a wall centerline tool into a DXF → Revit importer for walls, columns,
+How Plan2BIM grew from a wall centerline tool into a DXF → Revit importer for walls, columns,
 doors, windows and openings: which requirement started each stage, which classes were written to
 meet it, and what their important methods do. The first part is a summary; the second part gives
 the details; the third part is a class reference grouped by the need each class serves.
 
 **Goal of the program:** remove the work of redrawing an AutoCAD plan in Revit. Drawing is faster
 in AutoCAD, so the user prepares the plan there (wall layers, column layers, opening blocks) and
-DxfToRevit builds the Revit model from it.
+Plan2BIM builds the Revit model from it.
 
 ---
 
@@ -19,13 +19,13 @@ DxfToRevit builds the Revit model from it.
 |---|-------------|--------|--------------|
 | 0 | Turn wall lines of a DXF into Revit walls | Centerline pipeline, host-independent building API, Revit adapter, desktop and console tools | `DxfCenterLinePipeline`, `WallFacePairFinder`, `OpenSideCenterLineBridger`, `WallCenterLineJunctionProcessor`, `BuildingModelService`, `RevitApiDocumentContext` |
 | 1 | Review the program and fix what is wrong | No file written during a Revit import, structural flag honoured, walls of different thickness kept apart, DXF read once, one wall layer rule | `DxfCenterLinePipeline.Analyze`, `CollinearCenterLineMerger.Merge(lines, thicknesses)`, `WallLayerRule` |
-| 2 | Revit-like ribbon icons for light and dark themes, gear icon for settings | Generated vector icon sets | `scripts/IconGenerator`, `DxfToRevitApplication` |
+| 2 | Revit-like ribbon icons for light and dark themes, gear icon for settings | Generated vector icon sets | `scripts/IconGenerator`, `Plan2BIMApplication` |
 | 3 | Columns must be bound to levels like walls (they were always unconnected) | Top level / unconnected height for columns | `RevitColumnPlacement`, `ElementPlacement` |
 | 4 | Circular columns without a round family were squared or skipped | Automatic round family (loaded or from the library), cylinder DirectShape fallback, four modes in the dialog | `ColumnTypeKeys`, `RoundColumnFamilyLocator`, `LibraryFileSearch`, `RevitElementResolver.ResolveColumnSymbol` |
 | 5 | Rotated rectangular columns came in as freeform shapes | Real rectangular family, true sizes, rotated to the DXF angle | `PolygonMetrics2D.TryGetOrientedRectangle`, `ColumnCreationRequest.RotationRadians` |
 | 6 | Freeform (amorphous) columns: Columns category, then level-bound | Columns-category DirectShape, then a generated column family per section shape | `RevitFreeformColumnFamilyBuilder`, `FreeformColumnFamilyNaming` |
 | 7 | Remove leftovers, document everything in English, Doxygen | Dead code removed, XML docs on every type and member, Doxygen site with guide pages, 0 warnings | `docs/*.md`, `Doxyfile`, `scripts/generate-docs.*` |
-| 8 | Installer | Inno Setup 7 script, version 2.0.0, MIT licence and third-party notices | `installer/DxfToRevit.iss`, `scripts/build-installer.ps1` |
+| 8 | Installer | Inno Setup 7 script, version 2.0.0, MIT licence and third-party notices | `installer/Plan2BIM.iss`, `scripts/build-installer.ps1` |
 | 9 | Doors, windows and empty openings must not be misread | Rectangular dynamic block markers, wall matching, attributes, swing from a hinge circle, type map, Revit creation | `DxfOpeningReader`, `OpeningInterpreter`, `OpeningWallMatcher`, `OpeningTypeMap`, `RevitOpeningCreator` |
 | 10 | Load the DXF first, then map its opening codes to Revit families | DXF-first import flow; the type map editor lists the codes found in the drawing | `OpeningCodeSummary`, `OpeningTypeMapRows`, `OpeningTypeMapForm` |
 | 11 | Doors came in mirrored in both directions | Door orientation conventions corrected (verified in Revit 2025) | `OpeningOrientationPlanner` |
@@ -56,7 +56,7 @@ DxfToRevit builds the Revit model from it.
 | Describe what to build, independent of Revit | `WallCreationRequest`, `ColumnCreationRequest`, `OpeningCreationRequest`, their factories and validators, `BuildingModelService` |
 | Decide Revit details without the API (testable) | `LengthUnitConverter`, the `*CreateArgsMapper`s, `LevelMatchPlanner`, `WallTypeMatchPlanner`, `ColumnTypeMatchPlanner`, `OpeningOrientationPlanner`, `OpeningTypeKey` |
 | Write to Revit | `RevitApiDocumentContext`, the writers and type resolvers of each feature, `RevitColumnPlacement`, `RevitFreeformColumnFamilyBuilder`, `RevitImportBatch` |
-| User interface | `DxfToRevitApplication`, `ImportDxfCommand`, `ImportSettingsForm`, `OpeningTypeMapEditor`, the preferences classes |
+| User interface | `Plan2BIMApplication`, `ImportDxfCommand`, `ImportSettingsForm`, `OpeningTypeMapEditor`, the preferences classes |
 
 ---
 
@@ -69,10 +69,10 @@ thickness (`WALL-20` = 200 mm). Revit needs one centerline and a thickness per w
 
 **Design.** Three layers, so the geometry can be developed and tested without Revit:
 
-- `DxfToRevit.Core`: reading, rules, models, geometry, the pipeline and a host-independent
+- `Plan2BIM.Core`: reading, rules, models, geometry, the pipeline and a host-independent
   building API (requests → validators → creator interfaces);
-- `DxfToRevit.Revit`: the Revit adapter;
-- `DxfToRevit.Addin`, `DxfToRevit.App`, `DxfToRevit.Console`: user entry points.
+- `Plan2BIM.Revit`: the Revit adapter;
+- `Plan2BIM.Addin`, `Plan2BIM.App`, `Plan2BIM.Console`: user entry points.
 
 **Pipeline** (`DxfCenterLinePipeline`):
 
@@ -116,7 +116,7 @@ type of the right thickness; `RevitApiDocumentContext.CreateBasicWall` calls `Wa
 **Requirement.** Revit-like icons, visible on light and dark themes; a gear for settings.
 
 `scripts/IconGenerator` draws the icons from vectors into PNG sets for both themes;
-`DxfToRevitApplication` creates the *DxfToRevit* tab and picks the set that matches the Revit theme.
+`Plan2BIMApplication` creates the *Plan2BIM* tab and picks the set that matches the Revit theme.
 
 ## Stage 3 - Columns bound to levels
 
@@ -178,7 +178,7 @@ warnings. The only non-English text left is data: the Turkish parameter names in
 
 **Requirement.** An Inno Setup 7 installer; then preparation for GitHub.
 
-`installer/DxfToRevit.iss` installs the add-in for the current user (or all users) and shows the
+`installer/Plan2BIM.iss` installs the add-in for the current user (or all users) and shows the
 MIT licence; `scripts/build-installer.ps1` builds with `DeployAddin=false` and compiles the
 installer. The version (2.0.0) comes from `Directory.Build.props`. `LICENSE.txt` (MIT) and
 `THIRD-PARTY-NOTICES.txt` were added and the repository was reduced to a single commit.
@@ -736,6 +736,14 @@ dynamic block's anonymous block keeps its link to its source block, and `DwgRead
 that the template saved as DWG in AutoCAD reads exactly like the DXF. The same pattern will let a DWG linked
 into Revit feed the readers.
 
+Step 14, Plan2BIM: with DWG input, floors and a future IFC output the name DxfToRevit no longer
+described the product, and "Revit" in a product name is Autodesk's trademark, so it is now
+"Plan2BIM for Revit". The rename is complete rather than cosmetic: projects, namespaces, the
+solution, the add-in ids, the vendor id, the install folder, the installer AppId, the generated
+family names and the DirectShape application id all say Plan2BIM. Plan2BIM is therefore a new
+product beside DxfToRevit, which is deprecated and keeps its last release; installing one never
+upgrades or removes the other. The project history before this step uses the old names.
+
 ---
 
 # Part 3 - Class reference by need
@@ -815,7 +823,7 @@ the generated API reference.
 | `BuildingModelService` | Validate and forward to the host creators | `CreateWalls`, `CreateColumns`, `CreateOpenings(requests, hostWallIds)`, `CreateFloors` |
 | `IWallCreator`, `IColumnCreator`, `IOpeningCreator`, `IFloorCreator` | Hosts are interchangeable | implemented by in-memory and Revit creators |
 | `InMemoryBuildingModel` and in-memory creators | Test the whole flow without Revit | `Walls`, `Columns`, `Openings`, `Floors` |
-| `ServiceCollectionExtensions` | Dependency injection registration | `AddDxfToRevitCore`, `AddDxfToRevitBuildingInMemory` |
+| `ServiceCollectionExtensions` | Dependency injection registration | `AddPlan2BIMCore`, `AddPlan2BIMBuildingInMemory` |
 
 ## Revit decisions without the API (unit-tested)
 
@@ -850,7 +858,7 @@ the generated API reference.
 
 | Class | Why it exists | Important members |
 |-------|---------------|-------------------|
-| `DxfToRevitApplication` | Ribbon tab with themed icons | `OnStartup` |
+| `Plan2BIMApplication` | Ribbon tab with themed icons | `OnStartup` |
 | `ImportDxfCommand` | The import: DXF → analysis → settings → requests → batch → summary | `Execute` |
 | `SettingsCommand`, `AboutCommand` | Settings without importing; about box | `Execute` |
 | `ImportSettingsForm` | Categories to import, levels, column modes, DXF summary, one page per kind of element | `IncludedCategoryKeys`, `SkipExisting`, `SelectedBaseLevelName`, … |

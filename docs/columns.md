@@ -61,7 +61,7 @@ builds a loadable family from the Revit column template (`Metric Column.rft`):
 
 The family is saved to a temporary file, loaded into the project and placed like any other
 column, so it follows the base and top levels. Identical sections share one family: the name is
-derived from the shape (`FreeformColumnFamilyNaming`, e.g. `DxfToRevit Freeform 400x400 - 1a2b3c4d`),
+derived from the shape (`FreeformColumnFamilyNaming`, e.g. `Plan2BIM Freeform 400x400 - 1a2b3c4d`),
 independent of position, start vertex and winding.
 
 If the family cannot be built, or the option is off, the column becomes an extruded DirectShape

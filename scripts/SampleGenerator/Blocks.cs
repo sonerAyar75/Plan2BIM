@@ -2,7 +2,7 @@ using netDxf;
 using netDxf.Blocks;
 using netDxf.Entities;
 
-/// <summary>The blocks DxfToRevit reads, shared by the sample drawing and the template.</summary>
+/// <summary>The blocks Plan2BIM reads, shared by the sample drawing and the template.</summary>
 internal static class Blocks
 {
     /// <summary>

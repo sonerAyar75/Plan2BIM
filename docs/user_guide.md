@@ -3,13 +3,13 @@
 [TOC]
 
 This guide is for the people who prepare drawings in AutoCAD and import them into Revit. It
-explains how to draw walls, floors, columns, doors, windows and openings so that DxfToRevit recognises
+explains how to draw walls, floors, columns, doors, windows and openings so that Plan2BIM recognises
 them, how to run the import and how to read the summary. The other pages of this documentation
 describe how the program works inside.
 
 ## The idea
 
-You draw the plan in AutoCAD, where drawing is fast, and DxfToRevit builds the Revit model from
+You draw the plan in AutoCAD, where drawing is fast, and Plan2BIM builds the Revit model from
 it: walls, slabs and floor finishes, columns, doors, windows and wall openings, on the levels you
 choose. The program never guesses: an element is created only when the drawing follows the rules
 below, and everything
@@ -20,7 +20,7 @@ that does not fit is listed in the summary with its DXF coordinates.
 `Samples/SampleRooms.dxf` is a small flat drawn by these rules, with every layer, block and
 attribute below; open it next to this guide, or import it to try the add-in.
 
-To start a drawing of your own, open `Samples/DxfToRevit-Template.dxf`: it has every layer the
+To start a drawing of your own, open `Samples/Plan2BIM-Template.dxf`: it has every layer the
 add-in reads, with a colour and a description, and the `door`, `window`, `opening` and `level`
 blocks ready to insert, and a small flat drawn by these rules, with a bordered bedroom on
 `FLOOR-ZONE`. Its legend is on `NOTES` and is not imported. Copy the layers and blocks
@@ -267,7 +267,7 @@ If you switch the circle position with **visibility states** of a dynamic block 
 
 ### Step by step
 
-1. **DxfToRevit** tab → **Import DXF** → choose the DXF file. The drawing is analysed; nothing
+1. **Plan2BIM** tab → **Import DXF/DWG** → choose the DXF file. The drawing is analysed; nothing
    is written yet.
 2. The settings dialog has one page per kind of element; choose a page on the left (or press
    **Ctrl+Tab**). Under each page name you see what it will import. Each page lists its categories
@@ -371,7 +371,7 @@ file is to choose the types once in the table and save them.
 The file format, one assignment per line:
 
 ```
-# DxfToRevit opening type map
+# Plan2BIM opening type map
 Category;Code;RevitType
 Door;1;M_Single-Flush::0915 x 2134mm
 Door;2;M_Double-Flush::1830 x 2134mm

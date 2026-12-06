@@ -12,13 +12,13 @@
   </PropertyGroup>
 
   <!--
-    Product version, stamped into every assembly. The installer (installer/DxfToRevit.iss) reads it
-    from DxfToRevit.Addin.dll, so this is the single place to change the release version.
+    Product version, stamped into every assembly. The installer (installer/Plan2BIM.iss) reads it
+    from Plan2BIM.Addin.dll, so this is the single place to change the release version.
   -->
   <PropertyGroup>
     <Version>2.1.0</Version>
-    <Product>DxfToRevit</Product>
-    <Company>DxfToRevit</Company>
+    <Product>Plan2BIM</Product>
+    <Company>Plan2BIM</Company>
     <Copyright>Copyright (c) 2026 Soner Ayar</Copyright>
   </PropertyGroup>
 </Project>

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Generates the DxfToRevit documentation with Doxygen.
+    Generates the Plan2BIM documentation with Doxygen.
 
 .DESCRIPTION
     Runs doxygen with the repository Doxyfile. The output is written to doxygen_out/html and the

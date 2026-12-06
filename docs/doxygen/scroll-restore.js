@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var KEY = 'dxfToRevitScrollTop';
+  var KEY = 'plan2bimScrollTop';
 
   function content() {
     return document.getElementById('doc-content');

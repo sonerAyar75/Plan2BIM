@@ -1,4 +1,4 @@
-# Doxygen configuration for DxfToRevit.
+# Doxygen configuration for Plan2BIM.
 # Generate with:  scripts/generate-docs.ps1  (Windows)  or  scripts/generate-docs.sh
 # Output:         doxygen_out/html/index.html
 # Only non-default settings are listed; run "doxygen -x Doxyfile" to see the effective differences.
@@ -6,9 +6,9 @@
 #---------------------------------------------------------------------------
 # Project
 #---------------------------------------------------------------------------
-PROJECT_NAME           = "DxfToRevit"
+PROJECT_NAME           = "Plan2BIM for Revit"
 PROJECT_NUMBER         = "2.0"
-PROJECT_BRIEF          = "DXF walls and columns to Autodesk Revit: centerline pipeline, host-independent building model and Revit add-in"
+PROJECT_BRIEF          = "DXF and DWG plans to Autodesk Revit: centerline pipeline, host-independent building model and Revit add-in"
 OUTPUT_DIRECTORY       = doxygen_out
 OUTPUT_LANGUAGE        = English
 INPUT_ENCODING         = UTF-8
@@ -53,11 +53,11 @@ WARN_LOGFILE           = doxygen_out/doxygen_warnings.log
 # Input
 #---------------------------------------------------------------------------
 INPUT                  = docs \
-                         DxfToRevit.Core \
-                         DxfToRevit.Revit \
-                         DxfToRevit.Addin \
-                         DxfToRevit.App \
-                         DxfToRevit.Console
+                         Plan2BIM.Core \
+                         Plan2BIM.Revit \
+                         Plan2BIM.Addin \
+                         Plan2BIM.App \
+                         Plan2BIM.Console
 FILE_PATTERNS          = *.cs *.md
 RECURSIVE              = YES
 EXCLUDE_PATTERNS       = */bin/* */obj/* */doxygen_out/*

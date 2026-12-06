@@ -2,10 +2,10 @@
   <!--
     Doxygen integration.
 
-    Generate the documentation after building DxfToRevit.Core:
-      dotnet build DxfToRevit.Core -p:GenerateDocs=true
+    Generate the documentation after building Plan2BIM.Core:
+      dotnet build Plan2BIM.Core -p:GenerateDocs=true
     or run the target directly:
-      dotnet msbuild DxfToRevit.Core -t:GenerateDocs
+      dotnet msbuild Plan2BIM.Core -t:GenerateDocs
 
     DoxygenExe can point to a doxygen executable that is not on PATH:
       -p:DoxygenExe="C:\Program Files\doxygen\bin\doxygen.exe"
@@ -19,7 +19,7 @@
   <!-- Runs once per solution build (attached to the core project only). -->
   <Target Name="GenerateDocsAfterBuild"
           AfterTargets="Build"
-          Condition="'$(GenerateDocs)' == 'true' and '$(MSBuildProjectName)' == 'DxfToRevit.Core'"
+          Condition="'$(GenerateDocs)' == 'true' and '$(MSBuildProjectName)' == 'Plan2BIM.Core'"
           DependsOnTargets="GenerateDocs" />
 
   <Target Name="GenerateDocs">

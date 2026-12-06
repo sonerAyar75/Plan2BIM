@@ -16,8 +16,8 @@ comments in the source code and the Markdown pages in `docs/`.
 ```
 
 ```bash
-# MSBuild: generate the docs after building DxfToRevit.Core
-dotnet build DxfToRevit.Core -p:GenerateDocs=true
+# MSBuild: generate the docs after building Plan2BIM.Core
+dotnet build Plan2BIM.Core -p:GenerateDocs=true
 ```
 
 The output is written to `doxygen_out/html/index.html`; warnings go to

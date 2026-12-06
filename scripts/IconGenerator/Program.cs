@@ -8,7 +8,7 @@ using System.Windows.Media.Imaging;
 // Every icon is produced at 16 and 32 px, in a light and a dark theme variant:
 //   <Name>_Light_16.png, <Name>_Light_32.png, <Name>_Dark_16.png, <Name>_Dark_32.png
 // "Light" is for the light theme background (dark strokes), "Dark" for the dark theme (light strokes).
-// It also writes DxfToRevit.ico (16, 32, 48 and 256 px) for the installer and the uninstall entry.
+// It also writes Plan2BIM.ico (16, 32, 48 and 256 px) for the installer and the uninstall entry.
 
 string outDir = args.Length > 0 ? args[0] : "Resources";
 Directory.CreateDirectory(outDir);
@@ -42,7 +42,7 @@ var thread = new Thread(() =>
             dc.Pop();
         })))
         .ToList();
-    SaveIco(Path.Combine(outDir, "DxfToRevit.ico"), icoFrames);
+    SaveIco(Path.Combine(outDir, "Plan2BIM.ico"), icoFrames);
 });
 thread.SetApartmentState(ApartmentState.STA);
 thread.Start();

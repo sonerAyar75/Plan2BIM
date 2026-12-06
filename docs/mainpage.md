@@ -1,6 +1,6 @@
-# DxfToRevit {#mainpage}
+# Plan2BIM for Revit {#mainpage}
 
-**DxfToRevit** turns 2D architectural DXF drawings into Autodesk Revit walls, columns, doors, windows and openings.
+**Plan2BIM** (the successor of the deprecated DxfToRevit) turns 2D architectural DXF and DWG plans into Autodesk Revit walls, columns, floors, doors, windows and openings.
 It reads wall face lines and column outlines from layer-coded DXF files, computes wall
 centerlines with correct L/T junctions, and creates native Revit elements bound to levels.
 
@@ -39,13 +39,13 @@ The API reference (namespaces, classes, members) is available from the navigatio
 
 | Project | Role |
 |---------|------|
-| `DxfToRevit.Core` | Geometry, DXF reading, models, layer rules, pipeline, host-independent building API |
-| `DxfToRevit.Revit` | Revit adapter: API-free create planners plus the Revit document context |
-| `DxfToRevit.Addin` | Revit 2025 add-in (ribbon, settings dialog, import command) |
-| `DxfToRevit.App` | Windows desktop tool: DXF → simulation DXF |
-| `DxfToRevit.Console` | Command line tool: DXF → simulation DXF |
-| `DxfToRevit.Tests` | Core unit tests (xUnit) |
-| `DxfToRevit.Revit.Tests` | Adapter tests (mapping, planners, smoke, skipped integration tests) |
+| `Plan2BIM.Core` | Geometry, DXF reading, models, layer rules, pipeline, host-independent building API |
+| `Plan2BIM.Revit` | Revit adapter: API-free create planners plus the Revit document context |
+| `Plan2BIM.Addin` | Revit 2025 add-in (ribbon, settings dialog, import command) |
+| `Plan2BIM.App` | Windows desktop tool: DXF → simulation DXF |
+| `Plan2BIM.Console` | Command line tool: DXF → simulation DXF |
+| `Plan2BIM.Tests` | Core unit tests (xUnit) |
+| `Plan2BIM.Revit.Tests` | Adapter tests (mapping, planners, smoke, skipped integration tests) |
 | `scripts/IconGenerator` | Generates the light/dark ribbon icons |
 | `scripts/SampleGenerator` | Writes `Samples/SampleRooms.dxf`, a sample flat with every layer and attribute |
 
@@ -53,14 +53,14 @@ The API reference (namespaces, classes, members) is available from the navigatio
 
 ```bash
 # Build and run all tests
-dotnet test DxfToRevit.Tests
-dotnet test DxfToRevit.Revit.Tests
+dotnet test Plan2BIM.Tests
+dotnet test Plan2BIM.Revit.Tests
 
 # Simulation DXF from the command line (writes <input>_centerline.dxf)
-dotnet run --project DxfToRevit.Console -- Samples/Sample.dxf
+dotnet run --project Plan2BIM.Console -- Samples/Sample.dxf
 
 # Build and deploy the Revit add-in (Revit must be closed)
-dotnet build DxfToRevit.Addin
+dotnet build Plan2BIM.Addin
 ```
 
 ## Conventions
