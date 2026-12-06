@@ -13,4 +13,7 @@ public sealed record class DrawingText(string Handle, string Layer, PlanFacing F
 {
     /// <inheritdoc />
     public override DrawingEntity Place(PlanTransform placement) => this with { Position = placement.Apply(Position) };
+
+    /// <inheritdoc />
+    public override DrawingEntity Scale(double factor) => this with { Position = Position * factor };
 }

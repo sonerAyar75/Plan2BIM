@@ -1,4 +1,6 @@
+using Plan2BIM.Core.Drawings;
 using Plan2BIM.Core.Geometry;
+using Plan2BIM.Core.Pipeline;
 using Plan2BIM.Revit.Links;
 
 namespace Plan2BIM.Revit.Tests.Mapping;
@@ -54,20 +56,45 @@ public sealed class LinkedDrawingPlacementTests
     }
 
     [Fact]
-    public void Units_MillimetresAndScaleOne_AreAccepted()
+    public void Units_ScaleOne_IsAccepted()
     {
-        Assert.Null(LinkedDrawingUnits.Problem("millimeter", 1, 1));
-        Assert.Null(LinkedDrawingUnits.Problem("Millimetre", 1, null));
-        Assert.Null(LinkedDrawingUnits.Problem(null, null, null));   // what Revit does not give is not checked
+        Assert.Null(LinkedDrawingUnits.Problem(1, 1));
+        Assert.Null(LinkedDrawingUnits.Problem(1, null));
+        Assert.Null(LinkedDrawingUnits.Problem(null, null));   // what Revit does not give is not checked
         Assert.Equal("Import units: millimeter, scale factor: 1, instance scale: 1.", LinkedDrawingUnits.Describe("millimeter", 1, 1));
     }
 
     [Fact]
-    public void Units_OtherUnitsOrScales_AreRefused()
+    public void Units_OtherScales_AreRefused()
     {
-        Assert.Contains("Import Units are centimeter", LinkedDrawingUnits.Problem("centimeter", 1, 1));
-        Assert.Contains("Scale Factor is 0.1", LinkedDrawingUnits.Problem("millimeter", 0.1, 1));
-        Assert.Contains("instance is scaled (2)", LinkedDrawingUnits.Problem("millimeter", 1, 2));
+        Assert.Contains("Scale Factor is 0.1", LinkedDrawingUnits.Problem(0.1, 1));
+        Assert.Contains("instance is scaled (2)", LinkedDrawingUnits.Problem(1, 2));
+    }
+
+    /// <summary>A drawing in centimetres linked with Import Units Centimeter is the right use: accepted.</summary>
+    [Fact]
+    public void Units_ImportUnitsOfTheDrawingsUnit_Fit()
+    {
+        var centimetres = new DrawingUnitResolution(DrawingUnit.Centimetres, DrawingUnitSource.Measured, DrawingUnit.Millimetres, DrawingUnit.Centimetres);
+
+        Assert.Null(LinkedDrawingUnits.Mismatch("Centimeter", centimetres));
+        Assert.Null(LinkedDrawingUnits.Mismatch(null, centimetres));            // not given: not checked
+        Assert.Null(LinkedDrawingUnits.Mismatch("Auto-Detect", centimetres));   // not a unit: not checked
+        Assert.Null(LinkedDrawingUnits.Mismatch("Millimeter", DrawingUnitResolution.AssumedMillimetres));
+    }
+
+    /// <summary>A drawing in centimetres linked as millimetres shows ten times smaller: refused, with the fix.</summary>
+    [Fact]
+    public void Units_OtherImportUnits_AreRefusedWithTheFix()
+    {
+        var centimetres = new DrawingUnitResolution(DrawingUnit.Centimetres, DrawingUnitSource.Measured, DrawingUnit.Millimetres, DrawingUnit.Centimetres);
+
+        string? problem = LinkedDrawingUnits.Mismatch("Millimeter", centimetres);
+
+        Assert.NotNull(problem);
+        Assert.Contains("read in centimetres (from the wall thicknesses)", problem);
+        Assert.Contains("10 times smaller", problem);
+        Assert.Contains("Set Import Units to Centimeter", problem);
     }
 
     [Fact]

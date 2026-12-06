@@ -63,4 +63,12 @@ public sealed record class DrawingBlockReference(
             RotationDegrees = Facing == PlanFacing.Down ? RotationDegrees - degrees : RotationDegrees + degrees
         };
     }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The block definition stays in its own units: the reference scales it, so its scale factors
+    /// grow with the drawing. Attribute values are text and stay as they are.
+    /// </remarks>
+    public override DrawingEntity Scale(double factor) =>
+        this with { Position = Position * factor, ScaleX = ScaleX * factor, ScaleY = ScaleY * factor };
 }

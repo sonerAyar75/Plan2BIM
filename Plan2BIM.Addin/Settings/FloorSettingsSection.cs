@@ -9,7 +9,7 @@ namespace Plan2BIM.Addin.Settings;
 /// <summary>
 /// The floor settings of <see cref="FloorImportModule"/>: the storey build-up (slab top, the level, to the finished floor)
 /// and the thinnest screed, the floor type slabs are made from, and the finish types: one row per
-/// finish code of the DXF and a default row (<c>*</c>), each with the floor type its finish type is
+/// finish code of the drawing and a default row (<c>*</c>), each with the floor type its finish type is
 /// made from; and the room finishes and thresholds. The groups are disabled when their floors are
 /// not imported.
 /// </summary>
@@ -64,7 +64,7 @@ internal sealed class FloorSettingsSection : IImportSettingsSection
 
     /// <summary>Creates the section.</summary>
     /// <param name="settings">Session floor settings, read for the initial state and written by <see cref="Save"/>.</param>
-    /// <param name="finishCodes">Finish codes of the DXF; empty without a DXF.</param>
+    /// <param name="finishCodes">Finish codes of the drawing; empty without a drawing.</param>
     public FloorSettingsSection(FloorImportSettings settings, IReadOnlyList<string> finishCodes)
     {
         _settings = settings;

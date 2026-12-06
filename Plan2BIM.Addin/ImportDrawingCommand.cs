@@ -2,6 +2,7 @@ using Autodesk.Revit.Attributes;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
 using Plan2BIM.Addin.Settings;
+using Plan2BIM.Core.Drawings;
 using Plan2BIM.Core.Pipeline;
 using Plan2BIM.Core.Geometry;
 using Plan2BIM.Core.Import;
@@ -14,13 +15,13 @@ using Plan2BIM.Revit.Links;
 namespace Plan2BIM.Addin;
 
 /// <summary>
-/// Ribbon command "Import DXF": imports walls, columns, doors, windows and openings from a DXF drawing
+/// Ribbon command "Import DXF/DWG": imports walls, columns, doors, windows and openings from a DXF or DWG drawing
 /// into the active project.
 /// </summary>
 /// <remarks>
-/// Flow: DXF file selection → pipeline analysis (no files are written) → settings dialog (the
+/// Flow: drawing file selection → pipeline analysis (no files are written) → settings dialog (the
 /// categories of the modules of <see cref="ImportModuleCatalog"/>, levels, height, column options,
-/// and the door/window codes found in the DXF mapped to Revit types) → <see cref="ImportCoordinator"/>
+/// and the door/window codes found in the drawing mapped to Revit types) → <see cref="ImportCoordinator"/>
 /// plans every module (requests, elements already in the model) → creation in module order →
 /// summary dialog. All elements are written in one batch transaction (<see cref="RevitImportBatch"/>):
 /// one sub-transaction per element, one commit, one undo step; rolled back when nothing was created.
@@ -66,6 +67,7 @@ public sealed class ImportDrawingCommand : IExternalCommand
         {
             var heightsUsed = settings.Openings.DefaultHeights;
             string mapUsed = MapKey(settings.Layers.Map);
+            DrawingUnit? unitUsed = settings.Units.Unit;
             if (!TryAnalyze(path, placement, settings, out drawing, ref message))
                 return Result.Failed;
 
@@ -78,7 +80,7 @@ public sealed class ImportDrawingCommand : IExternalCommand
                 string counts = $"Wall lines: {drawing.Analysis.WallLineCount}, face pairs: {drawing.Analysis.PairCount}, ambiguities: {drawing.Analysis.AmbiguityCount}, columns: {drawing.Analysis.ColumnCount}.";
                 if (unread.Count == 0)
                 {
-                    TaskDialog.Show(ProductInfo.Name, $"Nothing to import from this DXF.\n{counts}");
+                    TaskDialog.Show(ProductInfo.Name, $"Nothing to import from this drawing.\n{counts}");
                     return Result.Cancelled;
                 }
 
@@ -90,7 +92,7 @@ public sealed class ImportDrawingCommand : IExternalCommand
 
             settingsForm = new ImportSettingsForm(
                 settings, doc, choices,
-                ImportModuleCatalog.CreateSettingsSections(settings, drawing, link is null ? "Reload drawing" : "Reload link"),
+                ImportModuleCatalog.CreateSettingsSections(settings, drawing, link is null ? "Reload drawing" : "Reload link", link?.ImportUnits),
                 System.IO.Path.GetFileName(path), WallImportModule.SlabAboveMm(drawing), baseLevelName)
             {
                 StartPage = reloaded ? ImportSettingsPage.Layers : null
@@ -115,7 +117,7 @@ public sealed class ImportDrawingCommand : IExternalCommand
 
             // Default heights only matter for blocks without height attributes, and the layer map
             // decides what the readers see; re-read when either changed.
-            bool reread = settings.Openings.DefaultHeights != heightsUsed || MapKey(settings.Layers.Map) != mapUsed;
+            bool reread = settings.Openings.DefaultHeights != heightsUsed || MapKey(settings.Layers.Map) != mapUsed || settings.Units.Unit != unitUsed;
             if (reread && !TryAnalyze(path, placement, settings, out drawing, ref message))
             {
                 settingsForm.Dispose();
@@ -126,6 +128,14 @@ public sealed class ImportDrawingCommand : IExternalCommand
         }
 
         using var dialog = settingsForm;
+
+        // The link on screen and the elements must have the same size: its Import Units must be
+        // the unit the drawing is read in.
+        if (link is not null && LinkedDrawingUnits.Mismatch(link.ImportUnits, drawing.Analysis.Units) is string mismatch)
+        {
+            TaskDialog.Show(ProductInfo.Name, mismatch);
+            return Result.Cancelled;
+        }
 
         var session = new ImportSessionOptions(
             baseLevelName: settingsForm.Levels.SelectedBaseLevelName,
@@ -213,13 +223,13 @@ public sealed class ImportDrawingCommand : IExternalCommand
     {
         try
         {
-            result = new CenterLinePipeline(settings.Openings.CreateRegistry(), Rules(settings)).AnalyzeDrawing(path, placement);
+            result = new CenterLinePipeline(settings.Openings.CreateRegistry(), Rules(settings)) { Unit = settings.Units.Unit }.AnalyzeDrawing(path, placement);
             return true;
         }
         catch (Exception ex)
         {
             result = null!;
-            message = $"DXF processing failed: {ex.Message}";
+            message = $"Reading the drawing failed: {ex.Message}";
             return false;
         }
     }
@@ -284,6 +294,9 @@ public sealed class ImportDrawingCommand : IExternalCommand
     {
         var text = new SummaryText();
         text.Add($"{System.IO.Path.GetExtension(path).TrimStart('.').ToUpperInvariant()}: {System.IO.Path.GetFileName(path)}");
+        text.Add(pipe.Units.Describe() + ".");
+        if (pipe.Units.Warning is string unitWarning)
+            text.Add(unitWarning, SummaryLineStyle.Problem);
         if (link is not null)
         {
             text.Add($"Linked drawing on {link.LevelName ?? "no level"}, placed as the link: {link.Placement}.");

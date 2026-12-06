@@ -30,4 +30,7 @@ internal sealed class ImportSettings
 
     /// <summary>The user's layer names read as Plan2BIM layers.</summary>
     public LayerImportSettings Layers { get; } = new();
+
+    /// <summary>The unit of the drawings: automatic or chosen.</summary>
+    public DrawingUnitSettings Units { get; } = new();
 }

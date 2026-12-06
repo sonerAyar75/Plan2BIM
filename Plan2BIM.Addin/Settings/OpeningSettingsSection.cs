@@ -20,7 +20,7 @@ internal sealed class OpeningSettingsSection : IImportSettingsSection
 
     /// <summary>Creates the section.</summary>
     /// <param name="settings">Session opening settings, read for the initial state and written by <see cref="Save"/>.</param>
-    /// <param name="usages">Door, window and opening codes found in the DXF; empty without a DXF.</param>
+    /// <param name="usages">Door, window and opening codes found in the drawing; empty without a drawing.</param>
     public OpeningSettingsSection(OpeningImportSettings settings, IReadOnlyList<OpeningCodeUsage> usages)
     {
         _settings = settings;
@@ -50,7 +50,7 @@ internal sealed class OpeningSettingsSection : IImportSettingsSection
 
         bool doorsOrWindows = context.IsIncluded(ImportCategories.Doors) || context.IsIncluded(ImportCategories.Windows);
         _editor.HeightsGroup.Enabled = doorsOrWindows || context.IsIncluded(ImportCategories.EmptyOpenings);
-        // Without a DXF the table edits the saved map, so it stays available.
+        // Without a drawing the table edits the saved map, so it stays available.
         _editor.TypesGroup.Enabled = doorsOrWindows || !context.DrawingLoaded;
         _editor.SetUsages(SelectedUsages(context));
     }
@@ -72,7 +72,7 @@ internal sealed class OpeningSettingsSection : IImportSettingsSection
 
         IReadOnlyList<OpeningCodeUsage> unmapped = _editor.Unmapped(map);
         return unmapped.Count == 0 || MessageBox.Show(owner,
-                   "These DXF codes have no Revit type and will not be created:\n" +
+                   "These drawing codes have no Revit type and will not be created:\n" +
                    OpeningTypeMapEditor.DescribeUsages(unmapped) +
                    "\n\nContinue anyway? Choose No to give them a type in the table.",
                    ProductInfo.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes;
@@ -93,7 +93,7 @@ internal sealed class OpeningSettingsSection : IImportSettingsSection
     }
 
     /// <summary>
-    /// The DXF codes of the categories chosen for import: doors and windows that are not imported
+    /// The drawing codes of the categories chosen for import: doors and windows that are not imported
     /// need no Revit type, so they are not listed in the table nor checked for a type.
     /// </summary>
     private IReadOnlyList<OpeningCodeUsage> SelectedUsages(ImportSettingsContext context) =>

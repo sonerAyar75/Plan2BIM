@@ -28,4 +28,9 @@ public sealed record class DrawingPolyline(string Handle, string Layer, PlanFaci
     /// <inheritdoc />
     public override DrawingEntity Place(PlanTransform placement) =>
         this with { Vertices = Vertices.Select(v => v with { Position = placement.Apply(v.Position) }).ToList() };
+
+    /// <inheritdoc />
+    /// <remarks>Bulges are ratios and stay as they are.</remarks>
+    public override DrawingEntity Scale(double factor) =>
+        this with { Vertices = Vertices.Select(v => v with { Position = v.Position * factor }).ToList() };
 }

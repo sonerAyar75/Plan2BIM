@@ -813,6 +813,22 @@ time. The add-in followed: `ImportDxfCommand` became `ImportDrawingCommand` (wit
 entry and the `ImportDrawing_*` ribbon icons), and `ImportSettingsContext.DxfLoaded` became
 `DrawingLoaded`. Only the sources still carry the format in their names, where it belongs.
 
+Step 18, drawing units: every drawing was taken to be in millimetres. A plan drawn in centimetres,
+common in practice, gave walls ten times too small without a word, and a link of it was refused
+unless its Import Units were millimetres, which made Revit show it ten times too small. The
+unit a file declares (`INSUNITS`) cannot settle it: a metric template declares millimetres and a
+drawing in centimetres keeps it. The wall layers can: `WALL-20` says the faces are 20 cm apart, so
+`DrawingUnitResolver` measures the distance from each wall line to the nearest parallel line beside
+it and lets it vote for the unit that makes it 200 mm. The unit used is the user's choice, else
+the measured one, else the declared one, else millimetres (`DrawingUnitResolution`, in the summary
+with a warning when they disagree). The sources keep the file's own coordinates and give the
+declared unit (`PlanDrawing.Unit`); `CenterLinePipeline` scales the drawing to millimetres
+(`PlanDrawing.InMillimetres`, `DrawingEntity.Scale`) before it places it, so the core still works
+in millimetres only. The add-in shows the findings in a *Drawing units* group on the General page
+(`UnitSettingsSection`) with a unit to choose, and `LinkedDrawingUnits.Mismatch` now asks for the
+link's Import Units to be the drawing's unit rather than millimetres. Attribute values stay
+millimetres. The remaining "DXF" wording of the add-in's texts became "drawing" in passing.
+
 ---
 
 # Part 3 - Class reference by need
@@ -825,7 +841,8 @@ the generated API reference.
 | Class | Why it exists | Important members |
 |-------|---------------|-------------------|
 | `DrawingReader` | One place that reads a drawing file with path checks and consistent errors, with the source for its extension | `Read(path)`, `ReadAsync(path)`, `Default` (set by the host) |
-| `PlanDrawing` | The drawing as the readers see it, independent of format and library | `Entities`, `Layers`, `Place(placement)`, `WithoutHiddenLayers()` |
+| `PlanDrawing` | The drawing as the readers see it, independent of format and library | `Entities`, `Layers`, `Unit`, `InMillimetres(unit)`, `Place(placement)`, `WithoutHiddenLayers()` |
+| `DrawingUnitResolver` | The real unit of a drawing, measured from the wall thicknesses, since the declared one is often wrong | `Resolve(drawing, chosen)`, `Measure(drawing)` |
 | `DxfDrawingSource`, `DwgDrawingSource` | Turn a DXF (netDxf) or DWG (ACadSharp) into the model | `Read(path)`, `FromDocument(document)` |
 | `PlanGeometryReader` | Plan-view lines with layer and handle | converts the drawing's lines to `PlanLineModel` |
 | `ColumnReader` | Column sections from `COLUMN*` layers | `ReadColumns(drawing)`: closed polylines and circles, tiny sections skipped, ids `C001…` |

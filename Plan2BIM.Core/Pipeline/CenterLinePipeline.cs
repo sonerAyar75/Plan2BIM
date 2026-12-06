@@ -116,7 +116,16 @@ public sealed class CenterLinePipeline
         /// without the door, window and opening blocks; <see cref="LayerReport"/> tells which are read.
         /// </summary>
         public IReadOnlyList<LayerCount> LayerContents { get; init; } = Array.Empty<LayerCount>();
+
+        /// <summary>The unit the drawing was read in and where it came from; the drawing was scaled to millimetres by it.</summary>
+        public DrawingUnitResolution Units { get; init; } = DrawingUnitResolution.AssumedMillimetres;
     }
+
+    /// <summary>
+    /// The unit the user chose for the drawing; <c>null</c> to decide it from the drawing
+    /// (<see cref="DrawingUnitResolver"/>).
+    /// </summary>
+    public DrawingUnit? Unit { get; init; }
 
     /// <summary>Creates the pipeline with default collaborators (when there is no composition root).</summary>
     public CenterLinePipeline()
@@ -246,22 +255,31 @@ public sealed class CenterLinePipeline
         return AnalyzeDrawing(inputPath, drawing, placement);
     }
 
-    /// <summary>Analyses a drawing that was already read, placed where it sits in the model.</summary>
+    /// <summary>
+    /// Analyses a drawing that was already read: scaled to millimetres in the unit decided by
+    /// <see cref="DrawingUnitResolver"/> (or <see cref="Unit"/>), then placed where it sits in the model.
+    /// </summary>
     /// <param name="path">Path of the file the drawing was read from, kept with the result.</param>
-    /// <param name="drawing">The drawing as read.</param>
-    /// <param name="placement">Placement of the drawing in the model; none when <c>null</c>.</param>
-    /// <returns>The placed drawing (layers mapped) and its analysis.</returns>
+    /// <param name="drawing">The drawing as read, in its own units.</param>
+    /// <param name="placement">Placement of the drawing in the model, in millimetres; none when <c>null</c>.</param>
+    /// <returns>The placed drawing in millimetres (layers mapped) and its analysis.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="path"/> or <paramref name="drawing"/> is <c>null</c>.</exception>
     public AnalyzedDrawing AnalyzeDrawing(string path, PlanDrawing drawing, PlanTransform? placement = null)
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(drawing);
-        (PlanDrawing analysed, Result result) = Execute(drawing.Place(placement ?? PlanTransform.Identity));
+
+        // The wall layers tell the unit, also under the user's own layer names.
+        PlanDrawing mapped = DrawingLayerMapping.Apply(drawing, _layerRules.Map, _layerRules.IsRead, out _);
+        DrawingUnitResolution units = new DrawingUnitResolver(_wallLayerRule).Resolve(mapped, Unit);
+
+        PlanDrawing placed = drawing.InMillimetres(units.Unit).Place(placement ?? PlanTransform.Identity);
+        (PlanDrawing analysed, Result result) = Execute(placed, units);
         return new AnalyzedDrawing(path, analysed, result);
     }
 
     /// <summary>Shared implementation of the analysis; returns the drawing with its layers mapped, and the result.</summary>
-    private (PlanDrawing Drawing, Result Result) Execute(PlanDrawing placed)
+    private (PlanDrawing Drawing, Result Result) Execute(PlanDrawing placed, DrawingUnitResolution units)
     {
         // What each layer of the drawing holds, under its own name; then the user's layers are
         // read as Plan2BIM layers.
@@ -341,7 +359,8 @@ public sealed class CenterLinePipeline
             UnpairedArcs = unpairedArcs,
             SkippedEntities = document.SkippedEntities,
             MappedLayers = mappedLayers,
-            LayerContents = CountByLayer(sourceLayers, markers)
+            LayerContents = CountByLayer(sourceLayers, markers),
+            Units = units
         });
     }
 

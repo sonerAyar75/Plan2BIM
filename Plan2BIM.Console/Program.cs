@@ -36,6 +36,9 @@ try
     new DxfSimulationWriter().Write(drawing, outputPath);
     CenterLinePipeline.Result result = drawing.Analysis;
 
+    Console.WriteLine(result.Units.Describe() + ".");
+    if (result.Units.Warning is string unitWarning)
+        Console.WriteLine("Warning: " + unitWarning);
     Console.WriteLine($"Loaded {result.InputLineCount} lines ({result.WallLineCount} wall lines).");
     Console.WriteLine($"Found {result.PairCount} wall face pairs.");
     if (result.AmbiguityCount > 0)

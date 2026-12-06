@@ -3,13 +3,15 @@ using Plan2BIM.Core.Geometry;
 namespace Plan2BIM.Core.Drawings;
 
 /// <summary>
-/// A drawing as Plan2BIM reads it: the layers and the model-space entities, in plan millimetres,
+/// A drawing as Plan2BIM reads it: the layers and the model-space entities, in plan coordinates,
 /// independent of the file format and of the library that read it.
 /// </summary>
 /// <remarks>
-/// A drawing source (<see cref="IDrawingSource"/>) turns a file into this model; the readers of
-/// walls, columns, openings and floors read only this model. The model is immutable: placing the
-/// drawing, hiding layers or reading layers under other names gives a new drawing.
+/// A drawing source (<see cref="IDrawingSource"/>) turns a file into this model, in the drawing's
+/// own units, and gives the unit the file declares (<see cref="Unit"/>). The analysis scales it to
+/// millimetres (<see cref="InMillimetres"/>) before the readers of walls, columns, openings and
+/// floors read it. The model is immutable: scaling or placing the drawing, hiding layers or reading
+/// layers under other names gives a new drawing.
 /// </remarks>
 public sealed class PlanDrawing
 {
@@ -19,17 +21,27 @@ public sealed class PlanDrawing
     /// <param name="entities">Model-space entities in drawing order.</param>
     /// <param name="layers">Layers of the drawing; none when <c>null</c>.</param>
     /// <param name="skippedEntities">Kinds of entities the source left out, with their counts; none when <c>null</c>.</param>
+    /// <param name="unit">The unit the file declares; <see cref="DrawingUnit.Unknown"/> when it gives none.</param>
     /// <exception cref="ArgumentNullException"><paramref name="entities"/> is <c>null</c>.</exception>
     public PlanDrawing(
         IEnumerable<DrawingEntity> entities,
         IEnumerable<DrawingLayer>? layers = null,
-        IReadOnlyDictionary<string, int>? skippedEntities = null)
+        IReadOnlyDictionary<string, int>? skippedEntities = null,
+        DrawingUnit unit = DrawingUnit.Unknown)
     {
         ArgumentNullException.ThrowIfNull(entities);
         Entities = entities.ToList();
         Layers = (layers ?? Array.Empty<DrawingLayer>()).ToList();
         SkippedEntities = skippedEntities ?? NoneSkipped;
+        Unit = unit;
     }
+
+    /// <summary>
+    /// The unit of the coordinates: as the file declares it (DXF and DWG: <c>INSUNITS</c>), which
+    /// is often left at the template's value; <see cref="DrawingUnit.Millimetres"/> after
+    /// <see cref="InMillimetres"/>.
+    /// </summary>
+    public DrawingUnit Unit { get; }
 
     /// <summary>Model-space entities in drawing order.</summary>
     public IReadOnlyList<DrawingEntity> Entities { get; }
@@ -47,9 +59,23 @@ public sealed class PlanDrawing
     /// <typeparam name="T">Entity kind.</typeparam>
     public IEnumerable<T> OfType<T>() where T : DrawingEntity => Entities.OfType<T>();
 
-    /// <summary>The same drawing with other entities (layers and skipped counts kept).</summary>
+    /// <summary>The same drawing with other entities (layers, skipped counts and unit kept).</summary>
     /// <param name="entities">The entities.</param>
-    public PlanDrawing WithEntities(IEnumerable<DrawingEntity> entities) => new(entities, Layers, SkippedEntities);
+    public PlanDrawing WithEntities(IEnumerable<DrawingEntity> entities) => new(entities, Layers, SkippedEntities, Unit);
+
+    /// <summary>
+    /// The drawing in millimetres: every model-space entity scaled about the drawing origin by the
+    /// size of <paramref name="unit"/>. Block definitions stay in their own units; the references
+    /// scale them.
+    /// </summary>
+    /// <param name="unit">The unit the coordinates are really in (not necessarily <see cref="Unit"/>).</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="unit"/> is <see cref="DrawingUnit.Unknown"/>.</exception>
+    public PlanDrawing InMillimetres(DrawingUnit unit)
+    {
+        double factor = DrawingUnits.Millimetres(unit);
+        IEnumerable<DrawingEntity> entities = factor == 1.0 ? Entities : Entities.Select(e => e.Scale(factor));
+        return new PlanDrawing(entities, Layers, SkippedEntities, DrawingUnit.Millimetres);
+    }
 
     /// <summary>
     /// The drawing placed where it sits in the model (a linked drawing that was moved or rotated):

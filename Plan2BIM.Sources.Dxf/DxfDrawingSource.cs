@@ -78,7 +78,7 @@ public sealed class DxfDrawingSource : IDrawingSource
                     entities.Add(converted);
             }
 
-            return new PlanDrawing(entities, layers, _skipped);
+            return new PlanDrawing(entities, layers, _skipped, DrawingUnits.Parse(_document.DrawingVariables.InsUnits.ToString()));
         }
 
         private DrawingEntity? ConvertEntity(EntityObject entity)

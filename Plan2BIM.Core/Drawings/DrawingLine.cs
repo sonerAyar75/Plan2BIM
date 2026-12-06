@@ -14,4 +14,7 @@ public sealed record class DrawingLine(string Handle, string Layer, PlanFacing F
     /// <inheritdoc />
     public override DrawingEntity Place(PlanTransform placement) =>
         this with { Start = placement.Apply(Start), End = placement.Apply(End) };
+
+    /// <inheritdoc />
+    public override DrawingEntity Scale(double factor) => this with { Start = Start * factor, End = End * factor };
 }

@@ -45,11 +45,14 @@ internal static class ImportModuleCatalog
     /// dialog itself). A module with options adds its section here.
     /// </summary>
     /// <param name="settings">Session settings the sections read and write.</param>
-    /// <param name="drawing">Analysed DXF; <c>null</c> when the dialog is opened without a DXF.</param>
+    /// <param name="drawing">Analysed drawing; <c>null</c> when the dialog is opened without a drawing.</param>
     /// <param name="reloadText">Text of the Layers page button that reads the drawing again; <c>null</c> for no button.</param>
-    public static IReadOnlyList<IImportSettingsSection> CreateSettingsSections(ImportSettings settings, AnalyzedDrawing? drawing, string? reloadText = null) =>
+    /// <param name="linkImportUnits">Import Units of the link being imported, as Revit shows them; <c>null</c> for a file or when unknown.</param>
+    public static IReadOnlyList<IImportSettingsSection> CreateSettingsSections(
+        ImportSettings settings, AnalyzedDrawing? drawing, string? reloadText = null, string? linkImportUnits = null) =>
         new IImportSettingsSection[]
         {
+            new UnitSettingsSection(settings.Units, drawing?.Analysis.Units, linkImportUnits),
             new ColumnSettingsSection(settings.Columns),
             new FloorSettingsSection(settings.Floors,
                 drawing is null ? Array.Empty<string>() : FloorImportModule.FinishCodes(drawing)),
@@ -72,7 +75,7 @@ internal static class ImportModuleCatalog
 
     /// <summary>The category check boxes of the settings dialog, with the counts of <paramref name="drawing"/>.</summary>
     /// <param name="modules">Modules of the import.</param>
-    /// <param name="drawing">Analysed DXF; <c>null</c> when the dialog is opened without a DXF.</param>
+    /// <param name="drawing">Analysed drawing; <c>null</c> when the dialog is opened without a drawing.</param>
     public static IReadOnlyList<ImportCategoryChoice> Choices(
         IEnumerable<IImportModule> modules, AnalyzedDrawing? drawing) =>
         modules.OrderBy(m => m.Order)

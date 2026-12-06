@@ -72,6 +72,6 @@ public static class DrawingLayerMapping
             .Where(name => !drawing.Layers.Any(l => string.Equals(l.Name, name, StringComparison.OrdinalIgnoreCase)))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Select(name => new DrawingLayer(name));
-        return new PlanDrawing(entities, drawing.Layers.Concat(added), drawing.SkippedEntities);
+        return new PlanDrawing(entities, drawing.Layers.Concat(added), drawing.SkippedEntities, drawing.Unit);
     }
 }

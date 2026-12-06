@@ -7,9 +7,9 @@ namespace Plan2BIM.Addin.Settings;
 
 /// <summary>
 /// The door, window and opening groups of the settings dialog: the default heights and the
-/// opening type map. When a DXF is loaded, every door and window <c>TYPE</c> code found in it is
+/// opening type map. When a drawing is loaded, every door and window <c>TYPE</c> code found in it is
 /// listed first (with its count and sizes), so each code can be given a Revit type; rows of the
-/// saved map that are not in the DXF (for example <c>*</c>) follow. The Revit type is picked by
+/// saved map that are not in the drawing (for example <c>*</c>) follow. The Revit type is picked by
 /// right-clicking (or double-clicking) the cell, which lists the types loaded in the project; the
 /// map can also be loaded from and saved to a file (<see cref="OpeningTypeMapFile"/>). The default door
 /// and window types (the <c>*</c> rows) are chosen in two lists under the table.
@@ -45,7 +45,7 @@ internal sealed class OpeningTypeMapEditor
     private readonly ComboBox _defaultWindow = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 380 };
     private bool _syncingDefaults;
 
-    /// <summary>Map the rows were filled from; keeps the entries of codes not in this DXF.</summary>
+    /// <summary>Map the rows were filled from; keeps the entries of codes not in this drawing.</summary>
     private OpeningTypeMap _baseMap = OpeningTypeMap.Empty;
     private readonly NumericUpDown _doorHeight = CreateCmInput(1);
     private readonly NumericUpDown _windowHeight = CreateCmInput(1);
@@ -74,7 +74,7 @@ internal sealed class OpeningTypeMapEditor
     /// <param name="settings">Session opening settings: the type map, the heights and the last map file.</param>
     /// <param name="doorTypes">Loaded door types as <c>Family::Type</c> keys.</param>
     /// <param name="windowTypes">Loaded window types as <c>Family::Type</c> keys.</param>
-    /// <param name="usages">Codes of the chosen categories found in the loaded DXF; empty when no DXF is loaded.</param>
+    /// <param name="usages">Codes of the chosen categories found in the loaded drawing; empty when no drawing is loaded.</param>
     public OpeningTypeMapEditor(
         OpeningImportSettings settings,
         IReadOnlyList<string> doorTypes,
@@ -111,8 +111,8 @@ internal sealed class OpeningTypeMapEditor
         category.Items.AddRange(nameof(OpeningCategory.Door), nameof(OpeningCategory.Window));
         _grid.Columns.Add(category);
         _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Code (TYPE)", FillWeight = 14 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "In DXF", FillWeight = 9, ReadOnly = true });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Sizes in DXF (mm)", FillWeight = 21, ReadOnly = true });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "In drawing", FillWeight = 9, ReadOnly = true });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Sizes in drawing (mm)", FillWeight = 21, ReadOnly = true });
         _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Revit type (Family::Type)", FillWeight = 42 });
         _grid.CellMouseDown += OnCellMouseDown;
         _grid.CellDoubleClick += (_, e) =>
@@ -145,7 +145,7 @@ internal sealed class OpeningTypeMapEditor
         typesLayout.Controls.Add(new Label
         {
             Text = "Right-click (or double-click) a Revit type cell to pick from the loaded types.\n" +
-                   "When the DXF size differs, the type is duplicated and resized.",
+                   "When the drawing size differs, the type is duplicated and resized.",
             AutoSize = true,
             Margin = new Padding(3, 3, 3, 6)
         }, 0, 0);
@@ -181,7 +181,7 @@ internal sealed class OpeningTypeMapEditor
     /// Lists the codes of other usages (the chosen categories changed); types already given to
     /// codes are kept.
     /// </summary>
-    /// <param name="usages">Codes of the chosen categories found in the DXF.</param>
+    /// <param name="usages">Codes of the chosen categories found in the drawing.</param>
     public void SetUsages(IReadOnlyList<OpeningCodeUsage> usages)
     {
         if (usages.SequenceEqual(_usages))
@@ -192,7 +192,7 @@ internal sealed class OpeningTypeMapEditor
         FillRows(map);
     }
 
-    /// <summary>The codes of the DXF that have no Revit type in <paramref name="map"/>.</summary>
+    /// <summary>The codes of the drawing that have no Revit type in <paramref name="map"/>.</summary>
     /// <param name="map">Map read with <see cref="TryReadMap"/>.</param>
     public IReadOnlyList<OpeningCodeUsage> Unmapped(OpeningTypeMap map) => OpeningTypeMapRows.Unmapped(map, _usages);
 
@@ -204,7 +204,7 @@ internal sealed class OpeningTypeMapEditor
         string.Join("\n", usages.Select(u =>
             $"  {u.Category} {(u.Code.Length == 0 ? NoCodeText : u.Code)} ({u.Count} pcs)"));
 
-    /// <summary>Replaces the grid rows: one row per door and window code of the DXF, typed from <paramref name="map"/>.</summary>
+    /// <summary>Replaces the grid rows: one row per door and window code of the drawing, typed from <paramref name="map"/>.</summary>
     private void FillRows(OpeningTypeMap map)
     {
         _baseMap = map;
@@ -334,7 +334,7 @@ internal sealed class OpeningTypeMapEditor
         _typeMenu.Show(_grid, location);
     }
 
-    /// <summary>Shows <c>(no TYPE)</c> for empty DXF codes and type keys that are not loaded in red.</summary>
+    /// <summary>Shows <c>(no TYPE)</c> for empty drawing codes and type keys that are not loaded in red.</summary>
     private void OnCellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
     {
         if (e.RowIndex < 0 || _grid.Rows[e.RowIndex].IsNewRow || e.CellStyle is null)
@@ -366,7 +366,7 @@ internal sealed class OpeningTypeMapEditor
     }
 
     /// <summary>
-    /// Paints a hint in the empty type cell of a DXF row: the default type it falls back to (grey),
+    /// Paints a hint in the empty type cell of a drawing row: the default type it falls back to (grey),
     /// or that it is not mapped (red). Only painted, so the cell value stays empty while editing.
     /// </summary>
     private void OnCellPainting(object? sender, DataGridViewCellPaintingEventArgs e)
@@ -470,7 +470,7 @@ internal sealed class OpeningTypeMapEditor
         SelectDefault(IsWindowRow(row) ? OpeningCategory.Window : OpeningCategory.Door, type.Length == 0 ? null : type);
     }
 
-    /// <summary>Loads a type map file; the DXF codes stay listed and get the types from the file.</summary>
+    /// <summary>Loads a type map file; the drawing codes stay listed and get the types from the file.</summary>
     private void LoadFromFile()
     {
         using var dialog = new OpenFileDialog

@@ -60,11 +60,14 @@ public static class RevitLinkedDrawingReader
 
         string? problem = !instance.IsLinked
             ? "Imported, not linked: Revit keeps no file to read. Link the drawing instead."
-            : pathProblem ?? placementProblem ?? LinkedDrawingUnits.Problem(units, typeScale, instanceScale);
+            : pathProblem ?? placementProblem ?? LinkedDrawingUnits.Problem(typeScale, instanceScale);
 
         return new LinkedDrawing(
             instance.Id.Value, name, path, LevelName(document, instance), placement, problem,
-            new[] { LinkedDrawingUnits.Describe(units, typeScale, instanceScale) });
+            new[] { LinkedDrawingUnits.Describe(units, typeScale, instanceScale) })
+        {
+            ImportUnits = units
+        };
     }
 
     /// <summary>Full path of the linked file, or why it cannot be read.</summary>
