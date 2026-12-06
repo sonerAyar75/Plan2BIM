@@ -1,18 +1,21 @@
 // Plan2BIM command line tool.
-// Runs the centerline pipeline on a DXF file and writes the simulation DXF
+// Runs the centerline pipeline on a DXF or DWG file and writes the simulation DXF
 // (WALL-CENTERLINE, WALL-SOLID and COLUMN-SIM layers). Services come from the
 // dependency injection container (composition root: AddPlan2BIMCore).
 //
-// Usage: Plan2BIM.Console <input.dxf> [output.dxf]
+// Usage: Plan2BIM.Console <input.dxf|input.dwg> [output.dxf]
 // Exit code: 0 on success, 1 on a usage error or failure.
 
 using Plan2BIM.Core.Composition;
-using Plan2BIM.Core.Dxf;
+using Plan2BIM.Core.Drawings;
+using Plan2BIM.Core.Pipeline;
+using Plan2BIM.Sources.Dwg;
+using Plan2BIM.Sources.Dxf;
 using Microsoft.Extensions.DependencyInjection;
 
 if (args.Length < 1)
 {
-    Console.WriteLine("Usage: Plan2BIM.Console <input.dxf> [output.dxf]");
+    Console.WriteLine("Usage: Plan2BIM.Console <input.dxf|input.dwg> [output.dxf]");
     Console.WriteLine("  Centerline + WALL-SOLID + COLUMN-SIM (DI composition root).");
     return 1;
 }
@@ -23,11 +26,15 @@ string? outputPath = args.Length >= 2 ? args[1] : null;
 try
 {
     var services = new ServiceCollection();
+    services.AddSingleton(new DrawingReader(new DxfDrawingSource(), new DwgDrawingSource()));
     services.AddPlan2BIMCore();
     using ServiceProvider provider = services.BuildServiceProvider();
 
-    var pipeline = provider.GetRequiredService<DxfCenterLinePipeline>();
-    var result = pipeline.Run(inputPath, outputPath);
+    var pipeline = provider.GetRequiredService<CenterLinePipeline>();
+    AnalyzedDrawing drawing = pipeline.AnalyzeDrawing(inputPath);
+    outputPath ??= DxfSimulationWriter.DefaultOutputPath(inputPath);
+    new DxfSimulationWriter().Write(drawing, outputPath);
+    CenterLinePipeline.Result result = drawing.Analysis;
 
     Console.WriteLine($"Loaded {result.InputLineCount} lines ({result.WallLineCount} wall lines).");
     Console.WriteLine($"Found {result.PairCount} wall face pairs.");
@@ -42,7 +49,7 @@ try
     Console.WriteLine($"Centerlines after collinear merge: {result.CenterLineCountAfterMerge}");
     Console.WriteLine($"Wall solids (closed footprints): {result.WallSolidCount}");
     Console.WriteLine($"Columns (closed polylines and circles on COLUMN*): {result.ColumnCount}");
-    Console.WriteLine($"Written to: {result.OutputPath}");
+    Console.WriteLine($"Written to: {outputPath}");
     return 0;
 }
 catch (Exception ex)

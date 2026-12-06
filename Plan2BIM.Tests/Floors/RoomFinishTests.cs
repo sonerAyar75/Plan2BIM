@@ -1,5 +1,5 @@
 using Plan2BIM.Core.Floors;
-using netDxf;
+using Plan2BIM.Core.Geometry;
 
 namespace Plan2BIM.Tests.Floors;
 
@@ -23,7 +23,7 @@ public sealed class RoomFinishTests
     [Fact]
     public void Interpret_Labels_BuildUpChecked_LabelInDrawnFinishNotUsed()
     {
-        var read = new DxfFloorReadResult(
+        var read = new FloorReadResult(
             new[] { new SlabModel("S001", "FLOOR-STRUCTURAL-15", "HS", Square(0, 0, 10000, 5000), 150) },
             new[] { Drawn("F001", Square(5000, 0, 5000, 5000)) },
             Array.Empty<FloorIssue>())

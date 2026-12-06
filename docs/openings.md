@@ -53,8 +53,8 @@ finished floor + height (`OpeningCreationRequestFactory`).
 ## Processing
 
 ```
-DXF ──► DxfOpeningReader ──► OpeningMarker[]  (+ OpeningIssue[] for unusable markers)
-        DynamicBlockNameResolver: *U26 → door
+DXF ──► OpeningReader ──► OpeningMarker[]  (+ OpeningIssue[] for unusable markers)
+        (the drawing source names a stretched dynamic block: *U26 → door)
 lines ─► OpeningRegionFilter: drop wall lines inside markers (jamb lines)
       ─► face pairs ─► wall models
       ─► OpenSideCenterLineBridger: gaps covered by a marker are bridged,
@@ -103,12 +103,12 @@ flipped only when they differ from the desired ones, so any door or window famil
 | Area | Types |
 |------|-------|
 | Kinds (data-driven) | `OpeningCategory`, `OpeningCreationMode`, `OpeningHandingMode`, `OpeningDefinition`, `OpeningDefinitionRegistry` |
-| DXF | `DynamicBlockNameResolver`, `DxfOpeningReader`, `OpeningMarker`, `OpeningAttributeParser`, `OpeningAttributes` |
+| Drawing | `OpeningReader`, `OpeningMarker`, `OpeningAttributeParser`, `OpeningAttributes`; `DynamicBlockNameResolver` in the DXF source |
 | Interpretation | `OpeningRegionFilter`, `OpeningWallMatcher`, `OpeningPlacement`, `OpeningHanding`, `OpeningModel`, `OpeningIssue` |
 | Building API | `OpeningCreationRequest`, `OpeningCreationRequestFactory`, `OpeningCreationValidator`, `IOpeningCreator`, `OpeningCreationResult`, `InMemoryOpeningCreator`, `BuildingModelService.CreateOpenings` |
 | Type mapping | `OpeningTypeMap`, `OpeningTypeMapFile` |
 | Revit | `OpeningCreateArgs`, `OpeningCreateArgsMapper`, `OpeningOrientationPlanner`, `OpeningOrientationConvention`, `OpeningTypeKey`, `RevitOpeningParameterNames`, `RevitOpeningCreator`, `RevitOpeningWriter`, `RevitOpeningTypeResolver` |
-| Add-in | `OpeningTypeMapEditor`, `OpeningSettingsSection`, `ImportSettingsForm`, `ImportDxfCommand`; settings in `OpeningImportSettings` (Core) |
+| Add-in | `OpeningTypeMapEditor`, `OpeningSettingsSection`, `ImportSettingsForm`, `ImportDrawingCommand`; settings in `OpeningImportSettings` (Core) |
 
 A new kind (for example a sliding door) is a new `OpeningDefinition` entry, not a new class:
 it declares its block and layer names, Revit category, creation mode, handing mode and defaults.

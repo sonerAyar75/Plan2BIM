@@ -21,7 +21,7 @@ var thread = new Thread(() =>
     {
         foreach (int size in new[] { 16, 32 })
         {
-            Save(outDir, $"ImportDxf_{p.Name}_{size}.png", size, dc => Icons.ImportDxf(dc, p, size));
+            Save(outDir, $"ImportDrawing_{p.Name}_{size}.png", size, dc => Icons.ImportDrawing(dc, p, size));
             Save(outDir, $"Settings_{p.Name}_{size}.png", size, dc => Icons.Gear(dc, p, size));
             Save(outDir, $"About_{p.Name}_{size}.png", size, dc => Icons.About(dc, p, size));
         }
@@ -33,12 +33,12 @@ var thread = new Thread(() =>
         {
             if (size < 32)
             {
-                Icons.ImportDxf(dc, Palette.Light, size);
+                Icons.ImportDrawing(dc, Palette.Light, size);
                 return;
             }
 
             dc.PushTransform(new ScaleTransform(size / 32.0, size / 32.0));
-            Icons.ImportDxf(dc, Palette.Light, 32);
+            Icons.ImportDrawing(dc, Palette.Light, 32);
             dc.Pop();
         })))
         .ToList();
@@ -158,7 +158,7 @@ static class Icons
     }
 
     /// <summary>DXF sheet (folded corner + "DXF" label) → blue arrow → hatched wall block.</summary>
-    public static void ImportDxf(DrawingContext dc, Palette p, int size)
+    public static void ImportDrawing(DrawingContext dc, Palette p, int size)
     {
         if (size >= 32)
         {

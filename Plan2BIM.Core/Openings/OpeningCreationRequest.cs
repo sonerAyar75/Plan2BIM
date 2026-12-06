@@ -1,6 +1,6 @@
 using Plan2BIM.Core.Import;
 using Plan2BIM.Core.Walls;
-using netDxf;
+using Plan2BIM.Core.Geometry;
 
 namespace Plan2BIM.Core.Openings;
 
@@ -52,7 +52,7 @@ public sealed class OpeningCreationRequest
     /// <summary>Level placement (the base level of the import).</summary>
     public ElementPlacement Placement { get; }
 
-    /// <summary>DXF handle of the marker, for traceability.</summary>
+    /// <summary>Drawing handle of the marker, for traceability.</summary>
     public string? SourceHandle { get; }
 
     /// <summary>

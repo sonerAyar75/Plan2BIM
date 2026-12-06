@@ -1,7 +1,7 @@
 namespace Plan2BIM.Core.Geometry;
 
 /// <summary>
-/// Global geometric tolerances. DXF coordinates are assumed to be in millimetres.
+/// Global geometric tolerances. drawing coordinates are assumed to be in millimetres.
 /// </summary>
 public static class GeometryTolerance
 {

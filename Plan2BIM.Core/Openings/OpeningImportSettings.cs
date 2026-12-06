@@ -1,7 +1,7 @@
 namespace Plan2BIM.Core.Openings;
 
 /// <summary>
-/// The door, window and opening choices of the user, kept for the session: the type map (DXF
+/// The door, window and opening choices of the user, kept for the session: the type map (drawing
 /// <c>TYPE</c> code → Revit type), the last type map file and the default heights used when a
 /// marker has no height attribute.
 /// </summary>

@@ -1,5 +1,3 @@
-using netDxf;
-
 namespace Plan2BIM.Core.Geometry;
 
 /// <summary>
@@ -54,11 +52,6 @@ public sealed class PlanTransform
         return new PlanTransform(-AngleRadians, -back.Rotate(TranslationMm));
     }
 
-    /// <summary>The rotation as a netDxf matrix about Z, for <c>EntityObject.TransformBy</c>.</summary>
-    public Matrix3 RotationMatrix() => Matrix3.RotationZ(AngleRadians);
-
-    /// <summary>The translation as a netDxf vector, for <c>EntityObject.TransformBy</c>.</summary>
-    public Vector3 Translation3() => new(TranslationMm.X, TranslationMm.Y, 0);
 
     /// <inheritdoc />
     public override string ToString() =>

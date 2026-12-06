@@ -17,8 +17,8 @@ Plan2BIM builds the Revit model from it.
 
 | # | Requirement | Result | Main classes |
 |---|-------------|--------|--------------|
-| 0 | Turn wall lines of a DXF into Revit walls | Centerline pipeline, host-independent building API, Revit adapter, desktop and console tools | `DxfCenterLinePipeline`, `WallFacePairFinder`, `OpenSideCenterLineBridger`, `WallCenterLineJunctionProcessor`, `BuildingModelService`, `RevitApiDocumentContext` |
-| 1 | Review the program and fix what is wrong | No file written during a Revit import, structural flag honoured, walls of different thickness kept apart, DXF read once, one wall layer rule | `DxfCenterLinePipeline.Analyze`, `CollinearCenterLineMerger.Merge(lines, thicknesses)`, `WallLayerRule` |
+| 0 | Turn wall lines of a DXF into Revit walls | Centerline pipeline, host-independent building API, Revit adapter, desktop and console tools | `CenterLinePipeline`, `WallFacePairFinder`, `OpenSideCenterLineBridger`, `WallCenterLineJunctionProcessor`, `BuildingModelService`, `RevitApiDocumentContext` |
+| 1 | Review the program and fix what is wrong | No file written during a Revit import, structural flag honoured, walls of different thickness kept apart, DXF read once, one wall layer rule | `CenterLinePipeline.Analyze`, `CollinearCenterLineMerger.Merge(lines, thicknesses)`, `WallLayerRule` |
 | 2 | Revit-like ribbon icons for light and dark themes, gear icon for settings | Generated vector icon sets | `scripts/IconGenerator`, `Plan2BIMApplication` |
 | 3 | Columns must be bound to levels like walls (they were always unconnected) | Top level / unconnected height for columns | `RevitColumnPlacement`, `ElementPlacement` |
 | 4 | Circular columns without a round family were squared or skipped | Automatic round family (loaded or from the library), cylinder DirectShape fallback, four modes in the dialog | `ColumnTypeKeys`, `RoundColumnFamilyLocator`, `LibraryFileSearch`, `RevitElementResolver.ResolveColumnSymbol` |
@@ -26,7 +26,7 @@ Plan2BIM builds the Revit model from it.
 | 6 | Freeform (amorphous) columns: Columns category, then level-bound | Columns-category DirectShape, then a generated column family per section shape | `RevitFreeformColumnFamilyBuilder`, `FreeformColumnFamilyNaming` |
 | 7 | Remove leftovers, document everything in English, Doxygen | Dead code removed, XML docs on every type and member, Doxygen site with guide pages, 0 warnings | `docs/*.md`, `Doxyfile`, `scripts/generate-docs.*` |
 | 8 | Installer | Inno Setup 7 script, version 2.0.0, MIT licence and third-party notices | `installer/Plan2BIM.iss`, `scripts/build-installer.ps1` |
-| 9 | Doors, windows and empty openings must not be misread | Rectangular dynamic block markers, wall matching, attributes, swing from a hinge circle, type map, Revit creation | `DxfOpeningReader`, `OpeningInterpreter`, `OpeningWallMatcher`, `OpeningTypeMap`, `RevitOpeningCreator` |
+| 9 | Doors, windows and empty openings must not be misread | Rectangular dynamic block markers, wall matching, attributes, swing from a hinge circle, type map, Revit creation | `OpeningReader`, `OpeningInterpreter`, `OpeningWallMatcher`, `OpeningTypeMap`, `RevitOpeningCreator` |
 | 10 | Load the DXF first, then map its opening codes to Revit families | DXF-first import flow; the type map editor lists the codes found in the drawing | `OpeningCodeSummary`, `OpeningTypeMapRows`, `OpeningTypeMapForm` |
 | 11 | Doors came in mirrored in both directions | Door orientation conventions corrected (verified in Revit 2025) | `OpeningOrientationPlanner` |
 | 12 | The import drew elements one by one and was slow | Compute first, then write everything in one batch transaction (unit of work) | `RevitImportBatch`, `RevitChangeScope`, `RevitBatchFailureHandler` |
@@ -37,21 +37,21 @@ Plan2BIM builds the Revit model from it.
 | 17 | Floors, rooms and roofs are next; every element type was wired in by hand | Every kind of element is an import module run by a coordinator | `IImportModule`, `ImportCoordinator`, `ImportModuleCatalog` |
 | 18 | Mixed folder conventions, several types per file, outdated names | Folders and namespaces by feature, one type per file, sorted usings | (structure only) |
 | 19 | One Revit class created every element and another resolved every type | A facade over one writer and one type resolver per kind of element; batch participants | `RevitWallWriter`, `RevitColumnWriter`, `RevitOpeningWriter`, `IRevitBatchParticipant` |
-| 20 | New modules had to extend the analysis result; wall and column layer names were fixed in code | Modules get the drawing (document + analysis); layer rules are data | `DxfDrawing`, `LayerRules`, `WallLayerRule`, `ColumnLayerRule` |
+| 20 | New modules had to extend the analysis result; wall and column layer names were fixed in code | Modules get the drawing (document + analysis); layer rules are data | `AnalyzedDrawing`, `LayerRules`, `WallLayerRule`, `ColumnLayerRule` |
 | 21 | The settings dialog drew every module; choices were global static state | Settings sections per module (Composite); one session settings object; choice → option rules in the core, tested | `IImportSettingsSection`, `ImportSettings`, `ColumnImportSettings` |
 
 ## Classes by need (short)
 
 | Need | Classes |
 |------|---------|
-| Read the DXF | `DxfReader`, `DxfGeometryReader`, `DxfColumnReader`, `DxfOpeningReader`, `DynamicBlockNameResolver` |
-| Know what a layer means | `WallLayerRule`, `ColumnLayerRule`, `DxfLineClassifier` |
+| Read the DXF | `DxfReader`, `PlanGeometryReader`, `ColumnReader`, `OpeningReader`, `DynamicBlockNameResolver` |
+| Know what a layer means | `WallLayerRule`, `ColumnLayerRule`, `LineClassifier` |
 | Find walls in lines | `WallFacePairFinder`, `WallModelManager`, `SegmentOverlapGeometry` |
 | Make walls continuous and joined | `OpenSideCenterLineBridger`, `WallCenterLineJunctionProcessor`, `JunctionExtensionLimit`, `CollinearCenterLineMerger` |
 | Wall shapes | `WallFootprintBuilder`, `WallSolid2D` |
 | Column shapes | `PolygonMetrics2D`, `ColumnModel`, `ColumnCreationRequestFactory` |
 | Openings | `OpeningDefinitionRegistry`, `OpeningRegionFilter`, `OpeningWallMatcher`, `OpeningInterpreter`, `UnmarkedGapReporter` |
-| Run it all | `DxfCenterLinePipeline` |
+| Run it all | `CenterLinePipeline` |
 | Check without Revit | `DxfSimulationWriter`, `InMemoryBuildingModel` and the in-memory creators |
 | Describe what to build, independent of Revit | `WallCreationRequest`, `ColumnCreationRequest`, `OpeningCreationRequest`, their factories and validators, `BuildingModelService` |
 | Decide Revit details without the API (testable) | `LengthUnitConverter`, the `*CreateArgsMapper`s, `LevelMatchPlanner`, `WallTypeMatchPlanner`, `ColumnTypeMatchPlanner`, `OpeningOrientationPlanner`, `OpeningTypeKey` |
@@ -74,10 +74,10 @@ thickness (`WALL-20` = 200 mm). Revit needs one centerline and a thickness per w
 - `Plan2BIM.Revit`: the Revit adapter;
 - `Plan2BIM.Addin`, `Plan2BIM.App`, `Plan2BIM.Console`: user entry points.
 
-**Pipeline** (`DxfCenterLinePipeline`):
+**Pipeline** (`CenterLinePipeline`):
 
-1. `DxfLineImportService.Import` extracts the lines (`DxfGeometryReader`) and classifies them
-   (`DxfLineClassifier` + `WallLayerRule.TryGetThicknessMm`).
+1. `LineImportService.Import` extracts the lines (`PlanGeometryReader`) and classifies them
+   (`LineClassifier` + `WallLayerRule.TryGetThicknessMm`).
 2. `WallFacePairFinder.FindPairs` pairs parallel lines one thickness apart on the same layer.
    When one line has two possible partners, all candidates are rejected and reported as
    ambiguities rather than guessed.
@@ -105,10 +105,10 @@ type of the right thickness; `RevitApiDocumentContext.CreateBasicWall` calls `Wa
 
 | Problem | Fix |
 |---------|-----|
-| A Revit import wrote `*_centerline.dxf` next to the DXF and failed in read-only folders | `DxfCenterLinePipeline.Analyze(path)` computes without writing; only `Run` writes the simulation |
+| A Revit import wrote `*_centerline.dxf` next to the DXF and failed in read-only folders | `CenterLinePipeline.Analyze(path)` computes without writing; only `Run` writes the simulation |
 | The structural column option was ignored | `StructuralType.Column` when `IsStructural` is set |
 | Collinear walls of different thickness were merged into one | `CollinearCenterLineMerger.Merge(lines, thicknesses)` merges only equal thicknesses |
-| The DXF file was loaded three times | `DxfLineImportService.Import(DxfDocument)` and `DxfSimulationWriter.Write(DxfDocument, ...)` reuse one document |
+| The DXF file was loaded three times | `LineImportService.Import(DxfDocument)` and `DxfSimulationWriter.Write(DxfDocument, ...)` reuse one document |
 | Layer names such as `WALLS` or `WALLPAPER` counted as walls | `WallLayerRule.IsWallLayer` accepts only `WALL` and `WALL-*`, and is the single rule used everywhere |
 
 ## Stage 2 - Ribbon icons
@@ -199,7 +199,7 @@ not a new class.
 
 **Reading.** AutoCAD stores a stretched dynamic block as an anonymous block (`*U26`).
 `DynamicBlockNameResolver.Resolve` follows the block record's `AcDbBlockRepBTag` link back to the
-original name. `DxfOpeningReader.ReadMarkers` then transforms the block's closed four-vertex
+original name. `OpeningReader.ReadMarkers` then transforms the block's closed four-vertex
 polyline to world coordinates (scale, mirror, rotation, position), takes the first circle as the
 hinge and collects the attributes into an `OpeningMarker`.
 
@@ -281,7 +281,7 @@ variants (double, sliding, multiple, sliding window): should they be separate bl
 has to say what the family cannot know: the side and, for a single leaf, the hinge end. The user
 adds a hinge circle to the window block as in the door block.
 
-- `DxfOpeningReader` keeps every circle of the block (`OpeningMarker.HingePoints`).
+- `OpeningReader` keeps every circle of the block (`OpeningMarker.HingePoints`).
 - `OpeningDefinitionRegistry`: windows are `Hinged` like doors.
 - `OpeningInterpreter.DeriveHanding` classifies the circles by wall face and by position (end zone
   = one third of the width, `HingeEndZoneFraction`): one end → `SingleHinged` (side + hinge end),
@@ -296,7 +296,7 @@ adds a hinge circle to the window block as in the door block.
 - The user switches the circles with named visibility states (`single`, `double`, `sliding`) in
   one block. A test DXF showed that AutoCAD marks the circles hidden by the current state as
   invisible (group code 60) in the block definition, also in the base block for the default state,
-  so `DxfOpeningReader` only keeps visible circles. The state name is not read: netDxf does not
+  so `OpeningReader` only keeps visible circles. The state name is not read: netDxf does not
   parse the dynamic block parameters, and the visible circles already carry the same information.
 - Revit test with the corrected block: every window opened to the wrong side, so
   `StandardWindow` was changed to facing towards the swing side, the same as doors.
@@ -443,18 +443,18 @@ moved, not rewritten, and the add-in and the tests use the same `IRevitDocumentC
 ## Stage 20 - Drawing input for modules, layer rules as data
 
 **Requirement.** A new module (floors, rooms) had to add its elements to
-`DxfCenterLinePipeline.Result`, so every new kind of element changed the analysis class. Wall and
+`CenterLinePipeline.Result`, so every new kind of element changed the analysis class. Wall and
 column layer names were fixed in code (`WALL-*`, `COLUMN*`), while doors and windows were already
 defined by data (`OpeningDefinitionRegistry`).
 
 **Decision.** Keep the analysis for what belongs together, give modules the document for the rest,
 and make the layer rules data. No behaviour changes with the defaults.
 
-- `DxfDrawing` (the loaded `DxfDocument` with its analysis) is the input of the modules
-  (`ImportPlanContext.Drawing`, `IImportModule.CountInDrawing`); `DxfCenterLinePipeline.AnalyzeDrawing`
+- `AnalyzedDrawing` (the loaded `DxfDocument` with its analysis) is the input of the modules
+  (`ImportPlanContext.Drawing`, `IImportModule.CountInDrawing`); `CenterLinePipeline.AnalyzeDrawing`
   returns it. Walls, columns and openings stay in one analysis because they depend on each other
   (openings bridge wall gaps and are attached to footprints; columns close gaps); a floor module
-  reads its outlines from `DxfDrawing.Document` with its own reader, without touching the analysis.
+  reads its outlines from `AnalyzedDrawing.Document` with its own reader, without touching the analysis.
 - `WallLayerRule` takes its base names and `ColumnLayerRule` its names and prefixes as data;
   `LayerRules` groups them (`LayerRules.Default` is the standard naming). The pipeline passes them to
   the line classifier, the wall models and the column reader. A layer mapping file for other office
@@ -499,7 +499,7 @@ and finish become one Revit floor (see @ref floors). This stage adds the host-in
 
 - `FloorLayerRule` reads kind, code and thickness from the layer name (names and keywords as data).
 - `FloorLoop` keeps polyline arcs (bulges) and a tessellated outline for checks; `FloorBoundary`
-  adds holes. `DxfFloorReader` nests the outlines of each layer: inside → hole, inside a hole →
+  adds holes. `FloorReader` nests the outlines of each layer: inside → hole, inside a hole →
   floor again.
 - `FloorBuildUpCalculator` works out the screed; `FloorInterpreter` reports overlaps, finishes that
   do not fit the build-up, thin screeds and finishes off the slabs.
@@ -620,7 +620,7 @@ solves this, and the rooms are useful themselves (names, areas, finish schedules
 `ROOM-SEPARATION` close open plans. Thresholds will be separate floors, so their type can be
 changed in Revit (marble) later.
 
-Step 1, host-independent: `DxfFloorReader` reads the labels (`RoomFinishLabel`) and separation
+Step 1, host-independent: `FloorReader` reads the labels (`RoomFinishLabel`) and separation
 lines (`RoomSeparationLine`); `FloorInterpreter` checks a label's finish like a drawn one and drops
 labels inside drawn outlines; `RoomFinishMatcher` gives rooms (`RoomOutline`) their labels and
 reports labels outside rooms, rooms with conflicting labels and rooms without a finish.
@@ -761,7 +761,7 @@ Step 16, layer mapping: drawings on an office layer standard are read without re
 AutoCAD. Like the linked DWG, the map works on the loaded drawing before the readers see it, so
 no element module changes: `LayerMapRule` turns a pattern (`{n}` a number, `*` any text) and a
 Plan2BIM layer into a whole-name, case-insensitive match; `LayerMap` uses the first matching rule;
-`DxfLayerMapping` moves the model-space entities of mapped layers onto the Plan2BIM layers,
+`DrawingLayerMapping` moves the model-space entities of mapped layers onto the Plan2BIM layers,
 leaving layers `LayerRules.IsRead` already reads alone. The pipeline records each entity's layer
 before the map, so `LayerReport` can tell which layers carry drawing that nothing reads, and the
 summary and the Layers page (`LayerSettingsSection`) show it. Rules are kept for the session and
@@ -782,6 +782,37 @@ link** closes the settings with `DialogResult.Retry`, which stores the choices l
 reads the file again and opens the settings again on the Layers page. Opening the dialog again,
 rather than updating it in place, keeps every page built from one analysis of the drawing.
 
+Step 17, drawing sources: the readers depended on netDxf, and DWG reached them through a netDxf
+document (Step 13), so every format and every library change touched the core. The core now has a
+drawing model of its own (`Plan2BIM.Core.Drawings`): `PlanDrawing` with its layers and entities
+(`DrawingLine`, `DrawingArc`, `DrawingCircle`, `DrawingPolyline`, `DrawingText`,
+`DrawingBlockReference` with its `DrawingBlock`), in world millimetres seen from above. A source
+(`IDrawingSource`) turns a file into the model: `DxfDrawingSource` in `Plan2BIM.Sources.Dxf` with
+netDxf, `DwgDrawingSource` in `Plan2BIM.Sources.Dwg` with ACadSharp, directly and without netDxf.
+The host gives the sources to `DrawingReader` (the add-in at start-up, the console through DI, the
+tests in a module initializer), which chooses one by the file's extension; the core references no
+CAD library. A new format is a new source; a library change stays in its source.
+
+The readers, the placement of a linked drawing (`PlanDrawing.Place`), hidden layers
+(`PlanDrawing.WithoutHiddenLayers`) and the layer map (`DrawingLayerMapping`) work on the model. The
+sources resolve what is format-specific: a stretched dynamic block's name, plain multiline text,
+and coordinates stored in an entity's own system (`ObjectCoordinates` for DWG). That also fixed an
+inconsistency: an arc or circle drawn from below was mirrored by the reader, which was right for
+the DWG converter's raw centres but wrong for netDxf's world centres. The DWG keeps AutoCAD's
+handles now. The simulation output is written from the model (`DxfDrawingWriter`,
+`DxfSimulationWriter`), so `Run` left the pipeline: the console and the desktop app call the writer
+after `AnalyzeDrawing`. Every test passed unchanged in substance; `DwgReadingTests` still checks the
+template saved as DWG against the DXF.
+
+With the core free of netDxf, its types dropped the `Dxf` prefix: the `Dxf` folder became
+`Pipeline` (`CenterLinePipeline`, `AnalyzedDrawing`, `PlanGeometryReader`, `PlanLineModel`,
+`PlanArcModel`), and the readers and services became `ColumnReader`, `FloorReader`,
+`OpeningReader`, `LineClassifier`, `LineClassificationService`, `LineImportService`, `ClassifiedLine`,
+`BuildingExportFromDrawing` and `DrawingLayerMapping`. The earlier steps keep the names of their
+time. The add-in followed: `ImportDxfCommand` became `ImportDrawingCommand` (with its manifest
+entry and the `ImportDrawing_*` ribbon icons), and `ImportSettingsContext.DxfLoaded` became
+`DrawingLoaded`. Only the sources still carry the format in their names, where it belongs.
+
 ---
 
 # Part 3 - Class reference by need
@@ -789,15 +820,17 @@ rather than updating it in place, keeps every page built from one analysis of th
 Only the members that matter for understanding the flow are listed; every member is documented in
 the generated API reference.
 
-## Reading the DXF
+## Reading the drawing
 
 | Class | Why it exists | Important members |
 |-------|---------------|-------------------|
-| `DxfReader` | One place that loads a DXF file with path checks and consistent errors | `Read(path)`, `ReadAsync(path)` |
-| `DxfGeometryReader` | Plan-view lines with layer and handle, Z dropped | converts `LINE` entities to `DxfLineModel` |
-| `DxfColumnReader` | Column sections from `COLUMN*` layers | `ReadColumns(document)`: closed polylines and circles, tiny sections skipped, ids `C001…` |
-| `DynamicBlockNameResolver` | Stretched dynamic blocks have anonymous names | `Resolve(block)`: follows `AcDbBlockRepBTag` to the real name |
-| `DxfOpeningReader` | Opening markers from the model space | `ReadMarkers(document)`: kind lookup, +Z check, rectangle transform, hinge circle, attributes |
+| `DrawingReader` | One place that reads a drawing file with path checks and consistent errors, with the source for its extension | `Read(path)`, `ReadAsync(path)`, `Default` (set by the host) |
+| `PlanDrawing` | The drawing as the readers see it, independent of format and library | `Entities`, `Layers`, `Place(placement)`, `WithoutHiddenLayers()` |
+| `DxfDrawingSource`, `DwgDrawingSource` | Turn a DXF (netDxf) or DWG (ACadSharp) into the model | `Read(path)`, `FromDocument(document)` |
+| `PlanGeometryReader` | Plan-view lines with layer and handle | converts the drawing's lines to `PlanLineModel` |
+| `ColumnReader` | Column sections from `COLUMN*` layers | `ReadColumns(drawing)`: closed polylines and circles, tiny sections skipped, ids `C001…` |
+| `DynamicBlockNameResolver` (DXF source) | Stretched dynamic blocks have anonymous names | `Resolve(block)`: follows `AcDbBlockRepBTag` to the real name |
+| `OpeningReader` | Opening markers from the model space | `ReadMarkers(drawing)`: kind lookup, +Z check, rectangle transform, hinge circle, attributes |
 
 ## Layer rules and classification
 
@@ -805,8 +838,8 @@ the generated API reference.
 |-------|---------------|-------------------|
 | `WallLayerRule` | The single definition of a wall layer | `IsWallLayer(name)`, `TryGetThicknessMm(name, out t)`: `WALL-20` → 200 |
 | `ColumnLayerRule` | The single definition of a column layer | `IsColumnLayer(name)`: `COLUMN`, `COLUMNS`, `COLUMN-*` |
-| `DxfLineClassifier`, `DxfLineClassificationService` | Attach the rule result to each line | `Classify(line)`, `Classify(lines)` |
-| `DxfLineImportService` | Lines + classification in one call, reusing a loaded document | `Import(path)`, `Import(document)` |
+| `LineClassifier`, `LineClassificationService` | Attach the rule result to each line | `Classify(line)`, `Classify(lines)` |
+| `LineImportService` | Lines + classification in one call, reusing a loaded document | `Import(path)`, `Import(document)` |
 
 ## Wall geometry
 
@@ -843,8 +876,8 @@ the generated API reference.
 
 | Class | Why it exists | Important members |
 |-------|---------------|-------------------|
-| `DxfCenterLinePipeline` | The whole DXF → model computation in one place | `Analyze(path)` (no file written, used by Revit), `Run(path, output)` (also writes the simulation) |
-| `DxfSimulationWriter` | Check results in any DXF viewer, without Revit | `Write(document, …)`: `WALL-CENTERLINE`, `WALL-SOLID`, `COLUMN-SIM`, `OPENING-SIM` |
+| `CenterLinePipeline` | The whole drawing → model computation in one place | `Analyze(path)`, `AnalyzeDrawing(path, placement)` (no file written) |
+| `DxfSimulationWriter` (DXF source) | Check results in any DXF viewer, without Revit | `Write(drawing, output)`: `WALL-CENTERLINE`, `WALL-SOLID`, `COLUMN-SIM`, `OPENING-SIM` |
 
 ## Host-independent building API
 
@@ -897,7 +930,7 @@ the generated API reference.
 | Class | Why it exists | Important members |
 |-------|---------------|-------------------|
 | `Plan2BIMApplication` | Ribbon tab with themed icons | `OnStartup` |
-| `ImportDxfCommand` | The import: DXF → analysis → settings → requests → batch → summary | `Execute` |
+| `ImportDrawingCommand` | The import: drawing → analysis → settings → requests → batch → summary | `Execute` |
 | `SettingsCommand`, `AboutCommand` | Settings without importing; about box | `Execute` |
 | `ImportSettingsForm` | Categories to import, levels, column modes, DXF summary, one page per kind of element | `IncludedCategoryKeys`, `SkipExisting`, `SelectedBaseLevelName`, … |
 | `PagedSettingsForm`, `SettingsNavigationButton`, `SettingsTheme`, `ImportSettingsPage` | Dialog frame with page navigation, no Revit dependency; the pages and their categories | `AddPage`, `SetPageTop`, `AddToPage`, `ShowPage` |

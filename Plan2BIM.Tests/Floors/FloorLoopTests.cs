@@ -1,5 +1,5 @@
 using Plan2BIM.Core.Floors;
-using netDxf;
+using Plan2BIM.Core.Geometry;
 
 namespace Plan2BIM.Tests.Floors;
 

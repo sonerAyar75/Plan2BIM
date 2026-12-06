@@ -3,16 +3,43 @@
 ## Layers
 
 The solution separates *what* is imported (host-independent core) from *how* it is created in a
-host application (adapter). Revit is only referenced by the add-in.
+host application (adapter), and both from *where* the drawing comes from (drawing sources).
+Revit is only referenced by the add-in; netDxf and ACadSharp only by their sources.
 
 ```
 Plan2BIM.App / Plan2BIM.Console        Plan2BIM.Addin (Revit 2025)
               │                                   │  compiles Plan2BIM.Revit sources
               ▼                                   ▼  with REVIT_API_AVAILABLE
         Plan2BIM.Core  ◄─────────────────  Plan2BIM.Revit
-   Walls · Columns · Openings              Walls · Columns · Openings · Import · Common
-   Import · Dxf · Geometry · InMemory      planners (API-free) · writers · type resolvers
+   Drawings · Walls · Columns              Walls · Columns · Openings · Import · Common
+   Openings · Floors · Import              planners (API-free) · writers · type resolvers
+   Pipeline · Geometry · InMemory
+              ▲
+              │  PlanDrawing
+   Plan2BIM.Sources.Dxf (netDxf) · Plan2BIM.Sources.Dwg (ACadSharp)
+   referenced by the App, the Console and the Addin, which give them to DrawingReader
 ```
+
+## Drawing sources
+
+The readers never see a CAD library. A source (`IDrawingSource`) turns one kind of file into the
+core's drawing model, `PlanDrawing`: layers and model-space entities (`DrawingLine`, `DrawingArc`,
+`DrawingCircle`, `DrawingPolyline`, `DrawingText`, `DrawingBlockReference` with its `DrawingBlock`)
+in world millimetres seen from above. Whatever is particular to a format is resolved there:
+coordinates stored in an entity's own system, the name of a stretched dynamic block, formatting
+codes of multiline text.
+
+| Assembly | Source | Library |
+|----------|--------|---------|
+| `Plan2BIM.Sources.Dxf` | `DxfDrawingSource`, plus `DxfDrawingWriter` and `DxfSimulationWriter` to write DXF | netDxf |
+| `Plan2BIM.Sources.Dwg` | `DwgDrawingSource` | ACadSharp |
+
+The host chooses the sources and gives them to `DrawingReader`, which picks one by the file's
+extension, checks the path and leaves out hidden layers: the add-in sets `DrawingReader.Default`
+at start-up, the console registers a `DrawingReader` for DI, the tests set it in a module
+initializer. Placing a linked drawing (`PlanDrawing.Place`) and the layer map (`DrawingLayerMapping`)
+then work on the model. A new format, or another library for one, is a new source; nothing else
+changes.
 
 The core is organised **by feature**: every kind of element keeps everything it needs in its own
 folder and namespace, from the layer or block rule to the import module. Shared parts have their
@@ -21,10 +48,11 @@ own folders. Folders and namespaces match, and every file holds one type.
 | Namespace | Responsibility |
 |-----------|----------------|
 | `Plan2BIM.Core.Walls` | Wall layer rule, line classification, face pairing, centerlines, junctions, bridging, footprints, wall requests and validation, `IWallCreator`, `WallImportModule` |
-| `Plan2BIM.Core.Columns` | Column layer rule, `DxfColumnReader`, column models, requests and validation, `IColumnCreator`, `ColumnImportModule` |
+| `Plan2BIM.Core.Columns` | Column layer rule, `ColumnReader`, column models, requests and validation, `IColumnCreator`, `ColumnImportModule` |
 | `Plan2BIM.Core.Openings` | Door, window and opening definitions (block rules), marker reading, wall matching, hinge interpretation, type map, requests and validation, `IOpeningCreator`, `OpeningImportModule` |
 | `Plan2BIM.Core.Import` | The modular import (`IImportModule`, `ImportCoordinator`), session options, placement, elements already in the model, `BuildingModelService` |
-| `Plan2BIM.Core.Dxf` | Loading DXF files (`DxfReader`), extracting lines, dynamic block names, the analysis pipeline and the simulation output |
+| `Plan2BIM.Core.Drawings` | The drawing model (`PlanDrawing` and its entities), `IDrawingSource`, `DrawingReader` |
+| `Plan2BIM.Core.Pipeline` | Extracting lines and curves from the drawing, the analysis pipeline and its result (`AnalyzedDrawing`) |
 | `Plan2BIM.Core.Geometry` | Pure 2D algorithms shared by the features: segments, overlaps, intersections, polygons, tolerances |
 | `Plan2BIM.Core.InMemory` | In-memory host used by tests and simulations |
 | `Plan2BIM.Core.Composition` | Dependency injection registrations |
@@ -51,8 +79,8 @@ A new kind of element (for example floors) is a new feature folder; see @ref imp
 - **Composition over inheritance.** There is no class hierarchy; types are `sealed` and collaborate
   through constructor injection. Parameterless constructors create default collaborators for
   simple callers; `ServiceCollectionExtensions.AddPlan2BIMCore` registers everything for DI.
-- **No silent side effects.** `DxfCenterLinePipeline.Analyze` never writes files; only `Run` writes
-  the simulation DXF. The Revit add-in uses `Analyze`.
+- **No silent side effects.** `CenterLinePipeline` never writes files; the simulation DXF is
+  written by `DxfSimulationWriter` when the console or the desktop app asks for it.
 
 ## Key types and relationships
 
@@ -69,8 +97,8 @@ A new kind of element (for example floors) is a new feature folder; see @ref imp
                                    └── NullRevitDocumentContext (no document)
 
 BuildingModelService  uses → IWallCreator, IColumnCreator, WallCreationValidator, ColumnCreationValidator
-BuildingExportFromDxf uses → BuildingModelService, WallCreationRequestFactory,
-                             ColumnCreationRequestFactory, DxfColumnReader
+BuildingExportFromDrawing uses → BuildingModelService, WallCreationRequestFactory,
+                             ColumnCreationRequestFactory, ColumnReader
 WallCreationRequest   has  → WallTypeProperties, ElementPlacement
 ColumnCreationRequest has  → ColumnTypeProperties, ElementPlacement, plan rotation
 ```
@@ -78,8 +106,8 @@ ColumnCreationRequest has  → ColumnTypeProperties, ElementPlacement, plan rota
 ## Data flow
 
 ```
-DxfDocument
-  → DxfLineModel → ClassifiedDxfLine → WallFacePair → WallModel
+PlanDrawing (from a drawing source)
+  → PlanLineModel → ClassifiedLine → WallFacePair → WallModel
   → LineSegment2D (centerlines) → WallSolid2D → WallCreationRequest → WallCreateArgs → Revit Wall
   → ColumnModel → ColumnCreationRequest → ColumnCreateArgs → Revit column / DirectShape
   → WallCreationResult / ColumnCreationResult

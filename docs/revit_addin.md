@@ -9,7 +9,7 @@
 
 | Button | Command | Purpose |
 |--------|---------|---------|
-| Import DXF/DWG | `ImportDxfCommand` | Imports walls, columns, floors, doors, windows and openings from a DXF or DWG file, or from a DWG linked in the project (`ImportSourceForm` lets the user choose; `RevitLinkedDrawingReader` lists the links) |
+| Import DXF/DWG | `ImportDrawingCommand` | Imports walls, columns, floors, doors, windows and openings from a DXF or DWG file, or from a DWG linked in the project (`ImportSourceForm` lets the user choose; `RevitLinkedDrawingReader` lists the links) |
 | Settings | `SettingsCommand` | Opens the settings dialog on its own (choose options, load families) |
 | About | `AboutCommand` | Short description |
 
@@ -57,7 +57,7 @@ turn the choices into the options of the modules (`ImportModuleCatalog.CreateMod
 
 The import is made of modules (walls, columns, openings), see @ref import_modules.
 
-1. DXF file selection and `DxfCenterLinePipeline.Analyze` (no files are written next to the DXF).
+1. DXF file selection and `CenterLinePipeline.Analyze` (no files are written next to the DXF).
 2. `ImportModuleCatalog` creates the modules; the settings dialog shows one check box per module
    category with its count in the DXF, and the door and window codes ready to be mapped. When the
    default opening heights are changed there, the DXF is analysed again.

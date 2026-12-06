@@ -20,10 +20,10 @@ public sealed class WallFacePair
     /// <summary>Wall thickness in millimetres.</summary>
     public double ThicknessMm { get; }
 
-    /// <summary>DXF handle of face A.</summary>
+    /// <summary>Drawing handle of face A.</summary>
     public string FaceAHandle { get; }
 
-    /// <summary>DXF handle of face B.</summary>
+    /// <summary>Drawing handle of face B.</summary>
     public string FaceBHandle { get; }
 
     /// <summary>All handles that make up face A (several when collinear segments were combined).</summary>

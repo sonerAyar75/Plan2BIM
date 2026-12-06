@@ -1,6 +1,6 @@
 using Plan2BIM.Core.Columns;
 using Plan2BIM.Revit.Columns;
-using netDxf;
+using Plan2BIM.Core.Geometry;
 
 namespace Plan2BIM.Revit.Tests.Mapping;
 

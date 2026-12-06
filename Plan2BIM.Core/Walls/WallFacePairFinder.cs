@@ -18,11 +18,11 @@ public sealed class WallFacePairFinder
     /// Returns the valid wall face pairs among the classified lines. Only wall lines with a
     /// thickness code are considered.
     /// </summary>
-    /// <param name="lines">Classified DXF lines.</param>
+    /// <param name="lines">Classified drawing lines.</param>
     /// <returns>Accepted pairs and ambiguity messages.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="lines"/> is <c>null</c>.</exception>
     public WallFacePairFinderResult FindPairs(
-        IEnumerable<ClassifiedDxfLine> lines)
+        IEnumerable<ClassifiedLine> lines)
     {
         ArgumentNullException.ThrowIfNull(lines);
 
@@ -38,8 +38,8 @@ public sealed class WallFacePairFinder
         {
             for (int j = i + 1; j < wallLines.Count; j++)
             {
-                ClassifiedDxfLine lineA = wallLines[i];
-                ClassifiedDxfLine lineB = wallLines[j];
+                ClassifiedLine lineA = wallLines[i];
+                ClassifiedLine lineB = wallLines[j];
 
                 if (!string.Equals(
                     lineA.SourceLayer,
@@ -118,7 +118,7 @@ public sealed class WallFacePairFinder
     private static bool SharesLineAndConflicts(
         (int A, int B, WallFacePair Pair) c1,
         (int A, int B, WallFacePair Pair) c2,
-        IReadOnlyList<ClassifiedDxfLine> wallLines)
+        IReadOnlyList<ClassifiedLine> wallLines)
     {
         int? shared = null;
         int partner1 = -1;

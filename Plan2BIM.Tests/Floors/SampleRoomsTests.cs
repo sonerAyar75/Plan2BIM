@@ -1,4 +1,4 @@
-using Plan2BIM.Core.Dxf;
+using Plan2BIM.Core.Pipeline;
 using Plan2BIM.Core.Floors;
 using Plan2BIM.Core.Openings;
 using static Plan2BIM.Tests.Openings.OpeningTestFixtures;
@@ -14,8 +14,8 @@ public sealed class SampleRoomsTests
     [Fact]
     public void SampleRooms_ReadsEveryElementWithoutIssues()
     {
-        DxfDrawing drawing = new DxfCenterLinePipeline().AnalyzeDrawing(TestDataPath("SampleRooms.dxf"));
-        DxfCenterLinePipeline.Result analysis = drawing.Analysis;
+        AnalyzedDrawing drawing = new CenterLinePipeline().AnalyzeDrawing(TestDataPath("SampleRooms.dxf"));
+        CenterLinePipeline.Result analysis = drawing.Analysis;
 
         Assert.Equal(6, analysis.WallSolids.Count);
         Assert.Equal(2, analysis.ColumnCount);
@@ -25,7 +25,7 @@ public sealed class SampleRoomsTests
         Assert.Equal(3, analysis.Openings.Count(o => o.Definition.Category == OpeningCategory.Door));
         Assert.Empty(analysis.OpeningIssues);
 
-        DxfFloorReadResult read = new DxfFloorReader().Read(drawing.Document);
+        FloorReadResult read = new FloorReader().Read(drawing.Plan);
         FloorInterpretation floors = new FloorInterpreter(new FloorBuildUpCalculator(70))
             .Interpret(read, analysis.WallSolids.Select(w => w.Outline));
 

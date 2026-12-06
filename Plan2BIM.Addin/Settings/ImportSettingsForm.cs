@@ -51,7 +51,7 @@ internal sealed class ImportSettingsForm : PagedSettingsForm
             "Import settings",
             dxfFileName is null
                 ? "Options for the next imports, kept until Revit is closed."
-                : $"DXF file: {dxfFileName}",
+                : $"Drawing: {dxfFileName}",
             dxfFileName is null ? "Save" : "Import")
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
@@ -235,7 +235,7 @@ internal sealed class ImportSettingsForm : PagedSettingsForm
             return;
         }
 
-        if (!ReloadRequested && _context.DxfLoaded && IncludedCategoryKeys.Count == 0)
+        if (!ReloadRequested && _context.DrawingLoaded && IncludedCategoryKeys.Count == 0)
         {
             e.Cancel = true;
             MessageBox.Show(this, "Choose at least one category to import.",

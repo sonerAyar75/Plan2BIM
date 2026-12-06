@@ -1,6 +1,6 @@
 using Plan2BIM.Core.Columns;
 using Plan2BIM.Core.Import;
-using netDxf;
+using Plan2BIM.Core.Geometry;
 
 namespace Plan2BIM.Tests.Columns;
 

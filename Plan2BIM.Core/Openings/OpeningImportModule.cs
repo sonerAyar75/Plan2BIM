@@ -1,4 +1,4 @@
-using Plan2BIM.Core.Dxf;
+using Plan2BIM.Core.Pipeline;
 using Plan2BIM.Core.Import;
 using Plan2BIM.Core.Walls;
 
@@ -45,7 +45,7 @@ public sealed class OpeningImportModule : IImportModule
     public bool RegenerateAfter => false;
 
     /// <inheritdoc />
-    public int CountInDrawing(ImportCategory category, DxfDrawing drawing) =>
+    public int CountInDrawing(ImportCategory category, AnalyzedDrawing drawing) =>
         drawing.Analysis.Openings.Count(o => CategoryOf(o.Definition.Category) == category);
 
     /// <inheritdoc />
@@ -60,7 +60,7 @@ public sealed class OpeningImportModule : IImportModule
         if (!_included)
             return ImportModulePlan.Nothing;
 
-        _countSuffix = $"(markers in DXF: {context.Drawing.Analysis.OpeningMarkerCount})";
+        _countSuffix = $"(markers in the drawing: {context.Drawing.Analysis.OpeningMarkerCount})";
         _sections = IssueSections(context.Drawing.Analysis.OpeningIssues);
 
         OpeningImportOptions options = context.Options.GetOrDefault(new OpeningImportOptions(OpeningTypeMap.Empty));
@@ -131,7 +131,7 @@ public sealed class OpeningImportModule : IImportModule
         _ => ImportCategories.EmptyOpenings
     };
 
-    /// <summary>The marker errors and warnings as summary sections, grouped by issue code with up to five DXF locations each.</summary>
+    /// <summary>The marker errors and warnings as summary sections, grouped by issue code with up to five drawing locations each.</summary>
     private static IReadOnlyList<ImportReportSection> IssueSections(IReadOnlyList<OpeningIssue> issues)
     {
         var sections = new List<ImportReportSection>();

@@ -65,7 +65,7 @@ public sealed class WallCreateArgsMapper
             topLevelName: placement.TopLevelName,
             topOffsetFeet: placement.TopOffsetFeet)
         {
-            ArcMidFeet = request.ArcMidMm is netDxf.Vector2 mid
+            ArcMidFeet = request.ArcMidMm is Plan2BIM.Core.Geometry.Vector2 mid
                 ? (LengthUnitConverter.MmToFeet(mid.X), LengthUnitConverter.MmToFeet(mid.Y))
                 : null
         };

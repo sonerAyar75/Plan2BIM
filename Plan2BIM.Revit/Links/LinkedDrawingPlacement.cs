@@ -1,6 +1,5 @@
 using Plan2BIM.Core.Geometry;
 using Plan2BIM.Revit.Common;
-using netDxf;
 
 namespace Plan2BIM.Revit.Links;
 

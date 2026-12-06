@@ -1,4 +1,4 @@
-using Plan2BIM.Core.Dxf;
+using Plan2BIM.Core.Pipeline;
 using Plan2BIM.Core.Import;
 
 namespace Plan2BIM.Core.Columns;
@@ -34,7 +34,7 @@ public sealed class ColumnImportModule : IImportModule
     public bool RegenerateAfter => false;
 
     /// <inheritdoc />
-    public int CountInDrawing(ImportCategory category, DxfDrawing drawing) =>
+    public int CountInDrawing(ImportCategory category, AnalyzedDrawing drawing) =>
         drawing.Analysis.Columns.Count;
 
     /// <inheritdoc />

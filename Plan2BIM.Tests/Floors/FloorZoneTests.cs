@@ -1,8 +1,8 @@
-using Plan2BIM.Core.Dxf;
+using Plan2BIM.Core.Pipeline;
 using Plan2BIM.Core.Floors;
 using Plan2BIM.Core.Import;
 using Plan2BIM.Core.InMemory;
-using netDxf;
+using Plan2BIM.Core.Geometry;
 using static Plan2BIM.Tests.Openings.OpeningTestFixtures;
 
 namespace Plan2BIM.Tests.Floors;
@@ -86,9 +86,9 @@ public sealed class FloorZoneTests
     [Fact]
     public void Interpret_Template_BorderAndMiddleOfBedroom1()
     {
-        DxfDrawing drawing = new DxfCenterLinePipeline().AnalyzeDrawing(TestDataPath("Plan2BIM-Template.dxf"));
+        AnalyzedDrawing drawing = new CenterLinePipeline().AnalyzeDrawing(TestDataPath("Plan2BIM-Template.dxf"));
         FloorInterpretation floors = new FloorInterpreter(new FloorBuildUpCalculator(70))
-            .Interpret(new DxfFloorReader().Read(drawing.Document));
+            .Interpret(new FloorReader().Read(drawing.Plan));
 
         Assert.DoesNotContain(floors.Issues, i => i.Code == FloorIssueCode.InvalidLayerName);
         List<FloorFinishPlan> zones = floors.Finishes.Where(f => f.Finish.IsZone).ToList();
@@ -102,7 +102,7 @@ public sealed class FloorZoneTests
     [Fact]
     public void Import_Template_RoomCutAroundItsZones_CommentsAndFinishList()
     {
-        DxfDrawing drawing = new DxfCenterLinePipeline().AnalyzeDrawing(TestDataPath("Plan2BIM-Template.dxf"));
+        AnalyzedDrawing drawing = new CenterLinePipeline().AnalyzeDrawing(TestDataPath("Plan2BIM-Template.dxf"));
         var model = new InMemoryBuildingModel();
         var rooms = new InMemoryRoomHost(new[] { new RoomOutline("7", new FloorBoundary(Square(1000, 6000, 8500, 5400)), "201") });
         var module = new FloorImportModule(

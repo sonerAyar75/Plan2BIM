@@ -1,4 +1,7 @@
 using Autodesk.Revit.UI.Events;
+using Plan2BIM.Core.Drawings;
+using Plan2BIM.Sources.Dwg;
+using Plan2BIM.Sources.Dxf;
 using Autodesk.Revit.UI;
 using System.IO;
 using System.Reflection;
@@ -26,11 +29,16 @@ public sealed class Plan2BIMApplication : IExternalApplication
     /// <summary>Folder that holds the ribbon icons.</summary>
     private string _resourceDirectory = string.Empty;
 
-    /// <summary>Creates the ribbon tab, panel and buttons and subscribes to theme changes.</summary>
+    /// <summary>
+    /// Sets the drawing sources the import reads with (DXF and DWG), creates the ribbon tab, panel
+    /// and buttons and subscribes to theme changes.
+    /// </summary>
     /// <param name="application">Revit UI application.</param>
     /// <returns>Always <see cref="Result.Succeeded"/>.</returns>
     public Result OnStartup(UIControlledApplication application)
     {
+        DrawingReader.Default = new DrawingReader(new DxfDrawingSource(), new DwgDrawingSource());
+
         try
         {
             application.CreateRibbonTab(TabName);
@@ -44,9 +52,9 @@ public sealed class Plan2BIMApplication : IExternalApplication
         string assemblyPath = Assembly.GetExecutingAssembly().Location;
         _resourceDirectory = Path.Combine(Path.GetDirectoryName(assemblyPath) ?? string.Empty, "Resources");
 
-        AddButton(panel, assemblyPath, "ImportDxf", "Import\nDXF/DWG",
-            typeof(ImportDxfCommand), "Import walls, columns, floors, doors, windows and openings from a DXF or DWG plan.",
-            "ImportDxf");
+        AddButton(panel, assemblyPath, "ImportDrawing", "Import\nDXF/DWG",
+            typeof(ImportDrawingCommand), "Import walls, columns, floors, doors, windows and openings from a DXF or DWG plan.",
+            "ImportDrawing");
 
         AddButton(panel, assemblyPath, "ColumnSettings", "Settings",
             typeof(SettingsCommand),

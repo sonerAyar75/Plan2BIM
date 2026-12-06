@@ -1,6 +1,6 @@
 using Plan2BIM.Core.InMemory;
 using Plan2BIM.Core.Walls;
-using netDxf;
+using Plan2BIM.Core.Geometry;
 
 namespace Plan2BIM.Tests.InMemory;
 

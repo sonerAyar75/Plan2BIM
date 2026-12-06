@@ -1,4 +1,4 @@
-using Plan2BIM.Core.Dxf;
+using Plan2BIM.Core.Pipeline;
 using Plan2BIM.Core.Floors;
 using Plan2BIM.Core.Import;
 
@@ -39,7 +39,7 @@ public sealed class WallImportModule : IImportModule
     public bool RegenerateAfter => true;
 
     /// <inheritdoc />
-    public int CountInDrawing(ImportCategory category, DxfDrawing drawing) =>
+    public int CountInDrawing(ImportCategory category, AnalyzedDrawing drawing) =>
         drawing.Analysis.WallSolids.Count;
 
     /// <summary>
@@ -48,10 +48,10 @@ public sealed class WallImportModule : IImportModule
     /// to a top level end under it.
     /// </summary>
     /// <param name="drawing">Drawing of the storey.</param>
-    public static double SlabAboveMm(DxfDrawing drawing)
+    public static double SlabAboveMm(AnalyzedDrawing drawing)
     {
         ArgumentNullException.ThrowIfNull(drawing);
-        return new DxfFloorReader().Read(drawing.Document).Slabs
+        return new FloorReader().Read(drawing.Plan).Slabs
             .Select(s => s.ThicknessMm)
             .DefaultIfEmpty(0)
             .Max();

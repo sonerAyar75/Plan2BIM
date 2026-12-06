@@ -1,6 +1,6 @@
 using Plan2BIM.Core.Floors;
 using Plan2BIM.Revit.Common;
-using netDxf;
+using Plan2BIM.Core.Geometry;
 
 namespace Plan2BIM.Revit.Floors;
 

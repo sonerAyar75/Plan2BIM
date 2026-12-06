@@ -8,7 +8,7 @@ namespace Plan2BIM.Core.Floors;
 /// <item><description><c>Plan2BIM.Revit.Floors.RevitFloorCreator</c> — creates Revit floors.</description></item>
 /// </list>
 /// <para>
-/// Data flow: closed outlines on the floor layers → <see cref="DxfFloorReader"/> →
+/// Data flow: closed outlines on the floor layers → <see cref="FloorReader"/> →
 /// <see cref="FloorInterpreter"/> → <see cref="FloorCreationRequestFactory"/> →
 /// <see cref="FloorCreationRequest"/> → this interface.
 /// </para>

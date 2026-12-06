@@ -2,7 +2,7 @@ using Plan2BIM.Core.Import;
 using Plan2BIM.Core.Openings;
 using Plan2BIM.Revit.Common;
 using Plan2BIM.Revit.Openings;
-using netDxf;
+using Plan2BIM.Core.Geometry;
 
 namespace Plan2BIM.Revit.Tests.Mapping;
 

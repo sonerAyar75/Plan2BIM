@@ -1,7 +1,6 @@
 using Plan2BIM.Core.Geometry;
 using Plan2BIM.Core.Openings;
 using Plan2BIM.Core.Walls;
-using netDxf;
 using static Plan2BIM.Tests.Openings.OpeningTestFixtures;
 
 namespace Plan2BIM.Tests.Openings;
@@ -257,13 +256,13 @@ public sealed class OpeningInterpretationTests
         var wallFace = Line(0, 100, 5000, 100, "F1");
         var elsewhere = Line(3000, -100, 3000, 100, "E1");
 
-        IReadOnlyList<ClassifiedDxfLine> kept = new OpeningRegionFilter()
+        IReadOnlyList<ClassifiedLine> kept = new OpeningRegionFilter()
             .RemoveLinesInside(new[] { jamb, wallFace, elsewhere }, new[] { marker }, out int removed);
 
         Assert.Equal(1, removed);
         Assert.Equal(new[] { "F1", "E1" }, kept.Select(l => l.Handle));
     }
 
-    private static ClassifiedDxfLine Line(double x1, double y1, double x2, double y2, string handle) =>
+    private static ClassifiedLine Line(double x1, double y1, double x2, double y2, string handle) =>
         new(new LineSegment2D(new Vector2(x1, y1), new Vector2(x2, y2)), "WALL", true, 200, handle);
 }

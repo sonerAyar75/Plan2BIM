@@ -1,5 +1,7 @@
 <Solution>
   <Project Path="Plan2BIM.Core/Plan2BIM.Core.csproj" />
+  <Project Path="Plan2BIM.Sources.Dxf/Plan2BIM.Sources.Dxf.csproj" />
+  <Project Path="Plan2BIM.Sources.Dwg/Plan2BIM.Sources.Dwg.csproj" />
   <Project Path="Plan2BIM.Console/Plan2BIM.Console.csproj" />
   <Project Path="Plan2BIM.App/Plan2BIM.App.csproj" />
   <Project Path="Plan2BIM.Revit/Plan2BIM.Revit.csproj" />

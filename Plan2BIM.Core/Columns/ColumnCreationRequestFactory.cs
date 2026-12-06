@@ -4,7 +4,7 @@ using Plan2BIM.Core.Import;
 namespace Plan2BIM.Core.Columns;
 
 /// <summary>
-/// Converts <see cref="ColumnModel"/> instances read from the DXF into
+/// Converts <see cref="ColumnModel"/> instances read from the drawing into
 /// <see cref="ColumnCreationRequest"/>s, classifying each section as rectangular, circular or freeform.
 /// </summary>
 /// <remarks>
@@ -28,7 +28,7 @@ public sealed class ColumnCreationRequestFactory
     /// <summary>Type key assigned to circular sections (a family/type key or a <see cref="ColumnTypeKeys"/> value).</summary>
     public string CircularColumnTypeKey { get; init; } = "Circular Column";
 
-    /// <summary>When <c>true</c>, circular DXF columns are represented by square/rectangular columns.</summary>
+    /// <summary>When <c>true</c>, round columns in the drawing are represented by square/rectangular columns.</summary>
     public bool ConvertCircularToSquare { get; init; }
 
     /// <summary>Family/type key used when circular columns are converted to squares; falls back to the session default.</summary>
@@ -51,7 +51,7 @@ public sealed class ColumnCreationRequestFactory
     public ImportSessionOptions Session => _session;
 
     /// <summary>Creates one request per column model.</summary>
-    /// <param name="columns">Columns read from the DXF.</param>
+    /// <param name="columns">Columns read from the drawing.</param>
     /// <returns>Column requests in the same order as <paramref name="columns"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="columns"/> is <c>null</c>.</exception>
     public IReadOnlyList<ColumnCreationRequest> FromColumnModels(IEnumerable<ColumnModel> columns)
@@ -79,7 +79,7 @@ public sealed class ColumnCreationRequestFactory
 
             if (radius is double r && r > 0)
             {
-                // Preserve the DXF diameter. In square-fallback mode, use it as both
+                // Preserve the drawn diameter. In square-fallback mode, use it as both
                 // width and depth so the square's outside dimension matches the circle.
                 kind = ConvertCircularToSquare
                     ? ColumnSectionKind.Rectangular

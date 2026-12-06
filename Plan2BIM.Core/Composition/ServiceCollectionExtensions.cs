@@ -1,11 +1,13 @@
 using Plan2BIM.Core.Columns;
-using Plan2BIM.Core.Dxf;
+using Plan2BIM.Core.Pipeline;
 using Plan2BIM.Core.Floors;
 using Plan2BIM.Core.Import;
 using Plan2BIM.Core.InMemory;
 using Plan2BIM.Core.Openings;
 using Plan2BIM.Core.Walls;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Plan2BIM.Core.Drawings;
 
 namespace Plan2BIM.Core.Composition;
 
@@ -16,8 +18,8 @@ namespace Plan2BIM.Core.Composition;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers the DXF readers, geometry services, the centerline pipeline, the simulation
-    /// writer and the request factories/validators. A default <see cref="ImportSessionOptions"/>
+    /// Registers the drawing readers, geometry services, the centerline pipeline
+    /// and the request factories/validators. The <see cref="DrawingReader"/> is <see cref="DrawingReader.Default"/> unless the host registered one first. A default <see cref="ImportSessionOptions"/>
     /// is registered as well; call <see cref="AddPlan2BIMImportSession"/> afterwards to override it.
     /// </summary>
     /// <param name="services">Service collection to extend.</param>
@@ -28,31 +30,30 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
 
         services.AddSingleton(new ImportSessionOptions());
-        services.AddTransient<DxfReader>();
-        services.AddTransient<DxfGeometryReader>();
-        services.AddTransient<DxfColumnReader>();
-        services.AddTransient<DxfOpeningReader>();
-        services.AddTransient<DxfFloorReader>(_ => new DxfFloorReader());
+        services.TryAddSingleton(_ => DrawingReader.Default);
+        services.AddTransient<PlanGeometryReader>();
+        services.AddTransient<ColumnReader>();
+        services.AddTransient<OpeningReader>();
+        services.AddTransient<FloorReader>(_ => new FloorReader());
         services.AddTransient<OpeningRegionFilter>();
         services.AddTransient<OpeningInterpreter>();
         services.AddTransient<UnmarkedGapReporter>();
-        services.AddTransient<DxfLineClassifier>();
-        services.AddTransient<DxfLineClassificationService>();
-        services.AddTransient<DxfLineImportService>();
+        services.AddTransient<LineClassifier>();
+        services.AddTransient<LineClassificationService>();
+        services.AddTransient<LineImportService>();
         services.AddTransient<WallFacePairFinder>();
         services.AddTransient<WallModelManager>();
         services.AddTransient<OpenSideCenterLineBridger>();
         services.AddTransient<WallCenterLineJunctionProcessor>();
         services.AddTransient<CollinearCenterLineMerger>(_ => new CollinearCenterLineMerger(maxGapMm: 5.0));
         services.AddTransient<WallFootprintBuilder>();
-        services.AddTransient<DxfSimulationWriter>();
-        services.AddTransient<DxfCenterLinePipeline>();
+        services.AddTransient<CenterLinePipeline>();
         services.AddTransient<WallCreationRequestFactory>();
         services.AddTransient<ColumnCreationRequestFactory>();
         services.AddTransient<WallCreationValidator>();
         services.AddTransient<ColumnCreationValidator>();
         services.AddTransient<FloorCreationValidator>(_ => new FloorCreationValidator());
-        services.AddTransient<BuildingExportFromDxf>();
+        services.AddTransient<BuildingExportFromDrawing>();
 
         return services;
     }

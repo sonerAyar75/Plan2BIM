@@ -1,11 +1,11 @@
 using Plan2BIM.Core.Composition;
-using Plan2BIM.Core.Dxf;
+using Plan2BIM.Core.Pipeline;
 using Plan2BIM.Core.Floors;
 using Plan2BIM.Core.Import;
 using Plan2BIM.Core.InMemory;
 using Plan2BIM.Core.Walls;
 using Microsoft.Extensions.DependencyInjection;
-using netDxf;
+using Plan2BIM.Core.Geometry;
 
 namespace Plan2BIM.Tests.Composition;
 
@@ -14,7 +14,7 @@ namespace Plan2BIM.Tests.Composition;
 /// </summary>
 public sealed class ServiceCollectionExtensionsTests
 {
-    /// <summary>AddPlan2BIMCore → DxfCenterLinePipeline can be resolved.</summary>
+    /// <summary>AddPlan2BIMCore → CenterLinePipeline can be resolved.</summary>
     [Fact]
     public void AddPlan2BIMCore_ResolvesPipeline()
     {
@@ -22,7 +22,7 @@ public sealed class ServiceCollectionExtensionsTests
         services.AddPlan2BIMCore();
         using var sp = services.BuildServiceProvider();
 
-        var pipeline = sp.GetRequiredService<DxfCenterLinePipeline>();
+        var pipeline = sp.GetRequiredService<CenterLinePipeline>();
         Assert.NotNull(pipeline);
     }
 

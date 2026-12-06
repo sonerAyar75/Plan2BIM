@@ -1,4 +1,5 @@
-using Plan2BIM.Core.Dxf;
+using Plan2BIM.Core.Pipeline;
+using Vector2 = Plan2BIM.Core.Geometry.Vector2;
 using Plan2BIM.Core.Floors;
 using Plan2BIM.Core.Import;
 using Plan2BIM.Core.InMemory;
@@ -44,10 +45,10 @@ public sealed class FloorRampTests
     {
         var doc = new DxfDocument();
         var layer = new Layer(Ramp);
-        doc.Entities.Add(new Polyline2D(new[] { new Vector2(0, 0), new Vector2(1500, 0), new Vector2(1500, 7000), new Vector2(0, 7000) }, true) { Layer = layer });
-        doc.Entities.Add(new Line(new Vector2(750, 0), new Vector2(750, 7000)) { Layer = layer });
+        doc.Entities.Add(new Polyline2D(new netDxf.Vector2[] { new netDxf.Vector2(0, 0), new netDxf.Vector2(1500, 0), new netDxf.Vector2(1500, 7000), new netDxf.Vector2(0, 7000) }, true) { Layer = layer });
+        doc.Entities.Add(new Line(new netDxf.Vector2(750, 0), new netDxf.Vector2(750, 7000)) { Layer = layer });
 
-        DxfFloorReadResult read = new DxfFloorReader().Read(doc);
+        FloorReadResult read = new FloorReader().Read(doc);
 
         Assert.Single(read.Ramps);
         Assert.Single(read.RampLines);
@@ -116,7 +117,7 @@ public sealed class FloorRampTests
     [Fact]
     public void Import_Template_EntranceRamp_SlabAndFinishSlopeTogether()
     {
-        DxfDrawing drawing = new DxfCenterLinePipeline().AnalyzeDrawing(OpeningTestFixtures.TestDataPath("Plan2BIM-Template.dxf"));
+        AnalyzedDrawing drawing = new CenterLinePipeline().AnalyzeDrawing(OpeningTestFixtures.TestDataPath("Plan2BIM-Template.dxf"));
         (InMemoryBuildingModel model, ImportModuleResult result) = Import(drawing, Array.Empty<RoomOutline>(),
             ImportCategories.Slabs.Key, ImportCategories.FloorFinishes.Key);
 
@@ -134,7 +135,7 @@ public sealed class FloorRampTests
     [Fact]
     public void Import_SmallRampInARoom_TheScreedTakesUpTheRise_OneBelowTheScreedNeedsABody()
     {
-        DxfDrawing Drawing(string low, string high)
+        AnalyzedDrawing Drawing(string low, string high)
         {
             var doc = new DxfDocument();
             Rectangle(doc, "FLOOR-STRUCTURAL-15", 0, 0, 6000, 4000);
@@ -162,7 +163,7 @@ public sealed class FloorRampTests
         Assert.Contains(tall.Sections, s => s.Title == "Ramps not made" && s.Lines.Any(l => l.Contains(nameof(FloorIssueCode.RampNeedsBody))));
     }
 
-    private static (InMemoryBuildingModel Model, ImportModuleResult Result) Import(DxfDrawing drawing, RoomOutline[] rooms, params string[] categories)
+    private static (InMemoryBuildingModel Model, ImportModuleResult Result) Import(AnalyzedDrawing drawing, RoomOutline[] rooms, params string[] categories)
     {
         var model = new InMemoryBuildingModel();
         var module = new FloorImportModule(
@@ -177,9 +178,9 @@ public sealed class FloorRampTests
     {
         if (!doc.Layers.Contains(layer))
             doc.Layers.Add(new Layer(layer));
-        doc.Entities.Add(new Polyline2D(new[]
+        doc.Entities.Add(new Polyline2D(new netDxf.Vector2[]
         {
-            new Vector2(x, y), new Vector2(x + w, y), new Vector2(x + w, y + h), new Vector2(x, y + h)
+            new netDxf.Vector2(x, y), new netDxf.Vector2(x + w, y), new netDxf.Vector2(x + w, y + h), new netDxf.Vector2(x, y + h)
         }, true) { Layer = doc.Layers[layer] });
     }
 
@@ -187,23 +188,23 @@ public sealed class FloorRampTests
     {
         if (!doc.Layers.Contains(layer))
             doc.Layers.Add(new Layer(layer));
-        doc.Entities.Add(new Line(new Vector2(x1, y1), new Vector2(x2, y2)) { Layer = doc.Layers[layer] });
+        doc.Entities.Add(new Line(new netDxf.Vector2(x1, y1), new netDxf.Vector2(x2, y2)) { Layer = doc.Layers[layer] });
     }
 
     private static void Text(DxfDocument doc, string layer, string value, double x, double y)
     {
         if (!doc.Layers.Contains(layer))
             doc.Layers.Add(new Layer(layer));
-        doc.Entities.Add(new Text(value, new Vector2(x, y), 100) { Layer = doc.Layers[layer] });
+        doc.Entities.Add(new Text(value, new netDxf.Vector2(x, y), 100) { Layer = doc.Layers[layer] });
     }
 
-    private static DxfDrawing Analyze(DxfDocument doc)
+    private static AnalyzedDrawing Analyze(DxfDocument doc)
     {
         string path = Path.Combine(Path.GetTempPath(), $"Plan2BIM-ramp-{Guid.NewGuid():N}.dxf");
         doc.Save(path);
         try
         {
-            return new DxfCenterLinePipeline().AnalyzeDrawing(path);
+            return new CenterLinePipeline().AnalyzeDrawing(path);
         }
         finally
         {

@@ -19,6 +19,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Plan2BIM.Core\Plan2BIM.Core.csproj" />
+    <ProjectReference Include="../Plan2BIM.Sources.Dxf/Plan2BIM.Sources.Dxf.csproj" />
+    <ProjectReference Include="../Plan2BIM.Sources.Dwg/Plan2BIM.Sources.Dwg.csproj" />
     <ProjectReference Include="..\Plan2BIM.Revit\Plan2BIM.Revit.csproj" />
   </ItemGroup>
 

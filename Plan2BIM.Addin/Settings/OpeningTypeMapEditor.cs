@@ -214,7 +214,7 @@ internal sealed class OpeningTypeMapEditor
             int index = _grid.Rows.Add(
                 row.Category.ToString(),
                 row.Code,
-                row.FromDxf ? row.CountInDxf.ToString() : string.Empty,
+                row.FromDrawing ? row.CountInDrawing.ToString() : string.Empty,
                 row.Sizes,
                 row.TypeKey ?? string.Empty);
 
@@ -341,7 +341,7 @@ internal sealed class OpeningTypeMapEditor
             return;
 
         DataGridViewRow row = _grid.Rows[e.RowIndex];
-        if (e.ColumnIndex == CodeColumn && row.Tag is OpeningTypeMapRow { FromDxf: true } && CellText(row, CodeColumn).Length == 0)
+        if (e.ColumnIndex == CodeColumn && row.Tag is OpeningTypeMapRow { FromDrawing: true } && CellText(row, CodeColumn).Length == 0)
         {
             e.Value = NoCodeText;
             e.FormattingApplied = true;
@@ -372,7 +372,7 @@ internal sealed class OpeningTypeMapEditor
     private void OnCellPainting(object? sender, DataGridViewCellPaintingEventArgs e)
     {
         if (e.ColumnIndex != TypeColumn || e.RowIndex < 0 || e.Graphics is null ||
-            _grid.Rows[e.RowIndex].IsNewRow || _grid.Rows[e.RowIndex].Tag is not OpeningTypeMapRow { FromDxf: true })
+            _grid.Rows[e.RowIndex].IsNewRow || _grid.Rows[e.RowIndex].Tag is not OpeningTypeMapRow { FromDrawing: true })
             return;
 
         DataGridViewRow row = _grid.Rows[e.RowIndex];
@@ -443,7 +443,7 @@ internal sealed class OpeningTypeMapEditor
         {
             foreach (DataGridViewRow row in _grid.Rows)
             {
-                if (row.Tag is OpeningTypeMapRow { FromDxf: true } && CellText(row, CodeColumn).Length == 0 &&
+                if (row.Tag is OpeningTypeMapRow { FromDrawing: true } && CellText(row, CodeColumn).Length == 0 &&
                     (IsWindowRow(row) ? OpeningCategory.Window : OpeningCategory.Door) == category)
                     row.Cells[TypeColumn].Value = ComboValue(DefaultCombo(category)) ?? string.Empty;
             }
@@ -463,7 +463,7 @@ internal sealed class OpeningTypeMapEditor
             return;
 
         DataGridViewRow row = _grid.Rows[e.RowIndex];
-        if (row.Tag is not OpeningTypeMapRow { FromDxf: true } || CellText(row, CodeColumn).Length != 0)
+        if (row.Tag is not OpeningTypeMapRow { FromDrawing: true } || CellText(row, CodeColumn).Length != 0)
             return;
 
         string type = CellText(row, TypeColumn);

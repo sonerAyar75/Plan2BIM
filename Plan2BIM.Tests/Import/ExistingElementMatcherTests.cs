@@ -2,7 +2,7 @@ using Plan2BIM.Core.Columns;
 using Plan2BIM.Core.Import;
 using Plan2BIM.Core.Openings;
 using Plan2BIM.Core.Walls;
-using netDxf;
+using Plan2BIM.Core.Geometry;
 
 namespace Plan2BIM.Tests.Import;
 

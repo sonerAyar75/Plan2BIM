@@ -1,4 +1,4 @@
-using netDxf;
+using Plan2BIM.Core.Geometry;
 
 namespace Plan2BIM.Core.Floors;
 
@@ -12,7 +12,7 @@ public sealed class RoomFinishLabel
     /// <summary>Creates a label.</summary>
     /// <param name="id">Identifier (for example <c>R001</c>).</param>
     /// <param name="sourceLayer">Source layer name.</param>
-    /// <param name="handle">DXF handle of the text.</param>
+    /// <param name="handle">Drawing handle of the text.</param>
     /// <param name="positionMm">Insertion point of the text in the plan, in millimetres.</param>
     /// <param name="code">Finish code (for example <c>CARPET</c>).</param>
     /// <param name="finishThicknessMm">Finish thickness without the screed, in millimetres.</param>
@@ -54,7 +54,7 @@ public sealed class RoomFinishLabel
     /// <summary>Source layer name.</summary>
     public string SourceLayer { get; }
 
-    /// <summary>DXF handle of the text.</summary>
+    /// <summary>Drawing handle of the text.</summary>
     public string Handle { get; }
 
     /// <summary>Insertion point of the text in the plan, in millimetres.</summary>

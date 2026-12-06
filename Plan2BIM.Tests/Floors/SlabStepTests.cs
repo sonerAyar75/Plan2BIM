@@ -1,4 +1,5 @@
-using Plan2BIM.Core.Dxf;
+using Plan2BIM.Core.Pipeline;
+using Vector2 = Plan2BIM.Core.Geometry.Vector2;
 using Plan2BIM.Core.Floors;
 using Plan2BIM.Core.Import;
 using Plan2BIM.Core.InMemory;
@@ -34,10 +35,10 @@ public sealed class SlabStepTests
     private static FloorFinishModel Finish(string id, FloorLoop loop) =>
         new(id, "FLOOR-FINISH-CERAMIC-1", "H" + id, new FloorBoundary(loop), "CERAMIC", 10);
 
-    private static FloorInterpretation Interpret(DxfFloorReadResult read) =>
+    private static FloorInterpretation Interpret(FloorReadResult read) =>
         new FloorInterpreter(new FloorBuildUpCalculator(70)).Interpret(read);
 
-    private static DxfFloorReadResult Read(IReadOnlyList<FloorFinishModel> finishes, params LevelMark[] levels) =>
+    private static FloorReadResult Read(IReadOnlyList<FloorFinishModel> finishes, params LevelMark[] levels) =>
         new(new[] { SlabWithHole() }, finishes, Array.Empty<FloorIssue>())
         {
             SlabLevels = levels.Where(l => l.SourceLayer == SlabLayer).ToList(),
@@ -49,13 +50,13 @@ public sealed class SlabStepTests
     {
         var doc = new DxfDocument();
         var slab = new Layer(SlabLayer);
-        doc.Entities.Add(new Polyline2D(new[] { new Vector2(0, 0), new Vector2(5000, 0), new Vector2(5000, 5000), new Vector2(0, 5000) }, true) { Layer = slab });
-        var hole = new Polyline2D(new[] { new Vector2(1000, 1000), new Vector2(2000, 1000), new Vector2(2000, 2000), new Vector2(1000, 2000) }, true) { Layer = slab };
+        doc.Entities.Add(new Polyline2D(new netDxf.Vector2[] { new netDxf.Vector2(0, 0), new netDxf.Vector2(5000, 0), new netDxf.Vector2(5000, 5000), new netDxf.Vector2(0, 5000) }, true) { Layer = slab });
+        var hole = new Polyline2D(new netDxf.Vector2[] { new netDxf.Vector2(1000, 1000), new netDxf.Vector2(2000, 1000), new netDxf.Vector2(2000, 2000), new netDxf.Vector2(1000, 2000) }, true) { Layer = slab };
         doc.Entities.Add(hole);
-        doc.Entities.Add(new Text("-0.25", new Vector2(1500, 1500), 100) { Layer = slab });
-        doc.Entities.Add(new Text("D1 slab", new Vector2(3000, 3000), 100) { Layer = slab });
+        doc.Entities.Add(new Text("-0.25", new netDxf.Vector2(1500, 1500), 100) { Layer = slab });
+        doc.Entities.Add(new Text("D1 slab", new netDxf.Vector2(3000, 3000), 100) { Layer = slab });
 
-        DxfFloorReadResult read = new DxfFloorReader().Read(doc);
+        FloorReadResult read = new FloorReader().Read(doc);
 
         SlabModel model = Assert.Single(read.Slabs);
         Assert.Equal(new[] { hole.Handle }, model.HoleHandles);
@@ -157,7 +158,7 @@ public sealed class SlabStepTests
         Text(doc, "FLOOR-LEVEL", "-0.02", 8000, 3500);
         Text(doc, "FLOOR-LEVEL", "±0.00", 2000, 3500);
         Text(doc, "FLOOR-LEVEL", "±0.00", 3000, 3500);
-        DxfDrawing drawing = Analyze(doc);
+        AnalyzedDrawing drawing = Analyze(doc);
 
         var rooms = new InMemoryRoomHost(new[]
         {
@@ -195,7 +196,7 @@ public sealed class SlabStepTests
         var floor = new SlabModel("S001", SlabLayer, "HS", new FloorBoundary(Loop(0, 0, 10000, 5000)), 150);
         var platform = new SlabModel("S002", "FLOOR-STRUCTURAL-20", "HP", new FloorBoundary(Loop(6000, 1000, 3000, 3000)), 200);
         var thick = new SlabModel("S003", "FLOOR-STRUCTURAL-30", "HT", new FloorBoundary(Loop(1000, 1000, 1000, 1000)), 300);
-        var read = new DxfFloorReadResult(new[] { floor, platform, thick }, Array.Empty<FloorFinishModel>(), Array.Empty<FloorIssue>())
+        var read = new FloorReadResult(new[] { floor, platform, thick }, Array.Empty<FloorFinishModel>(), Array.Empty<FloorIssue>())
         {
             LevelMarks = new[] { Level("FLOOR-LEVEL", 7500, 2500, "+0.20"), Level("FLOOR-LEVEL", 4000, 4000, "±0.00"), Level("FLOOR-LEVEL", 4500, 4000, "±0.00") }
         };
@@ -222,7 +223,7 @@ public sealed class SlabStepTests
         Text(doc, "FLOOR-LEVEL", "+0.20", 7500, 3000);
         Text(doc, "FLOOR-LEVEL", "±0.00", 2000, 3500);
         Text(doc, "FLOOR-LEVEL", "±0.00", 3000, 3500);
-        DxfDrawing drawing = Analyze(doc);
+        AnalyzedDrawing drawing = Analyze(doc);
 
         var rooms = new InMemoryRoomHost(new[] { new RoomOutline("101", new FloorBoundary(Loop(200, 200, 9600, 4600)), "1", "Hall") });
         var model = new InMemoryBuildingModel();
@@ -251,9 +252,9 @@ public sealed class SlabStepTests
     {
         if (!doc.Layers.Contains(layer))
             doc.Layers.Add(new Layer(layer));
-        doc.Entities.Add(new Polyline2D(new[]
+        doc.Entities.Add(new Polyline2D(new netDxf.Vector2[]
         {
-            new Vector2(x, y), new Vector2(x + w, y), new Vector2(x + w, y + h), new Vector2(x, y + h)
+            new netDxf.Vector2(x, y), new netDxf.Vector2(x + w, y), new netDxf.Vector2(x + w, y + h), new netDxf.Vector2(x, y + h)
         }, true) { Layer = doc.Layers[layer] });
     }
 
@@ -261,16 +262,16 @@ public sealed class SlabStepTests
     {
         if (!doc.Layers.Contains(layer))
             doc.Layers.Add(new Layer(layer));
-        doc.Entities.Add(new Text(value, new Vector2(x, y), 100) { Layer = doc.Layers[layer] });
+        doc.Entities.Add(new Text(value, new netDxf.Vector2(x, y), 100) { Layer = doc.Layers[layer] });
     }
 
-    private static DxfDrawing Analyze(DxfDocument doc)
+    private static AnalyzedDrawing Analyze(DxfDocument doc)
     {
         string path = Path.Combine(Path.GetTempPath(), $"Plan2BIM-steps-{Guid.NewGuid():N}.dxf");
         doc.Save(path);
         try
         {
-            return new DxfCenterLinePipeline().AnalyzeDrawing(path);
+            return new CenterLinePipeline().AnalyzeDrawing(path);
         }
         finally
         {

@@ -1,7 +1,6 @@
 using Plan2BIM.Core.Columns;
 using Plan2BIM.Core.Geometry;
 using Plan2BIM.Core.Walls;
-using netDxf;
 
 namespace Plan2BIM.Core.Openings;
 
@@ -18,7 +17,7 @@ public sealed class UnmarkedGapReporter
     /// <summary>Creates a warning for every open gap that is not occupied by a column or a crossing wall.</summary>
     /// <param name="openGaps">Open gaps, as centerline segments across each gap.</param>
     /// <param name="walls">Wall models (centerline pieces with thickness).</param>
-    /// <param name="columns">Columns read from the DXF.</param>
+    /// <param name="columns">Columns read from the drawing.</param>
     /// <returns>One <see cref="OpeningIssueCode.UnmarkedGap"/> warning per unexplained gap.</returns>
     /// <exception cref="ArgumentNullException">An argument is <c>null</c>.</exception>
     public IReadOnlyList<OpeningIssue> Report(
