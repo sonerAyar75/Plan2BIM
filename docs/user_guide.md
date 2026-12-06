@@ -299,6 +299,29 @@ If you switch the circle position with **visibility states** of a dynamic block 
 The choices are remembered until Revit is closed. **Settings** on the ribbon opens the
 same settings without importing.
 
+### Importing a linked DWG
+
+A DWG (or DXF) linked into the project with **Insert → Link CAD** can be imported where the link
+sits: moved and rotated like the link, on the link's level.
+
+1. Link the drawing as usual and place it (move or rotate it if needed).
+2. **Import DXF/DWG**. When the project has linked drawings, a first dialog lists them with their
+   level and position; choose one, or **A DXF or DWG file on disk** to import a file at the project
+   origin as before. If you select the link in the view before clicking **Import DXF/DWG**, it is
+   used directly.
+3. The settings dialog opens with the link's level as **Base Level**; continue as above.
+
+Plan2BIM reads the linked file itself, not what Revit shows of it, so the file must still be at
+the path of the link (the dialog shows *File not found* otherwise; reload the link from its new
+place first). A drawing that was imported instead of linked cannot be read: Revit keeps no file
+for it. A link that is mirrored, tilted or scaled is refused: mirror the drawing in AutoCAD
+instead. The drawing is read in millimetres, so the link must show it at that size: **Import
+Units** *Millimeter* and **Scale Factor** 1 in the link's type properties, and an unscaled
+instance. Otherwise the link is refused with what to change; the summary repeats these values.
+
+Re-importing after moving the link creates the elements at the new place: the elements of the
+earlier import are not moved with the link.
+
 ### Importing an updated drawing
 
 When doors, windows or other elements are added to a drawing that was already imported, import

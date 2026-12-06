@@ -3,10 +3,12 @@ using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
 using Plan2BIM.Addin.Settings;
 using Plan2BIM.Core.Dxf;
+using Plan2BIM.Core.Geometry;
 using Plan2BIM.Core.Import;
 using Plan2BIM.Core.Walls;
 using Plan2BIM.Revit.Common;
 using Plan2BIM.Revit.Import;
+using Plan2BIM.Revit.Links;
 
 namespace Plan2BIM.Addin;
 
@@ -44,14 +46,14 @@ public sealed class ImportDxfCommand : IExternalCommand
             return Result.Failed;
         }
 
-        // The DXF is read first, so the settings dialog can list the opening codes it contains.
-        string? path = PickDxf();
-        if (path is null)
+        // The drawing is read first, so the settings dialog can list the opening codes it contains.
+        // A linked drawing is read from its file and placed where the link sits.
+        if (PickSource(commandData.Application.ActiveUIDocument!) is not (string path, PlanTransform placement, var link))
             return Result.Cancelled;
 
         ImportSettings settings = ImportSettings.Session;
         var heightsUsed = settings.Openings.DefaultHeights;
-        if (!TryAnalyze(path, settings, out DxfDrawing drawing, ref message))
+        if (!TryAnalyze(path, placement, settings, out DxfDrawing drawing, ref message))
             return Result.Failed;
 
         var context = new RevitApiDocumentContext(doc);
@@ -68,12 +70,12 @@ public sealed class ImportDxfCommand : IExternalCommand
 
         using var settingsForm = new ImportSettingsForm(
             settings, doc, choices, ImportModuleCatalog.CreateSettingsSections(settings, drawing),
-            System.IO.Path.GetFileName(path), WallImportModule.SlabAboveMm(drawing));
+            System.IO.Path.GetFileName(path), WallImportModule.SlabAboveMm(drawing), link?.LevelName);
         if (settingsForm.ShowDialog() != System.Windows.Forms.DialogResult.OK)
             return Result.Cancelled;
 
         // Default heights only matter for blocks without height attributes; re-read when they changed.
-        if (settings.Openings.DefaultHeights != heightsUsed && !TryAnalyze(path, settings, out drawing, ref message))
+        if (settings.Openings.DefaultHeights != heightsUsed && !TryAnalyze(path, placement, settings, out drawing, ref message))
             return Result.Failed;
 
         var session = new ImportSessionOptions(
@@ -125,17 +127,44 @@ public sealed class ImportDxfCommand : IExternalCommand
             return Result.Failed;
         }
 
-        ShowSummary(path, drawing.Analysis, results, coordinator.Skipped, revitWarnings);
+        ShowSummary(path, link, drawing.Analysis, results, coordinator.Skipped, revitWarnings);
         bool anySuccess = results.Any(r => r.Created > 0);
         return anySuccess || coordinator.Skipped.Count > 0 ? Result.Succeeded : Result.Failed;
     }
 
+    /// <summary>
+    /// Asks where the drawing comes from. A linked drawing selected before the command is used as
+    /// it is; with linked drawings in the project the source dialog lets the user choose one or a
+    /// file on disk; without links the file dialog opens. <c>null</c> when cancelled.
+    /// </summary>
+    private static (string Path, PlanTransform Placement, LinkedDrawing? Link)? PickSource(UIDocument uiDocument)
+    {
+        IReadOnlyList<LinkedDrawing> links = RevitLinkedDrawingReader.Read(uiDocument.Document);
+        ICollection<ElementId> selection = uiDocument.Selection.GetElementIds();
+        long? selectedId = selection.Count == 1 ? selection.First().Value : null;
+        LinkedDrawing? chosen = links.FirstOrDefault(l => l.InstanceId == selectedId && l.CanImport);
+
+        if (chosen is null && links.Count > 0)
+        {
+            using var form = new ImportSourceForm(links, selectedId);
+            if (form.ShowDialog() != System.Windows.Forms.DialogResult.OK)
+                return null;
+            chosen = form.SelectedLink;
+        }
+
+        if (chosen is not null)
+            return (chosen.Path!, chosen.Placement!, chosen);
+
+        string? path = PickDxf();
+        return path is null ? null : (path, PlanTransform.Identity, null);
+    }
+
     /// <summary>Runs the pipeline analysis with the current opening defaults; sets <paramref name="message"/> on failure.</summary>
-    private static bool TryAnalyze(string path, ImportSettings settings, out DxfDrawing result, ref string message)
+    private static bool TryAnalyze(string path, PlanTransform placement, ImportSettings settings, out DxfDrawing result, ref string message)
     {
         try
         {
-            result = new DxfCenterLinePipeline(settings.Openings.CreateRegistry(), LayerRules.Default).AnalyzeDrawing(path);
+            result = new DxfCenterLinePipeline(settings.Openings.CreateRegistry(), LayerRules.Default).AnalyzeDrawing(path, placement);
             return true;
         }
         catch (Exception ex)
@@ -167,6 +196,7 @@ public sealed class ImportDxfCommand : IExternalCommand
     /// </summary>
     private static void ShowSummary(
         string path,
+        LinkedDrawing? link,
         DxfCenterLinePipeline.Result pipe,
         IReadOnlyList<ImportModuleResult> results,
         IReadOnlyDictionary<ImportCategory, int> skipped,
@@ -174,6 +204,12 @@ public sealed class ImportDxfCommand : IExternalCommand
     {
         var text = new SummaryText();
         text.Add($"{(DxfReader.IsDwg(path) ? "DWG" : "DXF")}: {System.IO.Path.GetFileName(path)}");
+        if (link is not null)
+        {
+            text.Add($"Linked drawing on {link.LevelName ?? "no level"}, placed as the link: {link.Placement}.");
+            foreach (string note in link.Notes)
+                text.Add(note);
+        }
         if (pipe.SkippedDwgEntities.Count > 0)
             text.Add("Not read from the DWG (not used by the import): " +
                      string.Join(", ", pipe.SkippedDwgEntities.OrderBy(s => s.Key).Select(s => $"{s.Key} x{s.Value}")) + ".");

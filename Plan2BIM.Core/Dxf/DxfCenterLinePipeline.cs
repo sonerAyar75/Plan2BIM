@@ -211,9 +211,23 @@ public sealed class DxfCenterLinePipeline
     /// <returns>The document and its analysis.</returns>
     /// <exception cref="ArgumentException">The path is empty.</exception>
     /// <exception cref="FileNotFoundException">The file does not exist.</exception>
-    public DxfDrawing AnalyzeDrawing(string inputPath)
+    public DxfDrawing AnalyzeDrawing(string inputPath) => AnalyzeDrawing(inputPath, PlanTransform.Identity);
+
+    /// <summary>
+    /// Analyses the drawing placed where it sits in the model (a linked DWG that was moved or
+    /// rotated): the entities are moved before they are read (<see cref="DxfDocumentPlacement"/>), so
+    /// the result and the document are in model millimetres.
+    /// </summary>
+    /// <param name="inputPath">Path of the DXF or DWG file.</param>
+    /// <param name="placement">Placement of the drawing in the model.</param>
+    /// <returns>The placed document and its analysis.</returns>
+    /// <exception cref="ArgumentException">The path is empty.</exception>
+    /// <exception cref="FileNotFoundException">The file does not exist.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="placement"/> is <c>null</c>.</exception>
+    public DxfDrawing AnalyzeDrawing(string inputPath, PlanTransform placement)
     {
-        (DxfDocument document, Result result) = Execute(inputPath, outputPath: null, writeOutput: false);
+        ArgumentNullException.ThrowIfNull(placement);
+        (DxfDocument document, Result result) = Execute(inputPath, outputPath: null, writeOutput: false, placement);
         return new DxfDrawing(inputPath, document, result);
     }
 
@@ -230,7 +244,7 @@ public sealed class DxfCenterLinePipeline
         Execute(inputPath, outputPath, writeOutput: true).Result;
 
     /// <summary>Shared implementation of <see cref="Analyze"/>, <see cref="AnalyzeDrawing"/> and <see cref="Run"/>; returns the loaded document with the result.</summary>
-    private (DxfDocument Document, Result Result) Execute(string inputPath, string? outputPath, bool writeOutput)
+    private (DxfDocument Document, Result Result) Execute(string inputPath, string? outputPath, bool writeOutput, PlanTransform? placement = null)
     {
         if (string.IsNullOrWhiteSpace(inputPath))
             throw new ArgumentException("Input path is required.", nameof(inputPath));
@@ -247,6 +261,7 @@ public sealed class DxfCenterLinePipeline
 
         // The DXF is loaded once; lines, columns and the simulation output share the same document.
         DxfDocument document = _dxfReader.Read(inputPath);
+        DxfDocumentPlacement.Apply(document, placement ?? PlanTransform.Identity);
 
         // Lines, and on the wall layers the straight segments of polylines; arcs and circles there are curved walls.
         (IReadOnlyList<DxfLineModel> polylineLines, IReadOnlyList<DxfArcModel> arcs) = _curveReader.ReadCurves(document, _wallLayerRule.IsWallLayer);

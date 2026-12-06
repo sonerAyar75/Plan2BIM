@@ -37,14 +37,16 @@ internal sealed class ImportSettingsForm : PagedSettingsForm
     /// <param name="moduleSections">The settings sections of the modules, in display order.</param>
     /// <param name="dxfFileName">Name of the DXF being imported; <c>null</c> when the dialog is opened on its own.</param>
     /// <param name="drawingSlabMm">Thickest slab of the DXF in millimetres, the slab above when the model has none; <c>null</c> without slabs.</param>
-    /// <exception cref="System.ArgumentNullException">An argument other than <paramref name="dxfFileName"/> is <c>null</c>.</exception>
+    /// <param name="preferredBaseLevelName">Base level selected first (the level of a linked drawing); <c>null</c> for the lowest level.</param>
+    /// <exception cref="System.ArgumentNullException">An argument other than <paramref name="dxfFileName"/>, <paramref name="drawingSlabMm"/> and <paramref name="preferredBaseLevelName"/> is <c>null</c>.</exception>
     public ImportSettingsForm(
         ImportSettings settings,
         Document document,
         IReadOnlyList<ImportCategoryChoice> categories,
         IReadOnlyList<IImportSettingsSection> moduleSections,
         string? dxfFileName = null,
-        double? drawingSlabMm = null)
+        double? drawingSlabMm = null,
+        string? preferredBaseLevelName = null)
         : base(
             "Import settings",
             dxfFileName is null
@@ -58,7 +60,7 @@ internal sealed class ImportSettingsForm : PagedSettingsForm
         ArgumentNullException.ThrowIfNull(moduleSections);
 
         _context = new ImportSettingsContext(document, dxfFileName is not null, IsIncluded);
-        Levels = new LevelSettingsSection(drawingSlabMm);
+        Levels = new LevelSettingsSection(drawingSlabMm, preferredBaseLevelName);
         _sections = new IImportSettingsSection[] { Levels }.Concat(moduleSections).ToList();
 
         foreach (ImportCategoryChoice choice in categories)
