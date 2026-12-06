@@ -52,6 +52,7 @@ centimetres:
 | Layer | Thickness |
 |-------|-----------|
 | `WALL-10` | 100 mm |
+| `WALL-12.5` or `WALL-12,5` | 125 mm |
 | `WALL-15` | 150 mm |
 | `WALL-20` | 200 mm |
 | `WALL-25` | 250 mm |
@@ -322,6 +323,32 @@ instance. Otherwise the link is refused with what to change; the summary repeats
 Re-importing after moving the link creates the elements at the new place: the elements of the
 earlier import are not moved with the link.
 
+### Drawings on your own layer names
+
+A drawing prepared on Plan2BIM layer names needs nothing here: the **Layers** page then says
+*Every layer of the drawing is read*. It is a convenience for drawings on other names (an office
+standard, a drawing from someone else) that you do not want to rename in AutoCAD.
+
+The page lists every layer of the drawing that holds elements but has no Plan2BIM name, with
+its number of elements. In **Read as**, choose what the layer is: a Plan2BIM layer from the list
+(`WALL-20`, `COLUMN`, `FLOOR-STRUCTURAL-20`, …) or one you type, for example `alcipan` as
+`WALL-12.5`. Layers left as *(not read)*, such as notes or furniture, are not imported.
+
+- A typed name must be one the import reads (`WALL-<cm>`, `COLUMN`, `FLOOR-STRUCTURAL-<cm>`,
+  `FLOOR-FINISH-<code>-<cm>`, …); otherwise it turns red and its tooltip says why.
+- The navigation shows the result, for example *2 mapped · 1 not read*.
+- The choices are kept for the Revit session. **Save to file…** writes them to a text file
+  (`Layer;ReadAs` per line) and **Load from file…** reads it back, for another project on the
+  same layer names.
+- When a drawing has nothing on Plan2BIM layers, the import says so, lists its layers and still
+  opens the settings so you can choose.
+- To fix the drawing instead, change it in AutoCAD, save it and click **Reload link** (**Reload
+  drawing** for a file on disk): a link is reloaded in Revit, the drawing is read again and the
+  settings open again on the Layers page, with your choices kept.
+
+The summary lists the layers read as Plan2BIM layers (*Layer → Plan2BIM layer (elements)*) and,
+in red, the layers with elements that were not read.
+
 ### Importing an updated drawing
 
 When doors, windows or other elements are added to a drawing that was already imported, import
@@ -428,6 +455,8 @@ errors (sections that are not imported, failures, warnings of the modules and of
 | Walls / Floors / Columns / Openings created | Created count / requested count | |
 | Already in the model, not created again | Elements skipped because they already exist | Nothing; uncheck the option to create them anyway |
 | **Elements overlap existing elements** (title) and *Overlaps* | Revit found walls on top of walls or identical elements in the same place, usually because the drawing was imported twice | Undo (**Ctrl+Z**) removes the whole import in one step |
+| Layers read through the layer map | Layers of the drawing read as Plan2BIM layers, as chosen on the Layers page | Nothing; check that each layer went where you meant |
+| Layers with drawing not read | Layers whose drawing no reader and no rule uses (notes, furniture, or a layer you forgot to map) | Choose what it is read as on the Layers page if it should be imported |
 | Ambiguous face pairs skipped | A wall face could pair with two lines | Clean up the lines around the given coordinates |
 | Walls / Floors / Columns / Openings failed | Elements Revit could not create, with the reason | Check the type, level or geometry named in the message |
 | Column notes, Opening notes | Created, but differently (for example a round solid instead of a family, a family that cannot flip) | Usually nothing |

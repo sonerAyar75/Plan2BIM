@@ -757,6 +757,31 @@ in model coordinates as they always did. `DrawingPlacementTests` checks that the
 turned and moved, gives the walls, columns, openings with their handing, floors, labels and level
 marks of the unmoved drawing, moved the same way.
 
+Step 16, layer mapping: drawings on an office layer standard are read without renaming them in
+AutoCAD. Like the linked DWG, the map works on the loaded drawing before the readers see it, so
+no element module changes: `LayerMapRule` turns a pattern (`{n}` a number, `*` any text) and a
+Plan2BIM layer into a whole-name, case-insensitive match; `LayerMap` uses the first matching rule;
+`DxfLayerMapping` moves the model-space entities of mapped layers onto the Plan2BIM layers,
+leaving layers `LayerRules.IsRead` already reads alone. The pipeline records each entity's layer
+before the map, so `LayerReport` can tell which layers carry drawing that nothing reads, and the
+summary and the Layers page (`LayerSettingsSection`) show it. Rules are kept for the session and
+in a `Layer;ReadAs` text file (`LayerMapFile`). `LayerMapTests` reads the template saved on other
+layer names and checks that, with the map, it gives the walls, columns, openings and floors of
+the template.
+
+The first Revit trial showed that an empty grid of patterns was not understood, and that the map
+must stay an extra for drawings not prepared for Plan2BIM. The page therefore lists only the
+layers of the drawing without Plan2BIM names, each with a **Read as** list (`LayerTargets`: the
+usual layers, and whether a typed one is read); `LayerMap.WithChoices` turns the choices into
+exact-name rules. Patterns stay in the core and in map files. Wall layers also take decimal
+thicknesses (`WALL-12.5`), for plasterboard walls.
+
+The second trial asked for a way back to the drawing without leaving the dialog: **Reload
+link** closes the settings with `DialogResult.Retry`, which stores the choices like Import;
+`ImportDxfCommand` then reloads the CAD link (`RevitLinkedDrawingReloader`, `CADLinkType.Reload`),
+reads the file again and opens the settings again on the Layers page. Opening the dialog again,
+rather than updating it in place, keeps every page built from one analysis of the drawing.
+
 ---
 
 # Part 3 - Class reference by need

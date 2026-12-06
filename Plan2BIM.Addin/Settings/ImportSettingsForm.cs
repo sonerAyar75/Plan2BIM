@@ -101,10 +101,34 @@ internal sealed class ImportSettingsForm : PagedSettingsForm
                 AddToPage(page, ExistingElementsGroup());
         }
 
+        foreach (LayerSettingsSection layers in _sections.OfType<LayerSettingsSection>())
+        {
+            layers.Changed += (_, _) => UpdatePageDetails();
+            // Closing with Retry stores the choices like Import, and the command reads the drawing again.
+            layers.ReloadRequested += (_, _) => DialogResult = DialogResult.Retry;
+        }
+
         UpdatePageDetails();
         ResumeLayout();
 
         FormClosing += OnFormClosing;
+    }
+
+    /// <summary>Page shown when the dialog opens; <c>null</c> for the first page.</summary>
+    public ImportSettingsPage? StartPage { get; set; }
+
+    /// <summary>
+    /// Whether the dialog was closed to read the drawing again (<see cref="DialogResult.Retry"/>):
+    /// the choices are stored as on Import, and the command opens the dialog again.
+    /// </summary>
+    public bool ReloadRequested => DialogResult == DialogResult.Retry;
+
+    /// <inheritdoc />
+    protected override void OnLoad(EventArgs e)
+    {
+        base.OnLoad(e);
+        if (StartPage is not null)
+            ShowPage(StartPage);
     }
 
     /// <summary>The level section: base level, top constraint and unconnected height.</summary>
@@ -183,7 +207,8 @@ internal sealed class ImportSettingsForm : PagedSettingsForm
             List<ImportCategoryChoice> choices = _choices.Where(c => ImportSettingsPage.Of(c.Category) == page).ToList();
             SetPageDetail(page, choices.Count > 0
                 ? Describe(choices)
-                : page == ImportSettingsPage.General ? "Level and existing elements" : string.Empty);
+                : page == ImportSettingsPage.General ? "Level and existing elements"
+                : _sections.OfType<LayerSettingsSection>().FirstOrDefault(s => s.Page == page)?.Detail ?? string.Empty);
         }
     }
 
@@ -200,7 +225,7 @@ internal sealed class ImportSettingsForm : PagedSettingsForm
     /// <summary>On confirmation: every section checks its choices, then they are stored in the session settings.</summary>
     private void OnFormClosing(object? sender, FormClosingEventArgs e)
     {
-        if (DialogResult != DialogResult.OK)
+        if (DialogResult != DialogResult.OK && !ReloadRequested)
             return;
 
         if (!Levels.Confirm(this, _context))
@@ -210,7 +235,7 @@ internal sealed class ImportSettingsForm : PagedSettingsForm
             return;
         }
 
-        if (_context.DxfLoaded && IncludedCategoryKeys.Count == 0)
+        if (!ReloadRequested && _context.DxfLoaded && IncludedCategoryKeys.Count == 0)
         {
             e.Cancel = true;
             MessageBox.Show(this, "Choose at least one category to import.",

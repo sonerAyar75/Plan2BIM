@@ -5,6 +5,7 @@ using Plan2BIM.Addin.Settings;
 using Plan2BIM.Core.Dxf;
 using Plan2BIM.Core.Geometry;
 using Plan2BIM.Core.Import;
+using Plan2BIM.Core.Layers;
 using Plan2BIM.Core.Walls;
 using Plan2BIM.Revit.Common;
 using Plan2BIM.Revit.Import;
@@ -52,31 +53,79 @@ public sealed class ImportDxfCommand : IExternalCommand
             return Result.Cancelled;
 
         ImportSettings settings = ImportSettings.Session;
-        var heightsUsed = settings.Openings.DefaultHeights;
-        if (!TryAnalyze(path, placement, settings, out DxfDrawing drawing, ref message))
-            return Result.Failed;
-
         var context = new RevitApiDocumentContext(doc);
         var coordinator = new ImportCoordinator(ImportModuleCatalog.Create(context));
-        IReadOnlyList<ImportCategoryChoice> choices = ImportModuleCatalog.Choices(coordinator.Modules, drawing);
+        string? baseLevelName = link?.LevelName;
+        bool reloaded = false;
+        DxfDrawing drawing;
+        ImportSettingsForm settingsForm;
 
-        if (choices.All(c => c.Count == 0))
+        // The settings dialog is opened again after its reload button: the user changed the drawing
+        // (and saved it in AutoCAD) while choosing, so the link is reloaded and the file read again.
+        while (true)
         {
-            TaskDialog.Show(ProductInfo.Name,
-                $"Nothing to import from this DXF.\n" +
-                $"Wall lines: {drawing.Analysis.WallLineCount}, face pairs: {drawing.Analysis.PairCount}, ambiguities: {drawing.Analysis.AmbiguityCount}, columns: {drawing.Analysis.ColumnCount}.");
-            return Result.Cancelled;
+            var heightsUsed = settings.Openings.DefaultHeights;
+            string mapUsed = MapKey(settings.Layers.Map);
+            if (!TryAnalyze(path, placement, settings, out drawing, ref message))
+                return Result.Failed;
+
+            IReadOnlyList<ImportCategoryChoice> choices = ImportModuleCatalog.Choices(coordinator.Modules, drawing);
+
+            // A drawing on the user's own layer names reads as empty until the Layers page maps them.
+            IReadOnlyList<LayerCount> unread = LayerReport.Unread(drawing.Analysis.LayerContents, Rules(settings));
+            if (!reloaded && choices.All(c => c.Count == 0))
+            {
+                string counts = $"Wall lines: {drawing.Analysis.WallLineCount}, face pairs: {drawing.Analysis.PairCount}, ambiguities: {drawing.Analysis.AmbiguityCount}, columns: {drawing.Analysis.ColumnCount}.";
+                if (unread.Count == 0)
+                {
+                    TaskDialog.Show(ProductInfo.Name, $"Nothing to import from this DXF.\n{counts}");
+                    return Result.Cancelled;
+                }
+
+                TaskDialog.Show(ProductInfo.Name,
+                    "Nothing found on Plan2BIM layers. On the Layers page of the settings, choose what " +
+                    "each layer of the drawing is read as.\n" +
+                    $"Layers not read: {string.Join(", ", unread.Take(MaxListedItems).Select(u => u.Layer))}{(unread.Count > MaxListedItems ? ", ..." : string.Empty)}");
+            }
+
+            settingsForm = new ImportSettingsForm(
+                settings, doc, choices,
+                ImportModuleCatalog.CreateSettingsSections(settings, drawing, link is null ? "Reload drawing" : "Reload link"),
+                System.IO.Path.GetFileName(path), WallImportModule.SlabAboveMm(drawing), baseLevelName)
+            {
+                StartPage = reloaded ? ImportSettingsPage.Layers : null
+            };
+            System.Windows.Forms.DialogResult result = settingsForm.ShowDialog();
+
+            if (settingsForm.ReloadRequested)
+            {
+                baseLevelName = settingsForm.Levels.SelectedBaseLevelName;
+                settingsForm.Dispose();
+                if (link is not null && !TryReloadLink(doc, ref link, ref path, ref placement, ref message))
+                    return Result.Failed;
+                reloaded = true;
+                continue;
+            }
+
+            if (result != System.Windows.Forms.DialogResult.OK)
+            {
+                settingsForm.Dispose();
+                return Result.Cancelled;
+            }
+
+            // Default heights only matter for blocks without height attributes, and the layer map
+            // decides what the readers see; re-read when either changed.
+            bool reread = settings.Openings.DefaultHeights != heightsUsed || MapKey(settings.Layers.Map) != mapUsed;
+            if (reread && !TryAnalyze(path, placement, settings, out drawing, ref message))
+            {
+                settingsForm.Dispose();
+                return Result.Failed;
+            }
+
+            break;
         }
 
-        using var settingsForm = new ImportSettingsForm(
-            settings, doc, choices, ImportModuleCatalog.CreateSettingsSections(settings, drawing),
-            System.IO.Path.GetFileName(path), WallImportModule.SlabAboveMm(drawing), link?.LevelName);
-        if (settingsForm.ShowDialog() != System.Windows.Forms.DialogResult.OK)
-            return Result.Cancelled;
-
-        // Default heights only matter for blocks without height attributes; re-read when they changed.
-        if (settings.Openings.DefaultHeights != heightsUsed && !TryAnalyze(path, placement, settings, out drawing, ref message))
-            return Result.Failed;
+        using var dialog = settingsForm;
 
         var session = new ImportSessionOptions(
             baseLevelName: settingsForm.Levels.SelectedBaseLevelName,
@@ -127,7 +176,7 @@ public sealed class ImportDxfCommand : IExternalCommand
             return Result.Failed;
         }
 
-        ShowSummary(path, link, drawing.Analysis, results, coordinator.Skipped, revitWarnings);
+        ShowSummary(path, link, drawing.Analysis, Rules(settings), results, coordinator.Skipped, revitWarnings);
         bool anySuccess = results.Any(r => r.Created > 0);
         return anySuccess || coordinator.Skipped.Count > 0 ? Result.Succeeded : Result.Failed;
     }
@@ -164,7 +213,7 @@ public sealed class ImportDxfCommand : IExternalCommand
     {
         try
         {
-            result = new DxfCenterLinePipeline(settings.Openings.CreateRegistry(), LayerRules.Default).AnalyzeDrawing(path, placement);
+            result = new DxfCenterLinePipeline(settings.Openings.CreateRegistry(), Rules(settings)).AnalyzeDrawing(path, placement);
             return true;
         }
         catch (Exception ex)
@@ -174,6 +223,36 @@ public sealed class ImportDxfCommand : IExternalCommand
             return false;
         }
     }
+
+    /// <summary>
+    /// Reloads a linked drawing in Revit and reads its link again (file, level, placement). When
+    /// Revit cannot reload it, the user is told and the file is still read again: the import
+    /// reads the file, not what Revit shows. Fails when the link can no longer be imported.
+    /// </summary>
+    private static bool TryReloadLink(Document doc, ref LinkedDrawing? link, ref string path, ref PlanTransform placement, ref string message)
+    {
+        long id = link!.InstanceId;
+        if (!RevitLinkedDrawingReloader.TryReload(doc, id, out string? problem))
+            TaskDialog.Show(ProductInfo.Name, $"{problem}\nThe drawing is read again from its file; Revit may still show the old one.");
+
+        LinkedDrawing? current = RevitLinkedDrawingReader.Read(doc).FirstOrDefault(l => l.InstanceId == id);
+        if (current is null || !current.CanImport)
+        {
+            message = current?.Problem ?? "The linked drawing is no longer in the project.";
+            return false;
+        }
+
+        link = current;
+        path = current.Path!;
+        placement = current.Placement!;
+        return true;
+    }
+
+    /// <summary>The Plan2BIM layer rules with the user's layer map.</summary>
+    private static LayerRules Rules(ImportSettings settings) => LayerRules.Default with { Map = settings.Layers.Map };
+
+    /// <summary>The rules of a layer map as text, to tell whether the dialog changed them.</summary>
+    private static string MapKey(LayerMap map) => string.Join("\n", map.Rules.Select(r => r.ToString()));
 
     /// <summary>Asks the user for a DXF or DWG file; returns <c>null</c> when cancelled.</summary>
     private static string? PickDxf()
@@ -198,6 +277,7 @@ public sealed class ImportDxfCommand : IExternalCommand
         string path,
         LinkedDrawing? link,
         DxfCenterLinePipeline.Result pipe,
+        LayerRules rules,
         IReadOnlyList<ImportModuleResult> results,
         IReadOnlyDictionary<ImportCategory, int> skipped,
         IReadOnlyList<RevitWarningGroup> revitWarnings)
@@ -235,6 +315,22 @@ public sealed class ImportDxfCommand : IExternalCommand
                      "imported at this place. Undo (Ctrl+Z) removes this whole import in one step.",
                 SummaryLineStyle.Problem);
             AddRevitWarnings(text, overlapWarnings, "Overlaps");
+        }
+
+        if (pipe.MappedLayers.Count > 0)
+        {
+            text.Section($"Layers read through the layer map ({pipe.MappedLayers.Count}):", problem: false);
+            foreach (LayerMapping m in pipe.MappedLayers.Take(MaxListedItems))
+                text.Item($"{m.Source} → {m.Target} ({m.EntityCount})", problem: false);
+            if (pipe.MappedLayers.Count > MaxListedItems)
+                text.Item($"+{pipe.MappedLayers.Count - MaxListedItems} more", problem: false);
+        }
+
+        IReadOnlyList<LayerCount> unread = LayerReport.Unread(pipe.LayerContents, rules);
+        if (unread.Count > 0)
+        {
+            text.Section($"Layers with drawing not read ({unread.Count}):", problem: true);
+            text.Item(string.Join(" · ", unread.Select(u => $"{u.Layer} ({u.Count})")), problem: true);
         }
 
         if (pipe.AmbiguityCount > 0)

@@ -26,6 +26,10 @@ levels read exactly as from the DXF: save both again after editing the template.
 `DrawingPlacementTests` reads the same DWG turned and moved, as a linked DWG placed in Revit, and
 checks that everything is found moved the same way; `LinkedDrawingPlacementTests` (Revit tests)
 checks how a link transform becomes that placement.
+`LayerMapTests` checks the layer map rules and file, and reads the template saved on other layer
+names (`A-WALL-20`, `S-COLS`, …): without the map it is empty, with it it reads like the template.
+Both drawings are saved by netDxf, which drops the door blocks' link to their dynamic definition,
+so the baseline is the template saved the same way.
 
 `Samples/SampleRooms.dxf` shows every layer and attribute of the import in one 12 × 8 m flat
 (walls `WALL-20` / `WALL-10`, columns, `door`, `window` and `opening` blocks with `TYPE`, `HEIGHT`,
