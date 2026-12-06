@@ -5,11 +5,11 @@
 
 ## Ribbon
 
-`Plan2BIMApplication` creates the **Plan2BIM** tab with the **DXF Import** panel:
+`Plan2BIMApplication` creates the **Plan2BIM** tab with the **Plan Import** panel:
 
 | Button | Command | Purpose |
 |--------|---------|---------|
-| Import DXF | `ImportDxfCommand` | Imports walls, columns, doors, windows and openings from a DXF file |
+| Import DXF/DWG | `ImportDxfCommand` | Imports walls, columns, floors, doors, windows and openings from a DXF or DWG file, or from a DWG linked in the project (`ImportSourceForm` lets the user choose; `RevitLinkedDrawingReader` lists the links) |
 | Settings | `SettingsCommand` | Opens the settings dialog on its own (choose options, load families) |
 | About | `AboutCommand` | Short description |
 

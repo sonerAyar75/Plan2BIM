@@ -45,13 +45,16 @@ internal sealed class LevelSettingsSection : IImportSettingsSection
 
     private readonly List<LevelItem> _availableLevels = new();
     private readonly double? _drawingSlabMm;
+    private readonly string? _preferredBaseLevelName;
     private Document? _document;
 
     /// <summary>Creates the section.</summary>
     /// <param name="drawingSlabMm">Thickest slab of the DXF in millimetres, used as the slab above when the model has none there.</param>
-    public LevelSettingsSection(double? drawingSlabMm = null)
+    /// <param name="preferredBaseLevelName">Base level selected first, for example the level of a linked drawing; <c>null</c> for the lowest level.</param>
+    public LevelSettingsSection(double? drawingSlabMm = null, string? preferredBaseLevelName = null)
     {
         _drawingSlabMm = drawingSlabMm is > 0 ? drawingSlabMm : null;
+        _preferredBaseLevelName = preferredBaseLevelName;
     }
 
     /// <summary>
@@ -193,7 +196,7 @@ internal sealed class LevelSettingsSection : IImportSettingsSection
         }
 
         if (_baseLevels.Items.Count > 0)
-            _baseLevels.SelectedIndex = 0;
+            _baseLevels.SelectedIndex = Math.Max(0, _availableLevels.FindIndex(l => l.Name == _preferredBaseLevelName));
 
         PopulateTopLevels();
     }

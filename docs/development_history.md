@@ -744,6 +744,19 @@ family names and the DirectShape application id all say Plan2BIM. Plan2BIM is th
 product beside DxfToRevit, which is deprecated and keeps its last release; installing one never
 upgrades or removes the other. The project history before this step uses the old names.
 
+Step 15, linked DWG: a drawing linked into Revit is a source of the import, not a kind of element,
+so it is a module of its own beside the element modules, which do not change. Revit's geometry of
+the link has lost the block attributes and texts, so the linked file is read as before and the
+link only gives its place: `RevitLinkedDrawingReader` finds the CAD links with their file, level
+and transform, `LinkedDrawingPlacement` turns the transform into a turn and a move (refusing
+mirrored, tilted and scaled links), `LinkedDrawingUnits` refuses links whose import units are
+not millimetres or whose scale factors are not 1 (the first Revit trial showed the values Revit
+gives: "millimeter", 1, 1), and `DxfDocumentPlacement` moves the loaded drawing there
+before the readers see it. The modules, the existing-element matching and the writers then work
+in model coordinates as they always did. `DrawingPlacementTests` checks that the template, read
+turned and moved, gives the walls, columns, openings with their handing, floors, labels and level
+marks of the unmoved drawing, moved the same way.
+
 ---
 
 # Part 3 - Class reference by need
