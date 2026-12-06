@@ -22,7 +22,7 @@ public sealed class FloorInterpreterTests
         IReadOnlyList<FloorFinishModel> finishes,
         double buildUpMm = 70) =>
         new FloorInterpreter(new FloorBuildUpCalculator(buildUpMm))
-            .Interpret(new DxfFloorReadResult(slabs, finishes, Array.Empty<FloorIssue>()));
+            .Interpret(new FloorReadResult(slabs, finishes, Array.Empty<FloorIssue>()));
 
     [Fact]
     public void AdjacentRoomsOnOneSlab_NoIssues_ScreedWorkedOut()
@@ -51,7 +51,7 @@ public sealed class FloorInterpreterTests
         var underWall = Finish("F004", Square(5000, 5100, 5000, 3000));
 
         FloorInterpretation result = new FloorInterpreter(new FloorBuildUpCalculator(70)).Interpret(
-            new DxfFloorReadResult(Array.Empty<SlabModel>(), new[] { toFace, nearFace, toAxis, underWall }, Array.Empty<FloorIssue>()),
+            new FloorReadResult(Array.Empty<SlabModel>(), new[] { toFace, nearFace, toAxis, underWall }, Array.Empty<FloorIssue>()),
             new[] { wall });
 
         FloorIssue issue = Assert.Single(result.Issues);
@@ -168,7 +168,7 @@ public sealed class FloorInterpreterTests
     public void ReadIssues_AreKept()
     {
         var readIssue = FloorIssue.Warning(FloorIssueCode.NotClosed, "H1", Vector2.Zero, "open");
-        var read = new DxfFloorReadResult(Array.Empty<SlabModel>(), Array.Empty<FloorFinishModel>(), new[] { readIssue });
+        var read = new FloorReadResult(Array.Empty<SlabModel>(), Array.Empty<FloorFinishModel>(), new[] { readIssue });
 
         FloorInterpretation result = new FloorInterpreter(new FloorBuildUpCalculator(70)).Interpret(read);
 

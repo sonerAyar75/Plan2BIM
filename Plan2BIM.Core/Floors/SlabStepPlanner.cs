@@ -11,7 +11,7 @@ namespace Plan2BIM.Core.Floors;
 /// (usually under a wall axis or a door). Without a level in it the outline stays a hole (a shaft,
 /// a stair). How far the step drops:
 /// <list type="bullet">
-/// <item><description>A slab level written in it on the slab layer (<see cref="DxfFloorReadResult.SlabLevels"/>,
+/// <item><description>A slab level written in it on the slab layer (<see cref="FloorReadResult.SlabLevels"/>,
 /// for example <c>-0.25</c>) gives the drop against the slab around it; the finishes keep the levels of
 /// their level marks and the screed takes up the difference, for example a wet area whose slab drops
 /// 25 cm for the pipes while its finished floor is 2 cm lower.</description></item>

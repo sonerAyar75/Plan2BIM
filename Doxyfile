@@ -54,6 +54,8 @@ WARN_LOGFILE           = doxygen_out/doxygen_warnings.log
 #---------------------------------------------------------------------------
 INPUT                  = docs \
                          Plan2BIM.Core \
+                         Plan2BIM.Sources.Dxf \
+                         Plan2BIM.Sources.Dwg \
                          Plan2BIM.Revit \
                          Plan2BIM.Addin \
                          Plan2BIM.App \

@@ -9,7 +9,7 @@ public sealed class ImportModuleResult
     /// <param name="included">Whether any category of the module was chosen for import.</param>
     /// <param name="entries">One entry per creation request.</param>
     /// <param name="sections">Extra summary sections of the module.</param>
-    /// <param name="countSuffix">Text appended to the created count, for example the markers in the DXF.</param>
+    /// <param name="countSuffix">Text appended to the created count, for example the markers in the drawing.</param>
     /// <exception cref="ArgumentNullException">A list or name is <c>null</c>.</exception>
     public ImportModuleResult(
         string name,

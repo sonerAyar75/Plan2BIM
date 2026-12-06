@@ -1,7 +1,7 @@
 namespace Plan2BIM.Core.Import;
 
 /// <summary>
-/// Host policy for one DXF import session: which levels to use, the default height, the
+/// Host policy for one drawing import session: which levels to use, the default height, the
 /// thickness → wall type mapping and the default column type. It collects the context that does
 /// not come from the drawing itself.
 /// </summary>

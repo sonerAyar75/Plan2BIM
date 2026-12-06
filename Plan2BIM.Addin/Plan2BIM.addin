@@ -14,7 +14,7 @@
   <AddIn Type="Command">
     <Name>Plan2BIM Import DXF/DWG</Name>
     <Assembly>Plan2BIM\Plan2BIM.Addin.dll</Assembly>
-    <FullClassName>Plan2BIM.Addin.ImportDxfCommand</FullClassName>
+    <FullClassName>Plan2BIM.Addin.ImportDrawingCommand</FullClassName>
     <AddInId>7fdc8406-bee8-43e7-b05e-4510dbd04b9a</AddInId>
     <VendorId>PLAN2BIM</VendorId>
     <VendorDescription>Plan2BIM</VendorDescription>

@@ -10,10 +10,10 @@ public sealed class ColumnModel
     /// <summary>Column identifier (e.g. <c>C001</c>).</summary>
     public string Id { get; }
 
-    /// <summary>Source DXF layer name.</summary>
+    /// <summary>Source drawing layer name.</summary>
     public string SourceLayer { get; }
 
-    /// <summary>Source DXF entity handle.</summary>
+    /// <summary>Source drawing entity handle.</summary>
     public string Handle { get; }
 
     /// <summary>Section vertices in millimetres (a sampled polygon for circles); the closing vertex is not repeated.</summary>

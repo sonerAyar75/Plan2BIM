@@ -1,9 +1,9 @@
-using Plan2BIM.Core.Dxf;
+using Plan2BIM.Core.Pipeline;
 
 namespace Plan2BIM.Core.Import;
 
 /// <summary>
-/// One kind of building element imported from a DXF drawing (walls, columns, openings, ...). A new
+/// One kind of building element imported from a drawing drawing (walls, columns, openings, ...). A new
 /// kind of element is a new module registered with the host; the import flow, the settings check
 /// boxes and the summary work with every module the same way.
 /// </summary>
@@ -33,8 +33,8 @@ public interface IImportModule
 
     /// <summary>How many elements of a category the drawing contains.</summary>
     /// <param name="category">One of <see cref="Categories"/>.</param>
-    /// <param name="drawing">The DXF drawing: the loaded document and its analysis.</param>
-    int CountInDrawing(ImportCategory category, DxfDrawing drawing);
+    /// <param name="drawing">The drawing: the loaded drawing and its analysis.</param>
+    int CountInDrawing(ImportCategory category, AnalyzedDrawing drawing);
 
     /// <summary>
     /// Builds the creation requests of the chosen categories and sets aside those already in the

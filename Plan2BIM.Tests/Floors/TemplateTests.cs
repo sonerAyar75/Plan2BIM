@@ -1,4 +1,4 @@
-using Plan2BIM.Core.Dxf;
+using Plan2BIM.Core.Pipeline;
 using Plan2BIM.Core.Floors;
 using Plan2BIM.Core.Walls;
 using static Plan2BIM.Tests.Openings.OpeningTestFixtures;
@@ -14,12 +14,12 @@ namespace Plan2BIM.Tests.Floors;
 /// </summary>
 public sealed class TemplateTests
 {
-    private static readonly DxfDrawing Drawing = new DxfCenterLinePipeline().AnalyzeDrawing(TestDataPath("Plan2BIM-Template.dxf"));
+    private static readonly AnalyzedDrawing Drawing = new CenterLinePipeline().AnalyzeDrawing(TestDataPath("Plan2BIM-Template.dxf"));
 
     [Fact]
     public void Template_HasTheLayersTheAddInReads()
     {
-        string[] layers = Drawing.Document.Layers.Select(l => l.Name).ToArray();
+        string[] layers = Drawing.Plan.Layers.Select(l => l.Name).ToArray();
 
         foreach (string name in new[] { "COLUMN", "OPENINGS", "ROOM-SEPARATION", "FLOOR-LEVEL", "FLOOR-ZONE", "NOTES" })
             Assert.Contains(name, layers);
@@ -35,20 +35,21 @@ public sealed class TemplateTests
     [InlineData("level", new[] { "LEVEL" })]
     public void Template_HasTheBlocksWithTheirAttributes(string block, string[] tags)
     {
-        Assert.True(Drawing.Document.Blocks.Contains(block), block);
-        Assert.Equal(tags.Order(), Drawing.Document.Blocks[block].AttributeDefinitions.Values.Select(a => a.Tag).Order());
+        netDxf.DxfDocument template = netDxf.DxfDocument.Load(TestDataPath("Plan2BIM-Template.dxf"));
+        Assert.True(template.Blocks.Contains(block), block);
+        Assert.Equal(tags.Order(), template.Blocks[block].AttributeDefinitions.Values.Select(a => a.Tag).Order());
     }
 
     [Fact]
     public void Template_ReadsAsAFlat_TheLegendIsNotImported()
     {
-        DxfCenterLinePipeline.Result analysis = Drawing.Analysis;
+        CenterLinePipeline.Result analysis = Drawing.Analysis;
         Assert.NotEmpty(analysis.WallSolids);
         Assert.Equal(4, analysis.Columns.Count);
         Assert.Equal(analysis.OpeningMarkerCount, analysis.Openings.Count);   // every block in a wall
         Assert.DoesNotContain(analysis.OpeningIssues, i => i.Severity == Core.Openings.OpeningIssueSeverity.Error);
 
-        DxfFloorReadResult floors = new DxfFloorReader().Read(Drawing.Document);
+        FloorReadResult floors = new FloorReader().Read(Drawing.Plan);
         Assert.Equal(new[] { "FLOOR-STRUCTURAL-15", "FLOOR-STRUCTURAL-15", "FLOOR-STRUCTURAL-20", "FLOOR-STRUCTURAL-20" }, floors.Slabs.Select(s => s.SourceLayer).Order());   // the floor, the ramp's slab and the bodies of the two bases
         Assert.Equal(2, floors.Zones.Count);
         Assert.DoesNotContain(floors.Labels, l => l.SourceLayer == "NOTES");
@@ -58,7 +59,7 @@ public sealed class TemplateTests
     [Fact]
     public void Template_TwoMarbleCladBases_ConcreteBodiesStandOnTheFloorSlab()
     {
-        DxfFloorReadResult floors = new DxfFloorReader().Read(Drawing.Document);
+        FloorReadResult floors = new FloorReader().Read(Drawing.Plan);
         FloorInterpretation result = new FloorInterpreter(new FloorBuildUpCalculator(70)).Interpret(floors);
 
         Dictionary<string, RaisedFloorPlan> bases = result.RaisedFloors.ToDictionary(r => r.Name);

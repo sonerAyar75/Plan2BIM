@@ -3,7 +3,7 @@ using Plan2BIM.Core.Geometry;
 namespace Plan2BIM.Core.Floors;
 
 /// <summary>
-/// A closed floor outline in millimetres: vertices with the DXF bulge of the segment that starts
+/// A closed floor outline in millimetres: vertices with the bulge of the segment that starts
 /// at each vertex (0 for a straight segment), so arcs stay arcs when the floor is created.
 /// </summary>
 /// <remarks>

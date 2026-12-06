@@ -1,5 +1,5 @@
 using Vector2 = Plan2BIM.Core.Geometry.Vector2;
-using Plan2BIM.Core.Dxf;
+using Plan2BIM.Core.Pipeline;
 using Plan2BIM.Core.Openings;
 using netDxf;
 using static Plan2BIM.Tests.Openings.OpeningTestFixtures;
@@ -20,7 +20,7 @@ public sealed class OpeningDxfTests
     {
         DxfDocument document = DxfDocument.Load(TestDataPath(SampleFile));
 
-        DxfOpeningReadResult result = new DxfOpeningReader().ReadMarkers(document);
+        OpeningReadResult result = new OpeningReader().ReadMarkers(document);
 
         Assert.Empty(result.Issues);
         Assert.Equal(3, result.Markers.Count);
@@ -48,7 +48,7 @@ public sealed class OpeningDxfTests
         var document = new DxfDocument();
         document.Entities.Add(new netDxf.Entities.Insert(block, new Vector3(5000, 2000, 0)));
 
-        OpeningMarker marker = Assert.Single(new DxfOpeningReader().ReadMarkers(document).Markers);
+        OpeningMarker marker = Assert.Single(new OpeningReader().ReadMarkers(document).Markers);
 
         Vector2 hinge = Assert.Single(marker.HingePoints);
         Assert.Equal(5000, hinge.X, 6);
@@ -59,7 +59,7 @@ public sealed class OpeningDxfTests
     [Fact]
     public void Analyze_SampleFile_CreatesDoorsWithBlockWidths()
     {
-        DxfCenterLinePipeline.Result result = new DxfCenterLinePipeline().Analyze(TestDataPath(SampleFile));
+        CenterLinePipeline.Result result = new CenterLinePipeline().Analyze(TestDataPath(SampleFile));
 
         Assert.Equal(3, result.OpeningMarkerCount);
         Assert.Equal(3, result.Openings.Count);
@@ -78,7 +78,7 @@ public sealed class OpeningDxfTests
     [Fact]
     public void Analyze_SampleFile_WallContinuesThroughDoors()
     {
-        DxfCenterLinePipeline.Result result = new DxfCenterLinePipeline().Analyze(TestDataPath(SampleFile));
+        CenterLinePipeline.Result result = new CenterLinePipeline().Analyze(TestDataPath(SampleFile));
 
         var thinWallDoors = result.Openings.Where(o => Math.Abs(o.Placement.ThicknessMm - 150) < 1).ToList();
 
@@ -92,7 +92,7 @@ public sealed class OpeningDxfTests
     {
         var registry = OpeningDefinitionRegistry.CreateDefault(doorHeightCm: 220);
 
-        DxfCenterLinePipeline.Result result = new DxfCenterLinePipeline(registry).Analyze(TestDataPath(SampleFile));
+        CenterLinePipeline.Result result = new CenterLinePipeline(registry).Analyze(TestDataPath(SampleFile));
 
         // The sample blocks carry a HEIGHT attribute, so the attribute value still wins.
         Assert.All(result.Openings, o => Assert.Equal(2100, o.Attributes.HeightMm, 3));

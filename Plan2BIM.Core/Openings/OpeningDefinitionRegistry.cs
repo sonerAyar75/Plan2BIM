@@ -1,7 +1,7 @@
 namespace Plan2BIM.Core.Openings;
 
 /// <summary>
-/// The set of opening kinds the DXF reader recognises. A marker is identified by its block name
+/// The set of opening kinds the drawing reader recognises. A marker is identified by its block name
 /// first; the layer is only a fallback for blocks with another name.
 /// </summary>
 public sealed class OpeningDefinitionRegistry

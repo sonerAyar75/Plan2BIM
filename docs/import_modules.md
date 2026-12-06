@@ -14,7 +14,7 @@ a new kind of element does not touch them.
 | `IImportModule` | Core | One kind of element: its categories, its place in the import, planning and creation |
 | `ImportCategory`, `ImportCategories` | Core | A check box of the settings dialog (`Walls`, `Doors`, ...); a module offers one or more |
 | `ImportCoordinator` | Core | Orders the modules, lets them plan, then create, and regenerates the model where asked |
-| `DxfDrawing` | Core | The input of the modules: the loaded DXF document and the analysis of walls, columns and openings |
+| `AnalyzedDrawing` | Core | The input of the modules: the loaded DXF document and the analysis of walls, columns and openings |
 | `LayerRules` | Core | Which layers hold wall faces and columns; data, so another office standard is another set of rules |
 | `ImportPlanContext` | Core | What a module needs to plan: the drawing, the session options, the elements already in the model, the chosen categories, the module options |
 | `ImportBag` | Core | Typed values: module options set by the host, and data a module hands to later modules |
@@ -50,9 +50,9 @@ imported alone.
 The floor module (@ref floors) was added this way; the steps below use it as the example:
 
 1. **Read and interpret** the DXF entities in a `Core/Floors` folder: a layer rule (like
-   `ColumnLayerRule`, with the names as data), a reader and a model (like `DxfColumnReader` and
-   `ColumnModel`). The reader reads `DxfDrawing.Document`, so the analysis
-   (`DxfCenterLinePipeline`) does not change. Only elements that depend on the wall analysis
+   `ColumnLayerRule`, with the names as data), a reader and a model (like `ColumnReader` and
+   `ColumnModel`). The reader reads `AnalyzedDrawing.Document`, so the analysis
+   (`CenterLinePipeline`) does not change. Only elements that depend on the wall analysis
    (bridged gaps, wall footprints) belong in the analysis itself.
 2. **Request and creator**: a creation request, a validator, an `IFloorCreator` interface with an
    in-memory implementation, and the Revit side in `Plan2BIM.Revit/Floors`: an argument mapper,

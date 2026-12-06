@@ -1,4 +1,4 @@
-using Plan2BIM.Core.Dxf;
+using Plan2BIM.Core.Pipeline;
 using Vector2 = Plan2BIM.Core.Geometry.Vector2;
 using Plan2BIM.Core.Floors;
 using Plan2BIM.Core.Import;
@@ -42,12 +42,12 @@ public sealed class FloorSlopeTests
     {
         var doc = new DxfDocument();
         var layer = new Layer(Slope);
-        doc.Entities.Add(new Polyline2D(new netDxf.Vector2[] { new Vector2(0, 0), new Vector2(2000, 0), new Vector2(2000, 1000), new Vector2(0, 1000) }, true) { Layer = layer });
-        doc.Entities.Add(new Circle(new Vector2(1000, 500), 50) { Layer = layer });
-        doc.Entities.Add(new Line(new Vector2(0, 0), new Vector2(1000, 500)) { Layer = layer });
-        doc.Entities.Add(new Polyline2D(new netDxf.Vector2[] { new Vector2(2000, 0), new Vector2(1000, 500), new Vector2(2000, 1000) }, false) { Layer = layer });
+        doc.Entities.Add(new Polyline2D(new netDxf.Vector2[] { new netDxf.Vector2(0, 0), new netDxf.Vector2(2000, 0), new netDxf.Vector2(2000, 1000), new netDxf.Vector2(0, 1000) }, true) { Layer = layer });
+        doc.Entities.Add(new Circle(new netDxf.Vector2(1000, 500), 50) { Layer = layer });
+        doc.Entities.Add(new Line(new netDxf.Vector2(0, 0), new netDxf.Vector2(1000, 500)) { Layer = layer });
+        doc.Entities.Add(new Polyline2D(new netDxf.Vector2[] { new netDxf.Vector2(2000, 0), new netDxf.Vector2(1000, 500), new netDxf.Vector2(2000, 1000) }, false) { Layer = layer });
 
-        DxfFloorReadResult read = new DxfFloorReader().Read(doc);
+        FloorReadResult read = new FloorReader().Read(doc);
 
         Assert.Equal(2, read.Slopes.Count);
         Assert.Equal(new Vector2(1000, 500), Assert.Single(read.Slopes, s => s.Center is not null).Center);
@@ -118,7 +118,7 @@ public sealed class FloorSlopeTests
         Text(doc, "FLOOR-LEVEL", "±0.00", 13881, 10242);
         Text(doc, "FLOOR-LEVEL", "±0.00", 13981, 10242);
         Text(doc, "FLOOR-LEVEL", "-0.01", 13940, 11564);
-        DxfDrawing drawing = Analyze(doc);
+        AnalyzedDrawing drawing = Analyze(doc);
 
         var rooms = new InMemoryRoomHost(new[] { new RoomOutline("B", new FloorBoundary(Loop(13050, 7550, 2000, 4250)), "B1", "Bathroom") });
         var model = new InMemoryBuildingModel();
@@ -154,7 +154,7 @@ public sealed class FloorSlopeTests
             doc.Layers.Add(new Layer(layer));
         doc.Entities.Add(new Polyline2D(new netDxf.Vector2[]
         {
-            new Vector2(x, y), new Vector2(x + w, y), new Vector2(x + w, y + h), new Vector2(x, y + h)
+            new netDxf.Vector2(x, y), new netDxf.Vector2(x + w, y), new netDxf.Vector2(x + w, y + h), new netDxf.Vector2(x, y + h)
         }, true) { Layer = doc.Layers[layer] });
     }
 
@@ -162,16 +162,16 @@ public sealed class FloorSlopeTests
     {
         if (!doc.Layers.Contains(layer))
             doc.Layers.Add(new Layer(layer));
-        doc.Entities.Add(new Text(value, new Vector2(x, y), 100) { Layer = doc.Layers[layer] });
+        doc.Entities.Add(new Text(value, new netDxf.Vector2(x, y), 100) { Layer = doc.Layers[layer] });
     }
 
-    private static DxfDrawing Analyze(DxfDocument doc)
+    private static AnalyzedDrawing Analyze(DxfDocument doc)
     {
         string path = Path.Combine(Path.GetTempPath(), $"Plan2BIM-slope-{Guid.NewGuid():N}.dxf");
         doc.Save(path);
         try
         {
-            return new DxfCenterLinePipeline().AnalyzeDrawing(path);
+            return new CenterLinePipeline().AnalyzeDrawing(path);
         }
         finally
         {

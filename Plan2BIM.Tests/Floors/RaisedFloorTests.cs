@@ -1,4 +1,4 @@
-using Plan2BIM.Core.Dxf;
+using Plan2BIM.Core.Pipeline;
 using Vector2 = Plan2BIM.Core.Geometry.Vector2;
 using Plan2BIM.Core.Floors;
 using Plan2BIM.Core.Import;
@@ -43,7 +43,7 @@ public sealed class RaisedFloorTests
         // Platform 3000 x 2000 at (2000, 2000): concrete, marble 2 cm sides 2 cm outside it, marble 3 cm top 2 cm beyond the sides.
         var floor = new SlabModel("S001", "FLOOR-STRUCTURAL-15", "HS", new FloorBoundary(Loop(0, 0, 8000, 6000)), 150);
         var body = new SlabModel("S002", "FLOOR-STRUCTURAL-20", "HB", new FloorBoundary(Loop(2000, 2000, 3000, 2000)), 200);
-        var read = new DxfFloorReadResult(new[] { floor, body },
+        var read = new FloorReadResult(new[] { floor, body },
             new[] { Finish("F001", "MARBLE", 3, Grown(2000, 2000, 3000, 2000, 40)), Finish("F002", "MARBLE", 2, Grown(2000, 2000, 3000, 2000, 20)) },
             Array.Empty<FloorIssue>())
         {
@@ -68,7 +68,7 @@ public sealed class RaisedFloorTests
     public void CoincidingOutlines_TheLabelTellsTheTop_WithoutOneItIsUnclear()
     {
         FloorFinishModel[] outlines = { Finish("F001", "MARBLE", 3, Loop(2000, 2000, 3000, 2000)), Finish("F002", "MARBLE", 2, Loop(2000, 2000, 3000, 2000)) };
-        DxfFloorReadResult Read(params RoomFinishLabel[] labels) => new(Array.Empty<SlabModel>(), outlines, Array.Empty<FloorIssue>())
+        FloorReadResult Read(params RoomFinishLabel[] labels) => new(Array.Empty<SlabModel>(), outlines, Array.Empty<FloorIssue>())
         {
             Labels = labels,
             LevelMarks = Storey.Append(Mark(3000, 3000, "+0.20")).ToList()
@@ -88,7 +88,7 @@ public sealed class RaisedFloorTests
     [Fact]
     public void DrawnFill_IsTheBody_SideCladdingTooCloseIsAWarning()
     {
-        var read = new DxfFloorReadResult(Array.Empty<SlabModel>(),
+        var read = new FloorReadResult(Array.Empty<SlabModel>(),
             new[] { Finish("F001", "MARBLE", 3, Grown(2000, 2000, 3000, 2000, 40)), Finish("F002", "MARBLE", 2, Grown(2000, 2000, 3000, 2000, 10)) },
             Array.Empty<FloorIssue>())
         {
@@ -106,7 +106,7 @@ public sealed class RaisedFloorTests
     [Fact]
     public void SingleOutline_StaysAnOrdinaryFinish_RaisedFloorWithoutLevelIsAWarning()
     {
-        var single = new DxfFloorReadResult(Array.Empty<SlabModel>(),
+        var single = new FloorReadResult(Array.Empty<SlabModel>(),
             new[] { Finish("F001", "MARBLE", 3, Loop(2000, 2000, 3000, 2000)) }, Array.Empty<FloorIssue>())
         {
             LevelMarks = Storey.Append(Mark(3000, 3000, "+0.20")).ToList()
@@ -115,7 +115,7 @@ public sealed class RaisedFloorTests
         Assert.Empty(plain.RaisedFloors);
         Assert.Single(plain.Finishes);
 
-        var flat = new DxfFloorReadResult(Array.Empty<SlabModel>(),
+        var flat = new FloorReadResult(Array.Empty<SlabModel>(),
             new[] { Finish("F001", "MARBLE", 3, Grown(2000, 2000, 3000, 2000, 40)), Finish("F002", "MARBLE", 2, Grown(2000, 2000, 3000, 2000, 20)) },
             Array.Empty<FloorIssue>())
         {
@@ -131,11 +131,11 @@ public sealed class RaisedFloorTests
     public void Read_FillLayer_OutlinesAreFills_NotInvalidLayers()
     {
         var doc = new DxfDocument();
-        doc.Entities.Add(new Polyline2D(new netDxf.Vector2[] { new Vector2(0, 0), new Vector2(1000, 0), new Vector2(1000, 1000), new Vector2(0, 1000) }, true)
+        doc.Entities.Add(new Polyline2D(new netDxf.Vector2[] { new netDxf.Vector2(0, 0), new netDxf.Vector2(1000, 0), new netDxf.Vector2(1000, 1000), new netDxf.Vector2(0, 1000) }, true)
             { Layer = new Layer("FLOOR-FILL-BRICK") });
-        doc.Entities.Add(new Circle(new Vector2(3000, 0), 500) { Layer = new Layer("FLOOR-FILL") });
+        doc.Entities.Add(new Circle(new netDxf.Vector2(3000, 0), 500) { Layer = new Layer("FLOOR-FILL") });
 
-        DxfFloorReadResult read = new DxfFloorReader().Read(doc);
+        FloorReadResult read = new FloorReader().Read(doc);
 
         Assert.Equal(new[] { "BRICK", "FILL" }, read.Fills.Select(f => f.Code));
         Assert.Empty(read.Issues);
@@ -155,7 +155,7 @@ public sealed class RaisedFloorTests
         Text(doc, "FLOOR-LEVEL", "+0.20", 7500, 3000);
         Text(doc, "FLOOR-LEVEL", "±0.00", 2000, 3500);
         Text(doc, "FLOOR-LEVEL", "±0.00", 3000, 3500);
-        DxfDrawing drawing = Analyze(doc);
+        AnalyzedDrawing drawing = Analyze(doc);
 
         var rooms = new InMemoryRoomHost(new[] { new RoomOutline("101", new FloorBoundary(Loop(200, 200, 9600, 4600)), "1", "Hall") });
         var model = new InMemoryBuildingModel();
@@ -195,7 +195,7 @@ public sealed class RaisedFloorTests
             doc.Layers.Add(new Layer(layer));
         doc.Entities.Add(new Polyline2D(new netDxf.Vector2[]
         {
-            new Vector2(x, y), new Vector2(x + w, y), new Vector2(x + w, y + h), new Vector2(x, y + h)
+            new netDxf.Vector2(x, y), new netDxf.Vector2(x + w, y), new netDxf.Vector2(x + w, y + h), new netDxf.Vector2(x, y + h)
         }, true) { Layer = doc.Layers[layer] });
     }
 
@@ -203,16 +203,16 @@ public sealed class RaisedFloorTests
     {
         if (!doc.Layers.Contains(layer))
             doc.Layers.Add(new Layer(layer));
-        doc.Entities.Add(new Text(value, new Vector2(x, y), 100) { Layer = doc.Layers[layer] });
+        doc.Entities.Add(new Text(value, new netDxf.Vector2(x, y), 100) { Layer = doc.Layers[layer] });
     }
 
-    private static DxfDrawing Analyze(DxfDocument doc)
+    private static AnalyzedDrawing Analyze(DxfDocument doc)
     {
         string path = Path.Combine(Path.GetTempPath(), $"Plan2BIM-raised-{Guid.NewGuid():N}.dxf");
         doc.Save(path);
         try
         {
-            return new DxfCenterLinePipeline().AnalyzeDrawing(path);
+            return new CenterLinePipeline().AnalyzeDrawing(path);
         }
         finally
         {

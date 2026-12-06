@@ -1,5 +1,5 @@
 using Plan2BIM.Core.Columns;
-using Plan2BIM.Core.Dxf;
+using Plan2BIM.Core.Pipeline;
 using Plan2BIM.Core.Import;
 using Plan2BIM.Core.InMemory;
 using Plan2BIM.Core.Openings;
@@ -14,8 +14,8 @@ namespace Plan2BIM.Tests.Import;
 /// </summary>
 public sealed class ImportCoordinatorTests
 {
-    private static readonly DxfDrawing Drawing =
-        new DxfCenterLinePipeline().AnalyzeDrawing(TestDataPath("OpeningsDoors.dxf"));
+    private static readonly AnalyzedDrawing Drawing =
+        new CenterLinePipeline().AnalyzeDrawing(TestDataPath("OpeningsDoors.dxf"));
 
     private static readonly ImportSessionOptions Session = new(baseLevelName: "Level 1");
 

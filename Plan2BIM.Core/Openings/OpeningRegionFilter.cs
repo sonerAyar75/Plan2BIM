@@ -27,13 +27,13 @@ public sealed class OpeningRegionFilter
     /// Returns the lines without the wall lines whose both endpoints lie inside a marker.
     /// Lines that only cross a marker (continuous wall faces) are kept.
     /// </summary>
-    /// <param name="lines">Classified DXF lines.</param>
+    /// <param name="lines">Classified drawing lines.</param>
     /// <param name="markers">Opening markers.</param>
     /// <param name="removedCount">Number of removed lines.</param>
     /// <returns>The remaining lines, in their original order.</returns>
     /// <exception cref="ArgumentNullException">An argument is <c>null</c>.</exception>
-    public IReadOnlyList<ClassifiedDxfLine> RemoveLinesInside(
-        IReadOnlyList<ClassifiedDxfLine> lines,
+    public IReadOnlyList<ClassifiedLine> RemoveLinesInside(
+        IReadOnlyList<ClassifiedLine> lines,
         IReadOnlyList<OpeningMarker> markers,
         out int removedCount)
     {
@@ -44,8 +44,8 @@ public sealed class OpeningRegionFilter
         if (markers.Count == 0)
             return lines;
 
-        var kept = new List<ClassifiedDxfLine>(lines.Count);
-        foreach (ClassifiedDxfLine line in lines)
+        var kept = new List<ClassifiedLine>(lines.Count);
+        foreach (ClassifiedLine line in lines)
         {
             bool insideMarker = line.IsWallLayer && markers.Any(m =>
                 PolygonMetrics2D.ContainsPoint(m.Outline, line.Geometry.Start, ToleranceMm) &&

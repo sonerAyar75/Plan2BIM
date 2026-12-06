@@ -1,4 +1,5 @@
-using Plan2BIM.Core.Dxf;
+using Plan2BIM.Core.Drawings;
+using Plan2BIM.Core.Pipeline;
 using Vector2 = Plan2BIM.Core.Geometry.Vector2;
 using Plan2BIM.Core.Floors;
 using Plan2BIM.Core.Import;
@@ -73,16 +74,16 @@ public sealed class LevelMarkTests
         var blank = new Block("blank");
         blank.AttributeDefinitions.Add(new AttributeDefinition("NOTE"));
 
-        var mark = new Insert(block, new Vector2(100, 200)) { Layer = layer };
+        var mark = new Insert(block, new netDxf.Vector2(100, 200)) { Layer = layer };
         mark.Attributes.AttributeWithTag("NOTE").Value = "step";
         mark.Attributes.AttributeWithTag("LEVEL").Value = "+0.30";
         doc.Entities.Add(mark);
-        doc.Entities.Add(new Insert(blank, new Vector2(0, 0)) { Layer = layer });
-        doc.Entities.Add(new Text("-0.02", new Vector2(500, 0), 100) { Layer = layer });
-        doc.Entities.Add(new Text("+1.00", new Vector2(900, 0), 100) { Layer = new netDxf.Tables.Layer("NOTES") });
-        doc.Entities.Add(new Polyline2D(new netDxf.Vector2[] { new Vector2(0, 0), new Vector2(10, 0), new Vector2(0, 10) }, true) { Layer = layer });
+        doc.Entities.Add(new Insert(blank, new netDxf.Vector2(0, 0)) { Layer = layer });
+        doc.Entities.Add(new Text("-0.02", new netDxf.Vector2(500, 0), 100) { Layer = layer });
+        doc.Entities.Add(new Text("+1.00", new netDxf.Vector2(900, 0), 100) { Layer = new netDxf.Tables.Layer("NOTES") });
+        doc.Entities.Add(new Polyline2D(new netDxf.Vector2[] { new netDxf.Vector2(0, 0), new netDxf.Vector2(10, 0), new netDxf.Vector2(0, 10) }, true) { Layer = layer });
 
-        DxfFloorReadResult read = new DxfFloorReader().Read(doc);
+        FloorReadResult read = new FloorReader().Read(doc);
 
         Assert.Equal(new[] { (300.0, "+0.30"), (-20.0, "-0.02") }, read.LevelMarks.Select(m => (m.ElevationMm, m.Text)));
         Assert.Equal(new Vector2(100, 200), read.LevelMarks[0].PositionMm);
@@ -93,7 +94,7 @@ public sealed class LevelMarkTests
     [Fact]
     public void Interpret_DrawnFinishes_RaisedLoweredConflicting()
     {
-        var read = new DxfFloorReadResult(
+        var read = new FloorReadResult(
             Array.Empty<SlabModel>(),
             new[] { Finish("F001", 0), Finish("F002", 2000), Finish("F003", 4000), Finish("F004", 6000), Finish("F005", 8000) },
             Array.Empty<FloorIssue>())
@@ -128,9 +129,9 @@ public sealed class LevelMarkTests
     [Fact]
     public void SampleRooms_BathTwoCentimetresLower()
     {
-        DxfDrawing drawing = new DxfCenterLinePipeline().AnalyzeDrawing(TestDataPath("SampleRooms.dxf"));
+        AnalyzedDrawing drawing = new CenterLinePipeline().AnalyzeDrawing(TestDataPath("SampleRooms.dxf"));
         FloorInterpretation floors = new FloorInterpreter(new FloorBuildUpCalculator(70))
-            .Interpret(new DxfFloorReader().Read(drawing.Document));
+            .Interpret(new FloorReader().Read(drawing.Plan));
 
         Assert.Equal(4, floors.LevelMarks.Count);
         Assert.Equal(0, floors.LevelDatumMm);
@@ -141,13 +142,19 @@ public sealed class LevelMarkTests
     [Fact]
     public void Import_RoomsRaisedByTheirMarks_ThresholdsFollow_UnusedMarksReported()
     {
-        DxfDrawing drawing = new DxfCenterLinePipeline().AnalyzeDrawing(TestDataPath("SampleRooms.dxf"));
+        AnalyzedDrawing drawing = new CenterLinePipeline().AnalyzeDrawing(TestDataPath("SampleRooms.dxf"));
         // The kitchen two steps up, the bedroom marked twice with different levels, and a mark outside the flat.
-        Insert kitchen = drawing.Document.Entities.Inserts.Single(i => i.Layer.Name == "FLOOR-LEVEL" && i.Position.Y == 1600);
-        kitchen.Attributes.AttributeWithTag("LEVEL").Value = "+0.30";
-        var layer = drawing.Document.Layers["FLOOR-LEVEL"];
-        drawing.Document.Entities.Add(new Text("+0.30", new Vector2(9000, 6600), 100) { Layer = layer });
-        drawing.Document.Entities.Add(new Text("+0.50", new Vector2(20000, 0), 100) { Layer = layer });
+        PlanDrawing plan = drawing.Plan;
+        DrawingBlockReference kitchen = plan.OfType<DrawingBlockReference>().Single(i => i.Layer == "FLOOR-LEVEL" && i.Position.Y == 1600);
+        DrawingBlockReference raised = kitchen with
+        {
+            Attributes = kitchen.Attributes.Select(a => a.Tag == "LEVEL" ? a with { Value = "+0.30" } : a).ToList()
+        };
+        plan = plan.WithEntities(plan.Entities
+            .Select(e => ReferenceEquals(e, kitchen) ? raised : e)
+            .Append(new DrawingText("T1", "FLOOR-LEVEL", PlanFacing.Up, new Vector2(9000, 6600), "+0.30"))
+            .Append(new DrawingText("T2", "FLOOR-LEVEL", PlanFacing.Up, new Vector2(20000, 0), "+0.50")));
+        drawing = new AnalyzedDrawing(drawing.Path, plan, drawing.Analysis);
 
         var model = new InMemoryBuildingModel();
         var module = new FloorImportModule(

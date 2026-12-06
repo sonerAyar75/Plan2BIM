@@ -1,4 +1,4 @@
-using Plan2BIM.Core.Dxf;
+using Plan2BIM.Core.Pipeline;
 using Plan2BIM.Core.Floors;
 
 namespace Plan2BIM.Core.Layers;
@@ -11,7 +11,7 @@ public static class LayerTargets
 {
     private static readonly FloorLayerRule FloorRule = new();
 
-    /// <summary>Floor layers without a thickness: zones, fills, slopes, ramps and level marks (see <see cref="DxfFloorReader"/>).</summary>
+    /// <summary>Floor layers without a thickness: zones, fills, slopes, ramps and level marks (see <see cref="FloorReader"/>).</summary>
     private static readonly string[] OtherFloorLayers = { "FLOOR-ZONE", "FLOOR-FILL", "FLOOR-SLOPE", "FLOOR-RAMP", "FLOOR-LEVEL" };
 
     /// <summary>The usual Plan2BIM layers, offered first.</summary>

@@ -1,5 +1,6 @@
 ﻿
-using Plan2BIM.Core.Dxf;
+using Plan2BIM.Core.Drawings;
+using Plan2BIM.Core.Pipeline;
 using Plan2BIM.Core.Geometry;
 using Plan2BIM.Core.Walls;
 
@@ -16,7 +17,7 @@ public class WallFacePairFinderTests
     [Fact]
     public void FindPairs_SameLayerParallelFaces_ReturnsOnePair()
     {
-        var faceA = new ClassifiedDxfLine(
+        var faceA = new ClassifiedLine(
             new LineSegment2D(
                 new Vector2(0, 0),
                 new Vector2(1000, 0)),
@@ -24,7 +25,7 @@ public class WallFacePairFinderTests
             true,
             200,"TEST001");
 
-        var faceB = new ClassifiedDxfLine(
+        var faceB = new ClassifiedLine(
             new LineSegment2D(
                 new Vector2(0, 200),
                 new Vector2(1000, 200)),
@@ -49,7 +50,7 @@ public class WallFacePairFinderTests
     [Fact]
     public void FindPairs_SeparatedParallelLines_ReturnsNoPairs()
     {
-        var lineA = new ClassifiedDxfLine(
+        var lineA = new ClassifiedLine(
             new LineSegment2D(
                 new Vector2(0, 0),
                 new Vector2(1000, 0)),
@@ -57,7 +58,7 @@ public class WallFacePairFinderTests
             true,
             200, "TEST001");
 
-        var lineB = new ClassifiedDxfLine(
+        var lineB = new ClassifiedLine(
             new LineSegment2D(
                 new Vector2(1200, 200),
                 new Vector2(1800, 200)),
@@ -79,7 +80,7 @@ public class WallFacePairFinderTests
     [Fact]
     public void FindPairs_ThreeLines_OnlyOnePairMatchesThickness()
     {
-        var lineA = new ClassifiedDxfLine(
+        var lineA = new ClassifiedLine(
             new LineSegment2D(
                 new Vector2(0, 0),
                 new Vector2(1000, 0)),
@@ -87,7 +88,7 @@ public class WallFacePairFinderTests
             true,
             200, "TEST001");
 
-        var lineB = new ClassifiedDxfLine(
+        var lineB = new ClassifiedLine(
             new LineSegment2D(
                 new Vector2(0, 200),
                 new Vector2(1000, 200)),
@@ -95,7 +96,7 @@ public class WallFacePairFinderTests
             true,
             200, "TEST001");
 
-        var lineC = new ClassifiedDxfLine(
+        var lineC = new ClassifiedLine(
             new LineSegment2D(
                 new Vector2(0, 215),
                 new Vector2(1000, 215)),
@@ -125,7 +126,7 @@ public class WallFacePairFinderTests
     [Fact]
     public void FindPairs_ThreeEquallySpacedLines_ShouldReportAmbiguity()
     {
-        var lineA = new ClassifiedDxfLine(
+        var lineA = new ClassifiedLine(
             new LineSegment2D(
                 new Vector2(0, 0),
                 new Vector2(1000, 0)),
@@ -133,7 +134,7 @@ public class WallFacePairFinderTests
             true,
             200, "TEST001");
 
-        var lineB = new ClassifiedDxfLine(
+        var lineB = new ClassifiedLine(
             new LineSegment2D(
                 new Vector2(0, 200),
                 new Vector2(1000, 200)),
@@ -141,7 +142,7 @@ public class WallFacePairFinderTests
             true,
             200, "TEST001");
 
-        var lineC = new ClassifiedDxfLine(
+        var lineC = new ClassifiedLine(
             new LineSegment2D(
                 new Vector2(0, 400),
                 new Vector2(1000, 400)),
@@ -181,13 +182,13 @@ public class WallFacePairFinderTests
             "TestData",
             "Sample.dxf");
 
-        var document = new DxfReader().Read(filePath);
+        var document = DrawingReader.Default.Read(filePath);
 
-        var geometryReader = new DxfGeometryReader();
+        var geometryReader = new PlanGeometryReader();
         var lines = geometryReader.ReadLines(document);
 
         var classificationService =
-            new DxfLineClassificationService();
+            new LineClassificationService();
 
         var classifiedLines =
             classificationService.Classify(lines);
@@ -266,7 +267,7 @@ public class WallFacePairFinderTests
     [Fact]
     public void FindPairs_TrimmedWallFace_ReturnsTwoNonOverlappingPairs()
     {
-        var faceA = new ClassifiedDxfLine(
+        var faceA = new ClassifiedLine(
             new LineSegment2D(
                 new Vector2(0, 0),
                 new Vector2(1000, 0)),
@@ -275,7 +276,7 @@ public class WallFacePairFinderTests
             200,
             "MAIN-A");
 
-        var faceB = new ClassifiedDxfLine(
+        var faceB = new ClassifiedLine(
             new LineSegment2D(
                 new Vector2(0, 200),
                 new Vector2(400, 200)),
@@ -284,7 +285,7 @@ public class WallFacePairFinderTests
             200,
             "MAIN-B1");
 
-        var faceC = new ClassifiedDxfLine(
+        var faceC = new ClassifiedLine(
             new LineSegment2D(
                 new Vector2(600, 200),
                 new Vector2(1000, 200)),

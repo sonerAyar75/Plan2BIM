@@ -24,10 +24,10 @@ public sealed class ColumnCreationRequest
     /// <summary>Level and height placement.</summary>
     public ElementPlacement Placement { get; }
 
-    /// <summary>Source DXF layer, kept for traceability.</summary>
+    /// <summary>Source drawing layer, kept for traceability.</summary>
     public string? SourceLayer { get; }
 
-    /// <summary>Source DXF entity handle, kept for traceability.</summary>
+    /// <summary>Source drawing entity handle, kept for traceability.</summary>
     public string? SourceHandle { get; }
 
     /// <summary>
@@ -43,8 +43,8 @@ public sealed class ColumnCreationRequest
     /// <param name="centroidMm">Placement point (section centroid) in millimetres.</param>
     /// <param name="type">Type description; defaults to a rectangular column type.</param>
     /// <param name="placement">Placement; defaults to the host default level and height.</param>
-    /// <param name="sourceLayer">Source DXF layer.</param>
-    /// <param name="sourceHandle">Source DXF entity handle.</param>
+    /// <param name="sourceLayer">Source drawing layer.</param>
+    /// <param name="sourceHandle">Source drawing entity handle.</param>
     /// <param name="rotationRadians">Plan rotation in radians; must be finite.</param>
     /// <exception cref="ArgumentException">The id is empty or the outline has fewer than three vertices.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="outlineMm"/> is <c>null</c>.</exception>

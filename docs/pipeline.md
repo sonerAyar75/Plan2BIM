@@ -1,8 +1,8 @@
 # Centerline pipeline {#pipeline}
 
-`Plan2BIM.Core.Dxf.DxfCenterLinePipeline` turns the wall lines of a DXF drawing into
+`Plan2BIM.Core.Pipeline.CenterLinePipeline` turns the wall lines of a drawing (DXF or DWG) into
 centerlines and closed wall footprints, and reads the columns. `Analyze(path)` returns the
-result without writing anything; `Run(path, output)` also writes the simulation DXF.
+result without writing anything; `AnalyzeDrawing(path, placement)` keeps the drawing with it.
 
 ## Input conventions
 
@@ -20,25 +20,28 @@ Only wall lines whose layer carries a thickness code take part in face pairing.
 The layer names above are the default `LayerRules`: a `WallLayerRule` with the base name `WALL`
 and a `ColumnLayerRule` with the names `COLUMN`, `COLUMNS` and the prefix `COLUMN-`. Both take
 their names as data (for example `new WallLayerRule(new[] { "A-WALL" })` for `A-WALL-20`), and
-`new DxfCenterLinePipeline(openingDefinitions, layerRules)` passes them to the line classifier, the
+`new CenterLinePipeline(openingDefinitions, layerRules)` passes them to the line classifier, the
 wall models and the column reader. Doors, windows and openings are recognised by block name through
 `OpeningDefinitionRegistry`.
 
-`Analyze` returns the result only; `AnalyzeDrawing` returns a `DxfDrawing`, the loaded document
+`Analyze` returns the result only; `AnalyzeDrawing` returns a `AnalyzedDrawing`, the analysed drawing
 with its analysis, which is the input of the import modules (see @ref import_modules).
 
 ## Stages
 
 ### 1. Load and classify
 
-`DxfReader` loads the file once: a DXF with netDxf, a DWG with ACadSharp, turned into the same netDxf
-document by `DwgDocumentConverter` (layers, lines, arcs, circles, polylines, texts, blocks with their
-attributes, and the link of a dynamic block's anonymous block to its source; other entities are left
-out and counted in `Result.SkippedDwgEntities`), so every reader works on both.
-`DxfLineImportService` extracts the `LINE` entities
-(`DxfGeometryReader`) and classifies each by layer (`DxfLineClassifier` + `WallLayerRule`):
+`DrawingReader` reads the file once with the source for its extension (see @ref architecture):
+`DxfDrawingSource` reads a DXF with netDxf, `DwgDrawingSource` a DWG with ACadSharp, both into the
+same `PlanDrawing` (layers, lines, arcs, circles, polylines, texts, blocks with their attributes, a
+stretched dynamic block under the name of its dynamic block; other entities are left out and
+counted in `Result.SkippedEntities`), so every reader works on both. A linked drawing is placed
+(`PlanDrawing.Place`) and the user's layers are read as Plan2BIM layers (`DrawingLayerMapping`) before
+the readers see it.
+`LineImportService` extracts the `LINE` entities
+(`PlanGeometryReader`) and classifies each by layer (`LineClassifier` + `WallLayerRule`):
 wall or not, and the encoded thickness. On the wall layers the polylines' straight segments are
-lines too, and their arcs, the `ARC` and the `CIRCLE` entities are arcs (`DxfGeometryReader.ReadCurves`).
+lines too, and their arcs, the `ARC` and the `CIRCLE` entities are arcs (`PlanGeometryReader.ReadCurves`).
 
 ### 2. Face pairing
 
@@ -95,15 +98,15 @@ These footprints are what the Revit add-in turns into walls.
 
 ### 8. Columns
 
-`DxfColumnReader` reads closed polylines (flagged closed, or with first and last vertex within
+`ColumnReader` reads closed polylines (flagged closed, or with first and last vertex within
 1 mm) and circles on column layers, skipping sections below 100 mm² or circles below 10 mm radius.
 Columns are numbered `C001`, `C002`, … See @ref columns.
 
-Polyline vertices are stored in the coordinate system of the polyline normal; `DxfPlanCoordinates`
-turns them into world coordinates, so a polyline with a −Z normal (drawn in a UCS seen from below,
-or exploded from a mirrored block) is read where it appears. Entities whose normal is not ±Z are
-skipped. `LINE` end points and `CIRCLE` centres are already world coordinates, so wall lines need
-no conversion.
+Arcs, circles and polyline vertices are stored in the coordinate system of their normal; the
+sources turn them into world coordinates seen from above, so an entity with a −Z normal (drawn in a
+UCS seen from below, or exploded from a mirrored block) is read where it appears, its arcs running
+the other way round (`PlanFacing.Down`). Entities whose normal is not ±Z are not in the plan
+(`PlanFacing.Tilted`) and are skipped.
 
 ### Curved walls
 
@@ -122,11 +125,12 @@ Openings are matched to straight walls only for now.
 
 After bridging, every centerline gets the thickness of the closest overlapping parallel wall
 centerline (within 1 mm, ties prefer the thicker wall). A centerline that matches no wall gets
-`DxfCenterLinePipeline.DefaultThicknessMm` (200 mm).
+`CenterLinePipeline.DefaultThicknessMm` (200 mm).
 
 ## Simulation output
 
-`DxfSimulationWriter` copies the input drawing and adds three layers:
+`DxfSimulationWriter` (`Plan2BIM.Sources.Dxf`) writes the analysed drawing as DXF (`DxfDrawingWriter`)
+and adds these layers; the console and the desktop app write it after `AnalyzeDrawing`:
 
 | Layer | Contents |
 |-------|----------|

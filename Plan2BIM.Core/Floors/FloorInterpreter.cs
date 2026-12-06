@@ -44,7 +44,7 @@ public sealed class FloorInterpreter
     /// <param name="read">Slabs, finishes and reading issues.</param>
     /// <param name="wallOutlines">Footprints of the walls of the drawing; finishes must not run under them. None when <c>null</c>.</param>
     /// <exception cref="ArgumentNullException"><paramref name="read"/> is <c>null</c>.</exception>
-    public FloorInterpretation Interpret(DxfFloorReadResult read, IEnumerable<IReadOnlyList<Vector2>>? wallOutlines = null)
+    public FloorInterpretation Interpret(FloorReadResult read, IEnumerable<IReadOnlyList<Vector2>>? wallOutlines = null)
     {
         ArgumentNullException.ThrowIfNull(read);
 
@@ -219,7 +219,7 @@ public sealed class FloorInterpreter
     /// <param name="name">Name of the area for messages.</param>
     /// <param name="marks">Level marks of the drawing.</param>
     /// <param name="datumMm">Storey datum.</param>
-    /// <param name="handle">DXF handle for the issue.</param>
+    /// <param name="handle">Drawing handle for the issue.</param>
     /// <param name="location">Location for the issue.</param>
     /// <param name="issues">Issues to add to.</param>
     public static double LevelOffset(
@@ -252,7 +252,7 @@ public sealed class FloorInterpreter
     /// and its finish must fit into the build-up like a drawn one.
     /// </summary>
     private List<RoomFinishPlan> CheckLabels(
-        DxfFloorReadResult read, IReadOnlyList<FloorFinishModel> drawn, IReadOnlyList<RoomFinishLabel> labels, IReadOnlyList<SlabStepPlan> steps,
+        FloorReadResult read, IReadOnlyList<FloorFinishModel> drawn, IReadOnlyList<RoomFinishLabel> labels, IReadOnlyList<SlabStepPlan> steps,
         IReadOnlyList<SlabModel> slabs, double? datum, List<FloorIssue> issues)
     {
         var plans = new List<RoomFinishPlan>();

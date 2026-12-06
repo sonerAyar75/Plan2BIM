@@ -2,7 +2,7 @@
 namespace Plan2BIM.Core.Geometry;
 
 /// <summary>
-/// Immutable 2D line segment. Coordinates use the DXF unit (millimetres).
+/// Immutable 2D line segment. Coordinates use the drawing unit (millimetres).
 /// </summary>
 public sealed class LineSegment2D
 {

@@ -1,6 +1,6 @@
 using Plan2BIM.Addin.Settings;
 using Plan2BIM.Core.Columns;
-using Plan2BIM.Core.Dxf;
+using Plan2BIM.Core.Pipeline;
 using Plan2BIM.Core.Floors;
 using Plan2BIM.Core.Import;
 using Plan2BIM.Core.Layers;
@@ -47,7 +47,7 @@ internal static class ImportModuleCatalog
     /// <param name="settings">Session settings the sections read and write.</param>
     /// <param name="drawing">Analysed DXF; <c>null</c> when the dialog is opened without a DXF.</param>
     /// <param name="reloadText">Text of the Layers page button that reads the drawing again; <c>null</c> for no button.</param>
-    public static IReadOnlyList<IImportSettingsSection> CreateSettingsSections(ImportSettings settings, DxfDrawing? drawing, string? reloadText = null) =>
+    public static IReadOnlyList<IImportSettingsSection> CreateSettingsSections(ImportSettings settings, AnalyzedDrawing? drawing, string? reloadText = null) =>
         new IImportSettingsSection[]
         {
             new ColumnSettingsSection(settings.Columns),
@@ -74,7 +74,7 @@ internal static class ImportModuleCatalog
     /// <param name="modules">Modules of the import.</param>
     /// <param name="drawing">Analysed DXF; <c>null</c> when the dialog is opened without a DXF.</param>
     public static IReadOnlyList<ImportCategoryChoice> Choices(
-        IEnumerable<IImportModule> modules, DxfDrawing? drawing) =>
+        IEnumerable<IImportModule> modules, AnalyzedDrawing? drawing) =>
         modules.OrderBy(m => m.Order)
             .SelectMany(m => m.Categories.Select(c =>
                 new ImportCategoryChoice(c, drawing is null ? null : m.CountInDrawing(c, drawing))))

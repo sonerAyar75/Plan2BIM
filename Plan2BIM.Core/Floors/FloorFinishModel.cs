@@ -10,7 +10,7 @@ public sealed class FloorFinishModel
     /// <summary>Creates a finish.</summary>
     /// <param name="id">Identifier (for example <c>F001</c>).</param>
     /// <param name="sourceLayer">Source layer name.</param>
-    /// <param name="handle">DXF handle of the outer outline.</param>
+    /// <param name="handle">Drawing handle of the outer outline.</param>
     /// <param name="boundary">Outline with holes.</param>
     /// <param name="code">Finish code (for example <c>CARPET</c>).</param>
     /// <param name="finishThicknessMm">Finish thickness without the screed, in millimetres.</param>
@@ -50,7 +50,7 @@ public sealed class FloorFinishModel
     /// <summary>Source layer name.</summary>
     public string SourceLayer { get; }
 
-    /// <summary>DXF handle of the outer outline.</summary>
+    /// <summary>Drawing handle of the outer outline.</summary>
     public string Handle { get; }
 
     /// <summary>Outline with holes.</summary>

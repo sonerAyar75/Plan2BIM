@@ -24,7 +24,7 @@ public sealed class OpeningInterpreter
     }
 
     /// <summary>Interprets the markers against the wall footprints.</summary>
-    /// <param name="markers">Opening markers read from the DXF.</param>
+    /// <param name="markers">Opening markers read from the drawing.</param>
     /// <param name="walls">Final wall footprints.</param>
     /// <returns>The openings to create and the issues found.</returns>
     /// <exception cref="ArgumentNullException">An argument is <c>null</c>.</exception>

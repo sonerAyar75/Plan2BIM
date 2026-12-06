@@ -23,6 +23,12 @@ dotnet test Plan2BIM.Revit.Tests -p:RevitApiDir="C:\Program Files\Autodesk\Revit
 Sample drawings used by the tests are in `Samples/`. `DwgReadingTests` reads the template saved as
 DWG in AutoCAD (`Samples/Plan2BIM-Template.dwg`) and checks that walls, openings, floors and
 levels read exactly as from the DXF: save both again after editing the template.
+The tests read files with the DXF and DWG sources, as the add-in does: `TestDrawingSources` sets
+`DrawingReader.Default` in a module initializer, and its extension methods let a test build a
+drawing with netDxf and pass the `DxfDocument` to a reader (it goes through `DxfDrawingSource`).
+`DrawingReaderTests` checks the path checks and the choice of source; `PlanCoordinatesTests`
+checks that entities drawn from below are read where they appear; `DwgReadingTests` also checks
+that the DWG keeps AutoCAD's handles and how `ObjectCoordinates` turns a point into the world.
 `DrawingPlacementTests` reads the same DWG turned and moved, as a linked DWG placed in Revit, and
 checks that everything is found moved the same way; `LinkedDrawingPlacementTests` (Revit tests)
 checks how a link transform becomes that placement.

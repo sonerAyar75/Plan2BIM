@@ -1,11 +1,13 @@
-using Plan2BIM.Core.Dxf;
+using Plan2BIM.Core.Drawings;
+using Plan2BIM.Core.Pipeline;
+using Plan2BIM.Sources.Dxf;
 
 namespace Plan2BIM.App;
 
 /// <summary>
-/// Simple Windows form for running the centerline pipeline on a DXF file without Revit.
+/// Simple Windows form for running the centerline pipeline on a DXF or DWG file without Revit.
 /// The result is written next to the input as <c>&lt;name&gt;_centerline.dxf</c> (see
-/// <see cref="DxfCenterLinePipeline.Run"/>). Files can be chosen with the button or dropped on the form.
+/// <see cref="DxfSimulationWriter"/>). Files can be chosen with the button or dropped on the form.
 /// </summary>
 public sealed class MainForm : Form
 {
@@ -15,7 +17,7 @@ public sealed class MainForm : Form
     private readonly TextBox _logBox;
     private readonly Label _statusLabel;
 
-    /// <summary>Builds the form controls and enables drag-and-drop of DXF files.</summary>
+    /// <summary>Builds the form controls and enables drag-and-drop of DXF and DWG files.</summary>
     public MainForm()
     {
         Text = "Plan2BIM — Centerline";
@@ -27,7 +29,7 @@ public sealed class MainForm : Form
 
         var pathLabel = new Label
         {
-            Text = "DXF file:",
+            Text = "Drawing (DXF or DWG):",
             AutoSize = true,
             Location = new Point(16, 20)
         };
@@ -38,7 +40,7 @@ public sealed class MainForm : Form
             Width = 560,
             Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
             ReadOnly = true,
-            PlaceholderText = "Choose a DXF file…"
+            PlaceholderText = "Choose a DXF or DWG file…"
         };
 
         _browseButton = new Button
@@ -100,13 +102,13 @@ public sealed class MainForm : Form
         DragDrop += MainForm_DragDrop;
     }
 
-    /// <summary>Opens a file dialog to choose the input DXF.</summary>
+    /// <summary>Opens a file dialog to choose the input drawing.</summary>
     private void BrowseButton_Click(object? sender, EventArgs e)
     {
         using var dialog = new OpenFileDialog
         {
-            Title = "Choose a DXF file",
-            Filter = "DXF files (*.dxf)|*.dxf|All files (*.*)|*.*",
+            Title = "Choose a DXF or DWG file",
+            Filter = "Drawings (*.dxf;*.dwg)|*.dxf;*.dwg|All files (*.*)|*.*",
             CheckFileExists = true
         };
 
@@ -121,17 +123,17 @@ public sealed class MainForm : Form
             e.Effect = DragDropEffects.Copy;
     }
 
-    /// <summary>Uses the first dropped file when it is a .dxf file.</summary>
+    /// <summary>Uses the first dropped file when it is a drawing Plan2BIM reads.</summary>
     private void MainForm_DragDrop(object? sender, DragEventArgs e)
     {
         if (e.Data?.GetData(DataFormats.FileDrop) is not string[] files || files.Length == 0)
             return;
 
         string path = files[0];
-        if (path.EndsWith(".dxf", StringComparison.OrdinalIgnoreCase))
+        if (DrawingReader.Default.SourceFor(path) is not null)
             SetInputPath(path);
         else
-            MessageBox.Show(this, "Please drop a .dxf file.", "Plan2BIM",
+            MessageBox.Show(this, "Please drop a .dxf or .dwg file.", "Plan2BIM",
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
     }
 
@@ -149,7 +151,7 @@ public sealed class MainForm : Form
         string inputPath = _pathBox.Text.Trim();
         if (!File.Exists(inputPath))
         {
-            MessageBox.Show(this, "Choose a valid DXF file.", "Plan2BIM",
+            MessageBox.Show(this, "Choose a valid DXF or DWG file.", "Plan2BIM",
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
@@ -162,10 +164,12 @@ public sealed class MainForm : Form
 
         try
         {
-            var result = await Task.Run(() =>
+            var (result, outputPath) = await Task.Run(() =>
             {
-                var pipeline = new DxfCenterLinePipeline();
-                return pipeline.Run(inputPath);
+                AnalyzedDrawing drawing = new CenterLinePipeline().AnalyzeDrawing(inputPath);
+                string output = DxfSimulationWriter.DefaultOutputPath(inputPath);
+                new DxfSimulationWriter().Write(drawing, output);
+                return (drawing.Analysis, output);
             });
 
             AppendLog($"Lines: {result.InputLineCount} (wall: {result.WallLineCount})");
@@ -180,11 +184,11 @@ public sealed class MainForm : Form
             AppendLog($"After collinear merge: {result.CenterLineCountAfterMerge}");
             AppendLog($"Closed walls (WALL-SOLID): {result.WallSolidCount}");
             AppendLog($"Columns (COLUMN*): {result.ColumnCount}");
-            AppendLog($"Output: {result.OutputPath}");
+            AppendLog($"Output: {outputPath}");
 
             _statusLabel.Text = "Done.";
             MessageBox.Show(this,
-                $"Centerline DXF saved:\n{result.OutputPath}",
+                $"Centerline DXF saved:\n{outputPath}",
                 "Plan2BIM",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);

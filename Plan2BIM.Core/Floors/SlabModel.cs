@@ -8,7 +8,7 @@ public sealed class SlabModel
     /// <summary>Creates a slab.</summary>
     /// <param name="id">Identifier (for example <c>S001</c>).</param>
     /// <param name="sourceLayer">Source layer name.</param>
-    /// <param name="handle">DXF handle of the outer outline.</param>
+    /// <param name="handle">Drawing handle of the outer outline.</param>
     /// <param name="boundary">Outline with holes.</param>
     /// <param name="thicknessMm">Slab thickness in millimetres.</param>
     /// <exception cref="ArgumentException">A text value is empty.</exception>
@@ -38,7 +38,7 @@ public sealed class SlabModel
     /// <summary>Source layer name.</summary>
     public string SourceLayer { get; }
 
-    /// <summary>DXF handle of the outer outline.</summary>
+    /// <summary>Drawing handle of the outer outline.</summary>
     public string Handle { get; }
 
     /// <summary>Outline with holes.</summary>
@@ -47,7 +47,7 @@ public sealed class SlabModel
     /// <summary>Slab thickness in millimetres.</summary>
     public double ThicknessMm { get; }
 
-    /// <summary>DXF handles of the hole outlines, in the order of <see cref="FloorBoundary.Holes"/>; empty when unknown.</summary>
+    /// <summary>Drawing handles of the hole outlines, in the order of <see cref="FloorBoundary.Holes"/>; empty when unknown.</summary>
     public IReadOnlyList<string> HoleHandles { get; init; } = Array.Empty<string>();
 
     /// <summary>

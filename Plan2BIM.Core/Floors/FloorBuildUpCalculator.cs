@@ -108,7 +108,7 @@ public sealed class FloorBuildUpCalculator
     /// <summary>The warnings about the screed of an area: thinner or thicker than the limits; none when it fits them.</summary>
     /// <param name="buildUp">Build-up of the area.</param>
     /// <param name="name">Name of the area for the message.</param>
-    /// <param name="handle">DXF handle for the issue.</param>
+    /// <param name="handle">Drawing handle for the issue.</param>
     /// <param name="location">Location for the issue.</param>
     public IEnumerable<FloorIssue> ScreedWarnings(FloorBuildUp buildUp, string name, string? handle, Vector2 location)
     {

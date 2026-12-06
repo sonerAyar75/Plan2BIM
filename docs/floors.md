@@ -54,7 +54,7 @@ screeds. `FloorBuildUpCalculator` holds this rule (`SlabTopOffsetMm`, `FinishTop
 Finishes of different thickness on one level need no mark: the screed takes up the difference
 (marble next to carpet, ceramic next to parquet). Deliberate level changes do: two steps up to a
 raised area, a bath a little lower. They are given by **level marks**, blocks on `FLOOR-LEVEL`
-(`DxfFloorReader.LevelMarkLayers`) with an attribute holding the level in metres, as drawings write
+(`FloorReader.LevelMarkLayers`) with an attribute holding the level in metres, as drawings write
 it: `±0.00`, `+0.30`, `-0.02` (also `+-0.00`, `%%p0.00`, a decimal comma). The first attribute that
 reads as a level is used; a text on the layer works too. A block or text that gives no level is
 reported (`InvalidLevelMark`) and ignored.
@@ -91,7 +91,7 @@ level stands in it:
 
 | In the outline | The slab drops | The screed |
 |----------------|----------------|------------|
-| a slab level: a text on the slab layer such as `-0.25` (`DxfFloorReadResult.SlabLevels`) | by that much against the slab around it | fills from the step to the finished floor of the level marks |
+| a slab level: a text on the slab layer such as `-0.25` (`FloorReadResult.SlabLevels`) | by that much against the slab around it | fills from the step to the finished floor of the level marks |
 | no slab level, but level marks (`FLOOR-LEVEL`) | as far as the lowest finished floor in it drops against the storey | keeps its usual thickness |
 | neither | nothing: it stays a hole (a shaft, a stair) | |
 
@@ -174,7 +174,7 @@ the outer side of the edge, *Flip* on the slab edge turns it.
 
 ## Sloped floors
 
-A shower falls to its drain. It is drawn on its own layer, `FLOOR-SLOPE` (`DxfFloorReader.SlopeLayers`),
+A shower falls to its drain. It is drawn on its own layer, `FLOOR-SLOPE` (`FloorReader.SlopeLayers`),
 because a slope is geometry, not a material (`FloorSlopePlanner`):
 
 | On `FLOOR-SLOPE` | Is |
@@ -199,7 +199,7 @@ lists the areas (*Sloped floors*) with their levels, slopes and screed at the ed
 
 ## Ramps
 
-A ramp is drawn on `FLOOR-RAMP` (`DxfFloorReader.RampLayers`) and read by `FloorRampPlanner`:
+A ramp is drawn on `FLOOR-RAMP` (`FloorReader.RampLayers`) and read by `FloorRampPlanner`:
 
 | Drawn | Is |
 |-------|----|
@@ -288,7 +288,7 @@ rooms given a finish) and the room issues. The *Floors* page switches room finis
 ## Floor zones
 
 A room may have parts with a finish of their own: a dark marble floor with a light marble border
-around a parquet middle. The parts are closed outlines on `FLOOR-ZONE` (`DxfFloorReader.ZoneLayers`),
+around a parquet middle. The parts are closed outlines on `FLOOR-ZONE` (`FloorReader.ZoneLayers`),
 all on that layer whatever their material, and each takes the finish of the label standing in it
 (`FloorZonePlanner`):
 
@@ -389,7 +389,7 @@ the layer of its floor, so a shaft through slab and
 finish is drawn on both layers; whether a finish lies on a slab is checked at the finish vertices,
 so a finish covering a slab hole is not reported; outlines inside blocks and xrefs are not read.
 
-Polylines are read in world coordinates (`DxfPlanCoordinates`): one with a −Z normal (drawn in a
+Polylines are read in world coordinates (the drawing sources convert them): one with a −Z normal (drawn in a
 UCS seen from below, or exploded from a mirrored block) stores mirrored vertices, which are turned
 back, and its arcs change direction.
 
@@ -443,7 +443,7 @@ with their DXF locations.
 |------|-------|
 | Layer names | `FloorLayerRule`, `FloorLayerName`, `FloorLayerKind` |
 | Geometry | `FloorLoop` (vertices with bulges, tessellated points for checks), `FloorBoundary` (outer loop and holes) |
-| DXF | `DxfFloorReader`, `DxfFloorReadResult` |
+| DXF | `FloorReader`, `FloorReadResult` |
 | Models | `SlabModel`, `FloorFinishModel`, `RoomFinishLabel`, `RoomSeparationLine` |
 | Heights | `FloorBuildUpCalculator`, `FloorBuildUp` |
 | Level marks | `LevelMark`, `LevelMarkParser`, `LevelMarkPlanner` |

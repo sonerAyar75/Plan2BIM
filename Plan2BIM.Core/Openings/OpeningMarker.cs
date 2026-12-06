@@ -3,12 +3,12 @@ using Plan2BIM.Core.Geometry;
 namespace Plan2BIM.Core.Openings;
 
 /// <summary>
-/// A marker block read from the DXF, before it is attached to a wall: the opening rectangle in
+/// A marker block read from the drawing, before it is attached to a wall: the opening rectangle in
 /// world coordinates, the circle centres (hinges) and the raw attribute values.
 /// </summary>
 public sealed class OpeningMarker
 {
-    /// <summary>DXF handle of the block reference.</summary>
+    /// <summary>Drawing handle of the block reference.</summary>
     public string Handle { get; }
 
     /// <summary>Block name; the true name for dynamic blocks (e.g. <c>door</c> for <c>*U26</c>).</summary>
@@ -36,7 +36,7 @@ public sealed class OpeningMarker
     /// <summary>Whether the block has at least one circle.</summary>
     public bool HasHingeCircle => HingePoints.Count > 0;
 
-    /// <summary>Attribute values by tag (case-insensitive), as written in the DXF.</summary>
+    /// <summary>Attribute values by tag (case-insensitive), as written in the drawing.</summary>
     public IReadOnlyDictionary<string, string> Attributes { get; }
 
     /// <summary>Creates a marker.</summary>

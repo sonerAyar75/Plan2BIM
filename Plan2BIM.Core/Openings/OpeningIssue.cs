@@ -14,7 +14,7 @@ public sealed class OpeningIssue
     /// <summary>Problem kind.</summary>
     public OpeningIssueCode Code { get; }
 
-    /// <summary>DXF handle of the marker block reference; <c>null</c> for wall gaps.</summary>
+    /// <summary>Drawing handle of the marker block reference; <c>null</c> for wall gaps.</summary>
     public string? MarkerHandle { get; }
 
     /// <summary>Location in millimetres (marker centre or gap middle), for finding it in the drawing.</summary>

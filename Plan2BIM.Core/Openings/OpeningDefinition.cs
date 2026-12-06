@@ -2,7 +2,7 @@ namespace Plan2BIM.Core.Openings;
 
 /// <summary>
 /// Data-driven description of one kind of opening (door, window, empty opening, ...): how its
-/// marker block is recognised in the DXF and how the host creates it. A new kind of opening is a
+/// marker block is recognised in the drawing and how the host creates it. A new kind of opening is a
 /// new definition, not a new class.
 /// </summary>
 public sealed class OpeningDefinition

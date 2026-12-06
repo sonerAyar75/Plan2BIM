@@ -1,4 +1,4 @@
-using Plan2BIM.Core.Dxf;
+using Plan2BIM.Core.Pipeline;
 using Plan2BIM.Core.Floors;
 using Plan2BIM.Core.Layers;
 using Plan2BIM.Tests.Openings;
@@ -151,17 +151,17 @@ public sealed class LayerMapTests
             Save(template, renamed, onUserLayers: true);
             var rules = LayerRules.Default with { Map = UserMap };
 
-            DxfDrawing expected = new DxfCenterLinePipeline().AnalyzeDrawing(original);
-            DxfDrawing withoutMap = new DxfCenterLinePipeline().AnalyzeDrawing(renamed);
-            DxfDrawing withMap = new DxfCenterLinePipeline(Core.Openings.OpeningDefinitionRegistry.CreateDefault(), rules).AnalyzeDrawing(renamed);
+            AnalyzedDrawing expected = new CenterLinePipeline().AnalyzeDrawing(original);
+            AnalyzedDrawing withoutMap = new CenterLinePipeline().AnalyzeDrawing(renamed);
+            AnalyzedDrawing withMap = new CenterLinePipeline(Core.Openings.OpeningDefinitionRegistry.CreateDefault(), rules).AnalyzeDrawing(renamed);
 
             Assert.Empty(withoutMap.Analysis.WallSolids);
             Assert.Equal(Walls(expected), Walls(withMap));
             Assert.Equal(expected.Analysis.Columns.Count, withMap.Analysis.Columns.Count);
             Assert.Equal(expected.Analysis.Openings.Count, withMap.Analysis.Openings.Count);
 
-            DxfFloorReadResult floorsExpected = new DxfFloorReader().Read(expected.Document);
-            DxfFloorReadResult floorsMapped = new DxfFloorReader().Read(withMap.Document);
+            FloorReadResult floorsExpected = new FloorReader().Read(expected.Plan);
+            FloorReadResult floorsMapped = new FloorReader().Read(withMap.Plan);
             Assert.Equal(floorsExpected.Slabs.Select(s => Math.Round(s.Boundary.Area)).Order(), floorsMapped.Slabs.Select(s => Math.Round(s.Boundary.Area)).Order());
             Assert.Equal(floorsExpected.Finishes.Select(f => Math.Round(f.Boundary.Area)).Order(), floorsMapped.Finishes.Select(f => Math.Round(f.Boundary.Area)).Order());
 
@@ -191,8 +191,8 @@ public sealed class LayerMapTests
         Assert.Empty(errors);
         var rules = LayerRules.Default with { Map = map };
 
-        DxfDrawing template = new DxfCenterLinePipeline().AnalyzeDrawing(OpeningTestFixtures.TestDataPath("Plan2BIM-Template.dxf"));
-        DxfDrawing sample = new DxfCenterLinePipeline(Core.Openings.OpeningDefinitionRegistry.CreateDefault(), rules)
+        AnalyzedDrawing template = new CenterLinePipeline().AnalyzeDrawing(OpeningTestFixtures.TestDataPath("Plan2BIM-Template.dxf"));
+        AnalyzedDrawing sample = new CenterLinePipeline(Core.Openings.OpeningDefinitionRegistry.CreateDefault(), rules)
             .AnalyzeDrawing(OpeningTestFixtures.TestDataPath("Plan2BIM-LayerMapSample.dxf"));
 
         Assert.Equal(Walls(template), Walls(sample));
@@ -205,7 +205,7 @@ public sealed class LayerMapTests
     [Fact]
     public void Template_OnlyItsNotesAreUnread_DoorBlocksCountAsRead()
     {
-        DxfDrawing drawing = new DxfCenterLinePipeline().AnalyzeDrawing(OpeningTestFixtures.TestDataPath("Plan2BIM-Template.dxf"));
+        AnalyzedDrawing drawing = new CenterLinePipeline().AnalyzeDrawing(OpeningTestFixtures.TestDataPath("Plan2BIM-Template.dxf"));
 
         Assert.Equal(new[] { "NOTES" }, LayerReport.Unread(drawing.Analysis.LayerContents, LayerRules.Default).Select(l => l.Layer));
         Assert.Empty(drawing.Analysis.MappedLayers);
@@ -216,7 +216,7 @@ public sealed class LayerMapTests
     {
         // A rule that would also match WALL-20 leaves it alone: it is already a Plan2BIM layer.
         var rules = LayerRules.Default with { Map = new LayerMap(new[] { LayerMapRule.Create("*", "WALL-10") }) };
-        DxfDrawing drawing = new DxfCenterLinePipeline(Core.Openings.OpeningDefinitionRegistry.CreateDefault(), rules)
+        AnalyzedDrawing drawing = new CenterLinePipeline(Core.Openings.OpeningDefinitionRegistry.CreateDefault(), rules)
             .AnalyzeDrawing(OpeningTestFixtures.TestDataPath("Plan2BIM-Template.dxf"));
 
         Assert.DoesNotContain(drawing.Analysis.MappedLayers, m => m.Source.StartsWith("WALL-", StringComparison.OrdinalIgnoreCase));
@@ -244,7 +244,7 @@ public sealed class LayerMapTests
     }
 
     /// <summary>Walls as thickness and end points; the order of the ends does not matter (it follows the order of the entities in the file).</summary>
-    private static List<string> Walls(DxfDrawing drawing) =>
+    private static List<string> Walls(AnalyzedDrawing drawing) =>
         drawing.Analysis.WallSolids
             .Select(w => $"{w.ThicknessMm:F0} " + string.Join(" ", new[] { w.CenterLine.Start, w.CenterLine.End }
                 .Select(p => $"{Math.Round(p.X)},{Math.Round(p.Y)}").Order()))

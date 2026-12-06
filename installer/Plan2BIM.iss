@@ -104,6 +104,11 @@ Type: files; Name: "{app}\Resources\DXF_Icon16.png"
 Type: files; Name: "{app}\Resources\DXF_Icon32.png"
 Type: files; Name: "{app}\Resources\Settings16.png"
 Type: files; Name: "{app}\Resources\Settings32.png"
+; Import icons from versions before the import command was renamed.
+Type: files; Name: "{app}\Resources\ImportDxf_Dark_16.png"
+Type: files; Name: "{app}\Resources\ImportDxf_Dark_32.png"
+Type: files; Name: "{app}\Resources\ImportDxf_Light_16.png"
+Type: files; Name: "{app}\Resources\ImportDxf_Light_32.png"
 
 [Dirs]
 ; Optional user-provided round column family (see the Columns documentation); removed only when empty.
@@ -117,6 +122,8 @@ Source: "{#SourceDir}\Plan2BIM.addin"; DestDir: "{autoappdata}\{#AddinsDir}"; Fl
 Source: "{#SourceDir}\Plan2BIM.Addin.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\Plan2BIM.Addin.deps.json"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\Plan2BIM.Core.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\Plan2BIM.Sources.Dxf.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\Plan2BIM.Sources.Dwg.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\netDxf.netstandard.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\ACadSharp.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\Microsoft.Extensions.DependencyInjection.Abstractions.dll"; DestDir: "{app}"; Flags: ignoreversion

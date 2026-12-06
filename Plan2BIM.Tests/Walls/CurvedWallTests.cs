@@ -1,5 +1,5 @@
 using Vector2 = Plan2BIM.Core.Geometry.Vector2;
-using Plan2BIM.Core.Dxf;
+using Plan2BIM.Core.Pipeline;
 using Plan2BIM.Core.Geometry;
 using Plan2BIM.Core.Walls;
 using Plan2BIM.Tests.Openings;
@@ -17,7 +17,7 @@ public sealed class CurvedWallTests
 {
     private const double Deg = Math.PI / 180;
 
-    private static DxfArcModel Arc(string layer, double cx, double cy, double r, double fromDeg, double toDeg, string handle = "A") =>
+    private static PlanArcModel Arc(string layer, double cx, double cy, double r, double fromDeg, double toDeg, string handle = "A") =>
         new(Arc2D.FromAngles(new Vector2(cx, cy), r, fromDeg * Deg, toDeg * Deg), layer, handle);
 
     [Fact]
@@ -37,7 +37,7 @@ public sealed class CurvedWallTests
     [InlineData(-1.0)]   // clockwise
     public void FromBulge_HalfCircle(double bulge)
     {
-        Arc2D arc = DxfGeometryReader.FromBulge(new Vector2(0, 0), new Vector2(200, 0), bulge);
+        Arc2D arc = PlanGeometryReader.FromBulge(new Vector2(0, 0), new Vector2(200, 0), bulge);
 
         Assert.Equal((100.0, 0.0, 100.0), (Math.Round(arc.Center.X, 6), Math.Round(arc.Center.Y, 6), Math.Round(arc.Radius, 6)));
         Assert.Equal(180.0, arc.SweepAngle / Deg, 6);
@@ -71,8 +71,8 @@ public sealed class CurvedWallTests
 
         IReadOnlyList<CurvedWall> ring = finder.Find(new[]
         {
-            new DxfArcModel(new Arc2D(new Vector2(0, 0), 3000, 0, Arc2D.FullTurn), "WALL-20", "C1"),
-            new DxfArcModel(new Arc2D(new Vector2(0, 0), 2800, 0, Arc2D.FullTurn), "WALL-20", "C2")
+            new PlanArcModel(new Arc2D(new Vector2(0, 0), 3000, 0, Arc2D.FullTurn), "WALL-20", "C1"),
+            new PlanArcModel(new Arc2D(new Vector2(0, 0), 2800, 0, Arc2D.FullTurn), "WALL-20", "C2")
         }, out _);
         Assert.Equal(2, ring.Count);
         Assert.All(ring, w => Assert.Equal((2900.0, 180.0), (w.CenterArc.Radius, Math.Round(w.CenterArc.SweepAngle / Deg, 6))));
@@ -88,7 +88,7 @@ public sealed class CurvedWallTests
         doc.Entities.Add(new Polyline2D(new Polyline2DVertex[] { new Polyline2DVertex(0, 0), new Polyline2DVertex(1000, 0, 1), new Polyline2DVertex(2000, 0) }) { Layer = wall });
         doc.Entities.Add(new Arc(new Vector3(0, 0, 0), 900, 0, 90) { Layer = new Layer("NOTES") });
 
-        (IReadOnlyList<DxfLineModel> lines, IReadOnlyList<DxfArcModel> arcs) = new DxfGeometryReader().ReadCurves(doc, new WallLayerRule().IsWallLayer);
+        (IReadOnlyList<PlanLineModel> lines, IReadOnlyList<PlanArcModel> arcs) = new PlanGeometryReader().ReadCurves(doc, new WallLayerRule().IsWallLayer);
 
         Assert.Single(lines);    // the polyline's straight segment
         Assert.Equal(3, arcs.Count);   // the arc, the circle and the polyline's arc segment
@@ -98,7 +98,7 @@ public sealed class CurvedWallTests
     [Fact]
     public void Template_QuarterAndBay_CurvedWallsMeetTheStraightWallsAtTheirEnds()
     {
-        DxfDrawing drawing = new DxfCenterLinePipeline().AnalyzeDrawing(OpeningTestFixtures.TestDataPath("Plan2BIM-Template.dxf"));
+        AnalyzedDrawing drawing = new CenterLinePipeline().AnalyzeDrawing(OpeningTestFixtures.TestDataPath("Plan2BIM-Template.dxf"));
         List<WallSolid2D> curved = drawing.Analysis.WallSolids.Where(w => w.IsCurved).ToList();
 
         Assert.Equal(2, drawing.Analysis.CurvedWallCount);

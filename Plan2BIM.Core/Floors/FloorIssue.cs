@@ -11,7 +11,7 @@ public sealed class FloorIssue
     /// <summary>Creates an issue.</summary>
     /// <param name="severity">Severity.</param>
     /// <param name="code">Problem kind.</param>
-    /// <param name="handle">DXF handle of the outline, if any.</param>
+    /// <param name="handle">Drawing handle of the outline, if any.</param>
     /// <param name="locationMm">Location in millimetres, for finding it in the drawing.</param>
     /// <param name="message">Description.</param>
     /// <exception cref="ArgumentException"><paramref name="message"/> is empty.</exception>
@@ -38,7 +38,7 @@ public sealed class FloorIssue
     /// <summary>Problem kind.</summary>
     public FloorIssueCode Code { get; }
 
-    /// <summary>DXF handle of the outline; <c>null</c> when the issue concerns a layer.</summary>
+    /// <summary>Drawing handle of the outline; <c>null</c> when the issue concerns a layer.</summary>
     public string? Handle { get; }
 
     /// <summary>Location in millimetres.</summary>
@@ -49,7 +49,7 @@ public sealed class FloorIssue
 
     /// <summary>Creates an error.</summary>
     /// <param name="code">Problem kind.</param>
-    /// <param name="handle">DXF handle, if any.</param>
+    /// <param name="handle">Drawing handle, if any.</param>
     /// <param name="location">Location in millimetres.</param>
     /// <param name="message">Description.</param>
     public static FloorIssue Error(FloorIssueCode code, string? handle, Vector2 location, string message) =>
@@ -57,7 +57,7 @@ public sealed class FloorIssue
 
     /// <summary>Creates a warning.</summary>
     /// <param name="code">Problem kind.</param>
-    /// <param name="handle">DXF handle, if any.</param>
+    /// <param name="handle">Drawing handle, if any.</param>
     /// <param name="location">Location in millimetres.</param>
     /// <param name="message">Description.</param>
     public static FloorIssue Warning(FloorIssueCode code, string? handle, Vector2 location, string message) =>

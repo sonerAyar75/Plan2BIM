@@ -51,7 +51,7 @@ internal sealed class OpeningSettingsSection : IImportSettingsSection
         bool doorsOrWindows = context.IsIncluded(ImportCategories.Doors) || context.IsIncluded(ImportCategories.Windows);
         _editor.HeightsGroup.Enabled = doorsOrWindows || context.IsIncluded(ImportCategories.EmptyOpenings);
         // Without a DXF the table edits the saved map, so it stays available.
-        _editor.TypesGroup.Enabled = doorsOrWindows || !context.DxfLoaded;
+        _editor.TypesGroup.Enabled = doorsOrWindows || !context.DrawingLoaded;
         _editor.SetUsages(SelectedUsages(context));
     }
 

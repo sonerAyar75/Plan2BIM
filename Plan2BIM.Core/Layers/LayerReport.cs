@@ -1,4 +1,4 @@
-using Plan2BIM.Core.Dxf;
+using Plan2BIM.Core.Pipeline;
 
 namespace Plan2BIM.Core.Layers;
 
@@ -15,7 +15,7 @@ public sealed record class LayerCount(string Layer, int Count);
 public static class LayerReport
 {
     /// <summary>The layers with entities that no reader reads, under their own name or through the map.</summary>
-    /// <param name="contents">Entities per layer of the drawing (<see cref="DxfCenterLinePipeline.Result.LayerContents"/>).</param>
+    /// <param name="contents">Entities per layer of the drawing (<see cref="CenterLinePipeline.Result.LayerContents"/>).</param>
     /// <param name="rules">Layer rules with the map.</param>
     /// <returns>The unread layers, by name.</returns>
     public static IReadOnlyList<LayerCount> Unread(IEnumerable<LayerCount> contents, LayerRules rules)

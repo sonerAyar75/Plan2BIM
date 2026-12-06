@@ -1,4 +1,4 @@
-using Plan2BIM.Core.Dxf;
+using Plan2BIM.Core.Pipeline;
 using Plan2BIM.Core.Import;
 using Plan2BIM.Core.Geometry;
 
@@ -11,7 +11,7 @@ namespace Plan2BIM.Core.Floors;
 /// outlines that could not be used and the warnings of the checks.
 /// </summary>
 /// <remarks>
-/// The floors are read from <see cref="DxfDrawing.Document"/> with <see cref="DxfFloorReader"/>, so
+/// The floors are read from <see cref="AnalyzedDrawing.Plan"/> with <see cref="FloorReader"/>, so
 /// the wall analysis does not change. The heights come from <see cref="FloorImportOptions"/>.
 /// Room labels (texts on finish layers) give whole rooms of the host model their finish, through
 /// <see cref="IRoomHost"/>, once the walls are in the model (see <see cref="Create"/>).
@@ -22,10 +22,10 @@ public sealed class FloorImportModule : IImportModule
     public const int MaxListedIssueGroups = 8;
 
     private readonly BuildingModelService _service;
-    private readonly DxfFloorReader _reader;
+    private readonly FloorReader _reader;
     private readonly IRoomHost? _rooms;
-    private DxfDrawing? _readDrawing;
-    private DxfFloorReadResult? _read;
+    private AnalyzedDrawing? _readDrawing;
+    private FloorReadResult? _read;
     private IReadOnlyList<FloorCreationRequest> _toCreate = Array.Empty<FloorCreationRequest>();
     private IReadOnlyList<ImportReportSection> _sections = Array.Empty<ImportReportSection>();
     private bool _included;
@@ -36,10 +36,10 @@ public sealed class FloorImportModule : IImportModule
     /// <param name="reader">Reads the floor layers; the standard layer names when <c>null</c>.</param>
     /// <param name="rooms">Rooms of the host model, for room labels; without it labels are not used.</param>
     /// <exception cref="ArgumentNullException"><paramref name="service"/> is <c>null</c>.</exception>
-    public FloorImportModule(BuildingModelService service, DxfFloorReader? reader = null, IRoomHost? rooms = null)
+    public FloorImportModule(BuildingModelService service, FloorReader? reader = null, IRoomHost? rooms = null)
     {
         _service = service ?? throw new ArgumentNullException(nameof(service));
-        _reader = reader ?? new DxfFloorReader();
+        _reader = reader ?? new FloorReader();
         _rooms = rooms;
     }
 
@@ -61,22 +61,22 @@ public sealed class FloorImportModule : IImportModule
     public bool RegenerateAfter => false;
 
     /// <inheritdoc />
-    public int CountInDrawing(ImportCategory category, DxfDrawing drawing)
+    public int CountInDrawing(ImportCategory category, AnalyzedDrawing drawing)
     {
-        DxfFloorReadResult read = Read(drawing);
+        FloorReadResult read = Read(drawing);
         return category == ImportCategories.Slabs ? read.Slabs.Count
             : category == ImportCategories.FloorFinishes ? read.Finishes.Count + read.Labels.Count
             : 0;
     }
 
     /// <summary>The finish codes of a drawing (drawn outlines and room labels), sorted, for the finish type map.</summary>
-    /// <param name="drawing">The DXF drawing.</param>
+    /// <param name="drawing">The drawing and its analysis.</param>
     /// <param name="reader">Reads the floor layers; the standard layer names when <c>null</c>.</param>
     /// <exception cref="ArgumentNullException"><paramref name="drawing"/> is <c>null</c>.</exception>
-    public static IReadOnlyList<string> FinishCodes(DxfDrawing drawing, DxfFloorReader? reader = null)
+    public static IReadOnlyList<string> FinishCodes(AnalyzedDrawing drawing, FloorReader? reader = null)
     {
         ArgumentNullException.ThrowIfNull(drawing);
-        DxfFloorReadResult read = (reader ?? new DxfFloorReader()).Read(drawing.Document);
+        FloorReadResult read = (reader ?? new FloorReader()).Read(drawing.Plan);
         return read.Finishes.Select(f => f.Code)
             .Concat(read.Labels.Select(l => l.Code))
             .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -100,7 +100,7 @@ public sealed class FloorImportModule : IImportModule
 
         FloorImportOptions options = context.Options.GetOrDefault(new FloorImportOptions());
         var interpreter = new FloorInterpreter(new FloorBuildUpCalculator(options.BuildUpDepthMm, options.MinScreedMm));
-        DxfFloorReadResult read = Read(context.Drawing);
+        FloorReadResult read = Read(context.Drawing);
         FloorInterpretation interpretation = interpreter.Interpret(
             read, context.Drawing.Analysis.WallSolids.Select(w => w.Outline));
         _sections = StepSection(interpretation.SlabSteps, slabs).Concat(IssueSections(interpretation.Issues)).ToList();
@@ -958,12 +958,12 @@ public sealed class FloorImportModule : IImportModule
         kind == FloorLayerKind.Slab ? ImportCategories.Slabs : ImportCategories.FloorFinishes;
 
     /// <summary>The floors of a drawing, read once per drawing.</summary>
-    private DxfFloorReadResult Read(DxfDrawing drawing)
+    private FloorReadResult Read(AnalyzedDrawing drawing)
     {
         ArgumentNullException.ThrowIfNull(drawing);
         if (_read is null || !ReferenceEquals(_readDrawing, drawing))
         {
-            _read = _reader.Read(drawing.Document);
+            _read = _reader.Read(drawing.Plan);
             _readDrawing = drawing;
         }
 
@@ -982,7 +982,7 @@ public sealed class FloorImportModule : IImportModule
             ImportReportSeverity.Info);
     }
 
-    /// <summary>The errors and warnings as summary sections, grouped by issue code with up to five DXF locations each.</summary>
+    /// <summary>The errors and warnings as summary sections, grouped by issue code with up to five drawing locations each.</summary>
     private static IReadOnlyList<ImportReportSection> IssueSections(IReadOnlyList<FloorIssue> issues)
     {
         var sections = new List<ImportReportSection>();

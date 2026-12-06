@@ -1,4 +1,4 @@
-using Plan2BIM.Core.Dxf;
+using Plan2BIM.Core.Pipeline;
 using Plan2BIM.Core.Floors;
 using Plan2BIM.Core.Import;
 using Plan2BIM.Core.InMemory;
@@ -10,7 +10,7 @@ namespace Plan2BIM.Tests.Floors;
 /// <summary>Thresholds under the doors and passages of <c>Samples/SampleRooms.dxf</c>.</summary>
 public sealed class ThresholdTests
 {
-    private static readonly DxfDrawing Drawing = new DxfCenterLinePipeline().AnalyzeDrawing(TestDataPath("SampleRooms.dxf"));
+    private static readonly AnalyzedDrawing Drawing = new CenterLinePipeline().AnalyzeDrawing(TestDataPath("SampleRooms.dxf"));
 
     private static FloorBoundary Rect(double x1, double y1, double x2, double y2) => new(new FloorLoop(new[]
     {

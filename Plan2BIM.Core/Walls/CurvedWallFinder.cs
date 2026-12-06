@@ -1,4 +1,4 @@
-using Plan2BIM.Core.Dxf;
+using Plan2BIM.Core.Pipeline;
 using Plan2BIM.Core.Geometry;
 
 namespace Plan2BIM.Core.Walls;
@@ -37,7 +37,7 @@ public sealed class CurvedWallFinder
     /// <param name="arcs">Arcs and circles read from the drawing (all layers; the wall layers are used).</param>
     /// <param name="unpaired">Messages about the wall-layer arcs left without a pair.</param>
     /// <exception cref="ArgumentNullException"><paramref name="arcs"/> is <c>null</c>.</exception>
-    public IReadOnlyList<CurvedWall> Find(IReadOnlyList<DxfArcModel> arcs, out IReadOnlyList<string> unpaired)
+    public IReadOnlyList<CurvedWall> Find(IReadOnlyList<PlanArcModel> arcs, out IReadOnlyList<string> unpaired)
     {
         ArgumentNullException.ThrowIfNull(arcs);
 
@@ -47,7 +47,7 @@ public sealed class CurvedWallFinder
             .Select(a => (Arc: a, Ok: _layerRule.TryGetThicknessMm(a.LayerName, out double t), Thickness: t))
             .Where(a => a.Ok)
             .ToList();
-        var used = new HashSet<DxfArcModel>();
+        var used = new HashSet<PlanArcModel>();
 
         foreach (var outer in wallArcs.OrderByDescending(a => a.Arc.Geometry.Radius))
         {

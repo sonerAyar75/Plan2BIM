@@ -11,7 +11,7 @@ namespace Plan2BIM.Core.Floors;
 /// </summary>
 /// <param name="Id">Identifier (for example <c>L001</c>).</param>
 /// <param name="SourceLayer">Source layer name.</param>
-/// <param name="Handle">DXF handle of the block reference or text.</param>
+/// <param name="Handle">Drawing handle of the block reference or text.</param>
 /// <param name="PositionMm">Insertion point in the plan, in millimetres.</param>
 /// <param name="ElevationMm">The level given by the mark, in millimetres (<c>+0.30</c> is 300).</param>
 /// <param name="Text">The level as written in the drawing.</param>

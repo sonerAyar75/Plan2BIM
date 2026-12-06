@@ -1,4 +1,4 @@
-using Plan2BIM.Core.Dxf;
+using Plan2BIM.Core.Pipeline;
 using Vector2 = Plan2BIM.Core.Geometry.Vector2;
 using Plan2BIM.Core.Floors;
 using Plan2BIM.Core.Import;
@@ -20,7 +20,7 @@ public sealed class DrawnFinishNameTests
     [Fact]
     public void Template_EntranceLanding_OutsideTheRooms_NamedByItsLabel()
     {
-        DxfDrawing drawing = new DxfCenterLinePipeline().AnalyzeDrawing(OpeningTestFixtures.TestDataPath("Plan2BIM-Template.dxf"));
+        AnalyzedDrawing drawing = new CenterLinePipeline().AnalyzeDrawing(OpeningTestFixtures.TestDataPath("Plan2BIM-Template.dxf"));
         (InMemoryBuildingModel model, ImportModuleResult result) = Import(drawing, Array.Empty<RoomOutline>());
 
         FloorCreationRequest landing = model.Floors.Single(f => f.Request.Comment == "Entrance landing").Request;
@@ -37,7 +37,7 @@ public sealed class DrawnFinishNameTests
         Text(doc, "FLOOR-FINISH-MARBLE-3", "Inlay", 1500, 1500);
         Text(doc, "FLOOR-FINISH-CARPET-2", "Rug", 2500, 1500);
         Text(doc, "FLOOR-FINISH-PARQUET-2", "Hall", 4500, 3000);
-        DxfDrawing drawing = Analyze(doc);
+        AnalyzedDrawing drawing = Analyze(doc);
 
         (InMemoryBuildingModel model, ImportModuleResult result) = Import(drawing,
             new[] { new RoomOutline("101", new FloorBoundary(new FloorLoop(new[] { new Vector2(0, 0), new Vector2(6000, 0), new Vector2(6000, 4000), new Vector2(0, 4000) })), "1", "Hall") });
@@ -47,7 +47,7 @@ public sealed class DrawnFinishNameTests
         Assert.Contains(result.Sections, s => s.Lines.Any(l => l.Contains(nameof(FloorIssueCode.LabelInDrawnFinish)) && l.Contains("of another finish")));
     }
 
-    private static (InMemoryBuildingModel Model, ImportModuleResult Result) Import(DxfDrawing drawing, RoomOutline[] rooms)
+    private static (InMemoryBuildingModel Model, ImportModuleResult Result) Import(AnalyzedDrawing drawing, RoomOutline[] rooms)
     {
         var model = new InMemoryBuildingModel();
         var module = new FloorImportModule(
@@ -65,7 +65,7 @@ public sealed class DrawnFinishNameTests
             doc.Layers.Add(new Layer(layer));
         doc.Entities.Add(new Polyline2D(new netDxf.Vector2[]
         {
-            new Vector2(x, y), new Vector2(x + w, y), new Vector2(x + w, y + h), new Vector2(x, y + h)
+            new netDxf.Vector2(x, y), new netDxf.Vector2(x + w, y), new netDxf.Vector2(x + w, y + h), new netDxf.Vector2(x, y + h)
         }, true) { Layer = doc.Layers[layer] });
     }
 
@@ -73,16 +73,16 @@ public sealed class DrawnFinishNameTests
     {
         if (!doc.Layers.Contains(layer))
             doc.Layers.Add(new Layer(layer));
-        doc.Entities.Add(new Text(value, new Vector2(x, y), 100) { Layer = doc.Layers[layer] });
+        doc.Entities.Add(new Text(value, new netDxf.Vector2(x, y), 100) { Layer = doc.Layers[layer] });
     }
 
-    private static DxfDrawing Analyze(DxfDocument doc)
+    private static AnalyzedDrawing Analyze(DxfDocument doc)
     {
         string path = Path.Combine(Path.GetTempPath(), $"Plan2BIM-drawn-{Guid.NewGuid():N}.dxf");
         doc.Save(path);
         try
         {
-            return new DxfCenterLinePipeline().AnalyzeDrawing(path);
+            return new CenterLinePipeline().AnalyzeDrawing(path);
         }
         finally
         {

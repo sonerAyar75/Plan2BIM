@@ -3,7 +3,7 @@ using System.Globalization;
 namespace Plan2BIM.Core.Openings;
 
 /// <summary>
-/// Groups the openings found in a DXF by category and <c>TYPE</c> code, so the codes can be mapped
+/// Groups the openings found in a drawing by category and <c>TYPE</c> code, so the codes can be mapped
 /// to Revit types before the import.
 /// </summary>
 public static class OpeningCodeSummary

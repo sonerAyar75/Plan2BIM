@@ -7,7 +7,7 @@ namespace Plan2BIM.Core.Geometry;
 /// depend on the library a drawing is read with.
 /// </summary>
 /// <remarks>
-/// It behaves as the <c>netDxf</c> vector the core used before, so results do not change:
+/// It behaves as the vector of the netDxf library the core used before, so results did not change:
 /// equality and <see cref="IsZero"/> allow 1e-12 per component, and normalizing a zero vector
 /// gives <see cref="Zero"/>.
 /// </remarks>

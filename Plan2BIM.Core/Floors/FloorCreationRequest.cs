@@ -14,8 +14,8 @@ public sealed class FloorCreationRequest
     /// <param name="type">Floor type the host must provide.</param>
     /// <param name="levelName">Storey level; <c>null</c> lets the host choose its default level.</param>
     /// <param name="topOffsetMm">Offset of the floor top from the level, in millimetres.</param>
-    /// <param name="sourceLayer">Source DXF layer, kept for traceability.</param>
-    /// <param name="sourceHandle">Source DXF handle, kept for traceability.</param>
+    /// <param name="sourceLayer">Source drawing layer, kept for traceability.</param>
+    /// <param name="sourceHandle">Source drawing handle, kept for traceability.</param>
     /// <exception cref="ArgumentException"><paramref name="id"/> is empty.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="boundary"/> or <paramref name="type"/> is <c>null</c>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="topOffsetMm"/> is not finite.</exception>
@@ -65,10 +65,10 @@ public sealed class FloorCreationRequest
     /// <summary>Offset of the floor top from the level, in millimetres.</summary>
     public double TopOffsetMm { get; }
 
-    /// <summary>Source DXF layer.</summary>
+    /// <summary>Source drawing layer.</summary>
     public string? SourceLayer { get; }
 
-    /// <summary>Source DXF handle.</summary>
+    /// <summary>Source drawing handle.</summary>
     public string? SourceHandle { get; }
 
     /// <summary>

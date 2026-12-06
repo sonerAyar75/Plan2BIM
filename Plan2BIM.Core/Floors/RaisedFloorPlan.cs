@@ -12,7 +12,7 @@ namespace Plan2BIM.Core.Floors;
 /// <param name="BodyOutline">Outline of the body: the step's, the drawn fill's or the one worked out from the side cladding or the top.</param>
 /// <param name="FillCode">Material of a fill body (<c>BRICK</c>, or <c>FILL</c> when none is drawn); <c>null</c> for a concrete body.</param>
 /// <param name="FillDrawn">Whether the fill body is drawn on a fill layer (otherwise it is worked out).</param>
-/// <param name="FillHandle">DXF handle of the drawn fill outline, or of the top when the fill is worked out.</param>
+/// <param name="FillHandle">Drawing handle of the drawn fill outline, or of the top when the fill is worked out.</param>
 /// <param name="OverhangMm">How far the top reaches beyond the side cladding (or the body without one), in millimetres.</param>
 /// <param name="MortarMm">Gap between the side cladding and the body (mortar), in millimetres; 0 without a side cladding.</param>
 public sealed record class RaisedFloorPlan(

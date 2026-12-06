@@ -9,6 +9,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Plan2BIM.Core\Plan2BIM.Core.csproj" />
+    <ProjectReference Include="../Plan2BIM.Sources.Dxf/Plan2BIM.Sources.Dxf.csproj" />
+    <ProjectReference Include="../Plan2BIM.Sources.Dwg/Plan2BIM.Sources.Dwg.csproj" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="8.0.1" />
   </ItemGroup>
 

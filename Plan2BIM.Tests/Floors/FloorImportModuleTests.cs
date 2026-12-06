@@ -1,4 +1,4 @@
-using Plan2BIM.Core.Dxf;
+using Plan2BIM.Core.Pipeline;
 using Vector2 = Plan2BIM.Core.Geometry.Vector2;
 using Plan2BIM.Core.Floors;
 using Plan2BIM.Core.Import;
@@ -12,11 +12,11 @@ namespace Plan2BIM.Tests.Floors;
 /// <summary>The floor module with the in-memory creator, on a drawing with one slab and two finishes.</summary>
 public sealed class FloorImportModuleTests
 {
-    private static readonly DxfDrawing Drawing = CreateDrawing();
+    private static readonly AnalyzedDrawing Drawing = CreateDrawing();
 
     private static readonly ImportSessionOptions Session = new(baseLevelName: "Level 1");
 
-    private static DxfDrawing CreateDrawing()
+    private static AnalyzedDrawing CreateDrawing()
     {
         var doc = new DxfDocument();
         Rectangle(doc, "FLOOR-STRUCTURAL-15", 0, 0, 10000, 5000);
@@ -28,7 +28,7 @@ public sealed class FloorImportModuleTests
         doc.Save(path);
         try
         {
-            return new DxfCenterLinePipeline().AnalyzeDrawing(path);
+            return new CenterLinePipeline().AnalyzeDrawing(path);
         }
         finally
         {
@@ -42,7 +42,7 @@ public sealed class FloorImportModuleTests
             doc.Layers.Add(new Layer(layer));
         doc.Entities.Add(new Polyline2D(new netDxf.Vector2[]
         {
-            new Vector2(x, y), new Vector2(x + w, y), new Vector2(x + w, y + h), new Vector2(x, y + h)
+            new netDxf.Vector2(x, y), new netDxf.Vector2(x + w, y), new netDxf.Vector2(x + w, y + h), new netDxf.Vector2(x, y + h)
         }, true) { Layer = doc.Layers[layer] });
     }
 
@@ -147,10 +147,10 @@ public sealed class FloorImportModuleTests
         Rectangle(doc, "FLOOR-FINISH-CERAMIC-1", 8000, 0, 2000, 5000);
         foreach (string name in new[] { "FLOOR-FINISH-CARPET-2", "FLOOR-FINISH-TILE-1", "ROOM-SEPARATION" })
             doc.Layers.Add(new Layer(name));
-        doc.Entities.Add(new Text("Living room", new Vector2(1000, 1000), 250) { Layer = doc.Layers["FLOOR-FINISH-CARPET-2"] });
-        doc.Entities.Add(new Text("Kitchen", new Vector2(6000, 1000), 250) { Layer = doc.Layers["FLOOR-FINISH-TILE-1"] });
-        doc.Entities.Add(new Line(new Vector2(5000, 0), new Vector2(5000, 5000)) { Layer = doc.Layers["ROOM-SEPARATION"] });
-        DxfDrawing drawing = Analyze(doc);
+        doc.Entities.Add(new Text("Living room", new netDxf.Vector2(1000, 1000), 250) { Layer = doc.Layers["FLOOR-FINISH-CARPET-2"] });
+        doc.Entities.Add(new Text("Kitchen", new netDxf.Vector2(6000, 1000), 250) { Layer = doc.Layers["FLOOR-FINISH-TILE-1"] });
+        doc.Entities.Add(new Line(new netDxf.Vector2(5000, 0), new netDxf.Vector2(5000, 5000)) { Layer = doc.Layers["ROOM-SEPARATION"] });
+        AnalyzedDrawing drawing = Analyze(doc);
 
         static FloorBoundary Square(double x, double w) => new(new FloorLoop(new[]
         {
@@ -192,8 +192,8 @@ public sealed class FloorImportModuleTests
     {
         var doc = new DxfDocument();
         doc.Layers.Add(new Layer("FLOOR-FINISH-CARPET-2"));
-        doc.Entities.Add(new Text("Hall", new Vector2(1000, 1000), 250) { Layer = doc.Layers["FLOOR-FINISH-CARPET-2"] });
-        DxfDrawing drawing = Analyze(doc);
+        doc.Entities.Add(new Text("Hall", new netDxf.Vector2(1000, 1000), 250) { Layer = doc.Layers["FLOOR-FINISH-CARPET-2"] });
+        AnalyzedDrawing drawing = Analyze(doc);
         (FloorImportModule module, InMemoryBuildingModel model) = Module();
 
         module.Plan(new ImportPlanContext(drawing, Session, new ExistingElementMatcher(ExistingElements.Empty),
@@ -205,13 +205,13 @@ public sealed class FloorImportModuleTests
         Assert.Contains(result.Sections, s => s.Title == "Room finishes" && s.IsError);
     }
 
-    private static DxfDrawing Analyze(DxfDocument doc)
+    private static AnalyzedDrawing Analyze(DxfDocument doc)
     {
         string path = Path.Combine(Path.GetTempPath(), $"Plan2BIM-rooms-{Guid.NewGuid():N}.dxf");
         doc.Save(path);
         try
         {
-            return new DxfCenterLinePipeline().AnalyzeDrawing(path);
+            return new CenterLinePipeline().AnalyzeDrawing(path);
         }
         finally
         {
