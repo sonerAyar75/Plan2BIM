@@ -6,10 +6,10 @@ The solution separates *what* is imported (host-independent core) from *how* it 
 host application (adapter). Revit is only referenced by the add-in.
 
 ```
-DxfToRevit.App / DxfToRevit.Console        DxfToRevit.Addin (Revit 2025)
-              │                                   │  compiles DxfToRevit.Revit sources
+Plan2BIM.App / Plan2BIM.Console        Plan2BIM.Addin (Revit 2025)
+              │                                   │  compiles Plan2BIM.Revit sources
               ▼                                   ▼  with REVIT_API_AVAILABLE
-        DxfToRevit.Core  ◄─────────────────  DxfToRevit.Revit
+        Plan2BIM.Core  ◄─────────────────  Plan2BIM.Revit
    Walls · Columns · Openings              Walls · Columns · Openings · Import · Common
    Import · Dxf · Geometry · InMemory      planners (API-free) · writers · type resolvers
 ```
@@ -20,18 +20,18 @@ own folders. Folders and namespaces match, and every file holds one type.
 
 | Namespace | Responsibility |
 |-----------|----------------|
-| `DxfToRevit.Core.Walls` | Wall layer rule, line classification, face pairing, centerlines, junctions, bridging, footprints, wall requests and validation, `IWallCreator`, `WallImportModule` |
-| `DxfToRevit.Core.Columns` | Column layer rule, `DxfColumnReader`, column models, requests and validation, `IColumnCreator`, `ColumnImportModule` |
-| `DxfToRevit.Core.Openings` | Door, window and opening definitions (block rules), marker reading, wall matching, hinge interpretation, type map, requests and validation, `IOpeningCreator`, `OpeningImportModule` |
-| `DxfToRevit.Core.Import` | The modular import (`IImportModule`, `ImportCoordinator`), session options, placement, elements already in the model, `BuildingModelService` |
-| `DxfToRevit.Core.Dxf` | Loading DXF files (`DxfReader`), extracting lines, dynamic block names, the analysis pipeline and the simulation output |
-| `DxfToRevit.Core.Geometry` | Pure 2D algorithms shared by the features: segments, overlaps, intersections, polygons, tolerances |
-| `DxfToRevit.Core.InMemory` | In-memory host used by tests and simulations |
-| `DxfToRevit.Core.Composition` | Dependency injection registrations |
-| `DxfToRevit.Revit.Walls` / `.Columns` / `.Openings` | Revit side of each feature: argument mappers, API-free type planners, writers, type resolvers, the `I…Creator` adapters |
-| `DxfToRevit.Revit.Import` | The import batch (unit of work), its failure handler, the Revit warning log, the reader of elements already in the model |
-| `DxfToRevit.Revit.Common` | The document context facade, the level resolver, unit conversion, placement, sub-transactions, parameter helpers |
-| `DxfToRevit.Addin` | Ribbon application, commands, settings dialog, module catalog |
+| `Plan2BIM.Core.Walls` | Wall layer rule, line classification, face pairing, centerlines, junctions, bridging, footprints, wall requests and validation, `IWallCreator`, `WallImportModule` |
+| `Plan2BIM.Core.Columns` | Column layer rule, `DxfColumnReader`, column models, requests and validation, `IColumnCreator`, `ColumnImportModule` |
+| `Plan2BIM.Core.Openings` | Door, window and opening definitions (block rules), marker reading, wall matching, hinge interpretation, type map, requests and validation, `IOpeningCreator`, `OpeningImportModule` |
+| `Plan2BIM.Core.Import` | The modular import (`IImportModule`, `ImportCoordinator`), session options, placement, elements already in the model, `BuildingModelService` |
+| `Plan2BIM.Core.Dxf` | Loading DXF files (`DxfReader`), extracting lines, dynamic block names, the analysis pipeline and the simulation output |
+| `Plan2BIM.Core.Geometry` | Pure 2D algorithms shared by the features: segments, overlaps, intersections, polygons, tolerances |
+| `Plan2BIM.Core.InMemory` | In-memory host used by tests and simulations |
+| `Plan2BIM.Core.Composition` | Dependency injection registrations |
+| `Plan2BIM.Revit.Walls` / `.Columns` / `.Openings` | Revit side of each feature: argument mappers, API-free type planners, writers, type resolvers, the `I…Creator` adapters |
+| `Plan2BIM.Revit.Import` | The import batch (unit of work), its failure handler, the Revit warning log, the reader of elements already in the model |
+| `Plan2BIM.Revit.Common` | The document context facade, the level resolver, unit conversion, placement, sub-transactions, parameter helpers |
+| `Plan2BIM.Addin` | Ribbon application, commands, settings dialog, module catalog |
 
 A new kind of element (for example floors) is a new feature folder; see @ref import_modules.
 
@@ -50,7 +50,7 @@ A new kind of element (for example floors) is a new feature folder; see @ref imp
   and `RevitFreeformColumnFamilyBuilder` call the API.
 - **Composition over inheritance.** There is no class hierarchy; types are `sealed` and collaborate
   through constructor injection. Parameterless constructors create default collaborators for
-  simple callers; `ServiceCollectionExtensions.AddDxfToRevitCore` registers everything for DI.
+  simple callers; `ServiceCollectionExtensions.AddPlan2BIMCore` registers everything for DI.
 - **No silent side effects.** `DxfCenterLinePipeline.Analyze` never writes files; only `Run` writes
   the simulation DXF. The Revit add-in uses `Analyze`.
 

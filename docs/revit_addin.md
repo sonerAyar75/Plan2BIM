@@ -1,11 +1,11 @@
 # Revit add-in {#revit_addin}
 
-`DxfToRevit.Addin` targets Revit 2025 (.NET 8). It compiles the `DxfToRevit.Revit` sources with
+`Plan2BIM.Addin` targets Revit 2025 (.NET 8). It compiles the `Plan2BIM.Revit` sources with
 `REVIT_API_AVAILABLE`, so the adapter runs against the real Revit API.
 
 ## Ribbon
 
-`DxfToRevitApplication` creates the **DxfToRevit** tab with the **DXF Import** panel:
+`Plan2BIMApplication` creates the **Plan2BIM** tab with the **DXF Import** panel:
 
 | Button | Command | Purpose |
 |--------|---------|---------|
@@ -108,13 +108,13 @@ resized (`RevitWallTypeResolver`).
 
 ## Deployment
 
-Building the add-in copies the DLLs, the icons and `DxfToRevit.addin` to
+Building the add-in copies the DLLs, the icons and `Plan2BIM.addin` to
 `%APPDATA%\Autodesk\Revit\Addins\2025`. Build while Revit is closed (the DLL is locked otherwise).
 Override the destination with `-p:AddinDeployDir=<folder>` and the Revit installation with
 `-p:RevitApiDir=<folder>`.
 
 ```bash
-dotnet build DxfToRevit.Addin
+dotnet build Plan2BIM.Addin
 ```
 
 For distribution to other computers, use the installer instead (see @ref installation);

@@ -55,7 +55,7 @@ The floor module (@ref floors) was added this way; the steps below use it as the
    (`DxfCenterLinePipeline`) does not change. Only elements that depend on the wall analysis
    (bridged gaps, wall footprints) belong in the analysis itself.
 2. **Request and creator**: a creation request, a validator, an `IFloorCreator` interface with an
-   in-memory implementation, and the Revit side in `DxfToRevit.Revit/Floors`: an argument mapper,
+   in-memory implementation, and the Revit side in `Plan2BIM.Revit/Floors`: an argument mapper,
    a type resolver, a writer and the `RevitFloorCreator` adapter, built by `RevitApiDocumentContext`
    (a writer that defers work to the end of the batch implements `IRevitBatchParticipant`).
 3. **Module**: a class implementing `IImportModule` with its category (`new ImportCategory("floors",

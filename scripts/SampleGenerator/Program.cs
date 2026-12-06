@@ -8,7 +8,7 @@ using netDxf.Tables;
 // bath. Outer walls 20 cm, inner walls 10 cm, two columns, three doors, four windows, one vent opening, one slab,
 // room labels, one drawn finish and level marks (the bath 2 cm lower). Units: millimetres.
 // Usage: dotnet run --project scripts/SampleGenerator -- Samples/SampleRooms.dxf
-// (Samples/DxfToRevit-Template.dxf is drawn by hand in AutoCAD and is not generated.)
+// (Samples/Plan2BIM-Template.dxf is drawn by hand in AutoCAD and is not generated.)
 var doc = new DxfDocument(DxfVersion.AutoCad2018);
 
 Layer L(string name, short color)
@@ -112,7 +112,7 @@ Level("±0.00", 8000, 6600);   // bedroom
 Level("-0.02", 8000, 2000);   // bath
 
 doc.Entities.Add(new MText(
-    "DxfToRevit sample: walls WALL-20 / WALL-10, columns COLUMN, door, window and opening blocks with TYPE, HEIGHT, SILL_HEIGHT,\\P" +
+    "Plan2BIM sample: walls WALL-20 / WALL-10, columns COLUMN, door, window and opening blocks with TYPE, HEIGHT, SILL_HEIGHT,\\P" +
     "slab FLOOR-STRUCTURAL-15, room labels on FLOOR-FINISH-<code>-<cm>, bath drawn on FLOOR-FINISH-CERAMIC-ANTISLIP-1,\\P" +
     "living room and kitchen separated on ROOM-SEPARATION, level marks on FLOOR-LEVEL (bath -0.02).\\P" +
     "This note is on NOTES and is not imported.",

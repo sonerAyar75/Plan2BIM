@@ -4,23 +4,25 @@
 
 | Project | Scope | Needs Revit |
 |---------|-------|-------------|
-| `DxfToRevit.Tests` | Geometry, DXF reading, models, rules, services, pipeline, building API (in-memory host) | No |
-| `DxfToRevit.Revit.Tests` | Unit conversion, create-argument mapping, level/type planners, family search and naming, adapter smoke tests | No (optional) |
+| `Plan2BIM.Tests` | Geometry, DXF reading, models, rules, services, pipeline, building API (in-memory host) | No |
+| `Plan2BIM.Revit.Tests` | Unit conversion, create-argument mapping, level/type planners, family search and naming, adapter smoke tests | No (optional) |
 
-`DxfToRevit.Revit.Tests/Integration` contains tests that need an open Revit document; they are
+`Plan2BIM.Revit.Tests/Integration` contains tests that need an open Revit document; they are
 marked `Skip` and serve as templates for an add-in-hosted test runner.
 
 ## Running
 
 ```bash
-dotnet test DxfToRevit.Tests
-dotnet test DxfToRevit.Revit.Tests
+dotnet test Plan2BIM.Tests
+dotnet test Plan2BIM.Revit.Tests
 
 # Compile the adapter tests against the real Revit API as well
-dotnet test DxfToRevit.Revit.Tests -p:RevitApiDir="C:\Program Files\Autodesk\Revit 2025"
+dotnet test Plan2BIM.Revit.Tests -p:RevitApiDir="C:\Program Files\Autodesk\Revit 2025"
 ```
 
-Sample drawings used by the tests are in `Samples/`.
+Sample drawings used by the tests are in `Samples/`. `DwgReadingTests` reads the template saved as
+DWG in AutoCAD (`Samples/Plan2BIM-Template.dwg`) and checks that walls, openings, floors and
+levels read exactly as from the DXF: save both again after editing the template.
 
 `Samples/SampleRooms.dxf` shows every layer and attribute of the import in one 12 × 8 m flat
 (walls `WALL-20` / `WALL-10`, columns, `door`, `window` and `opening` blocks with `TYPE`, `HEIGHT`,
@@ -32,7 +34,7 @@ that it reads without a single issue:
 dotnet run --project scripts/SampleGenerator -- Samples/SampleRooms.dxf
 ```
 
-`Samples/DxfToRevit-Template.dxf` is the drawing template for users, drawn by hand in AutoCAD:
+`Samples/Plan2BIM-Template.dxf` is the drawing template for users, drawn by hand in AutoCAD:
 every layer the add-in reads, the four blocks, a legend on `NOTES`, and a small flat drawn by the
 rules, with a bedroom bordered on `FLOOR-ZONE`, a bathroom with a sloped shower, two marble-clad
 bases and an entrance ramp.

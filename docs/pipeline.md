@@ -1,6 +1,6 @@
 # Centerline pipeline {#pipeline}
 
-`DxfToRevit.Core.Dxf.DxfCenterLinePipeline` turns the wall lines of a DXF drawing into
+`Plan2BIM.Core.Dxf.DxfCenterLinePipeline` turns the wall lines of a DXF drawing into
 centerlines and closed wall footprints, and reads the columns. `Analyze(path)` returns the
 result without writing anything; `Run(path, output)` also writes the simulation DXF.
 
@@ -31,7 +31,11 @@ with its analysis, which is the input of the import modules (see @ref import_mod
 
 ### 1. Load and classify
 
-`DxfReader` loads the file once. `DxfLineImportService` extracts the `LINE` entities
+`DxfReader` loads the file once: a DXF with netDxf, a DWG with ACadSharp, turned into the same netDxf
+document by `DwgDocumentConverter` (layers, lines, arcs, circles, polylines, texts, blocks with their
+attributes, and the link of a dynamic block's anonymous block to its source; other entities are left
+out and counted in `Result.SkippedDwgEntities`), so every reader works on both.
+`DxfLineImportService` extracts the `LINE` entities
 (`DxfGeometryReader`) and classifies each by layer (`DxfLineClassifier` + `WallLayerRule`):
 wall or not, and the encoded thickness. On the wall layers the polylines' straight segments are
 lines too, and their arcs, the `ARC` and the `CIRCLE` entities are arcs (`DxfGeometryReader.ReadCurves`).

@@ -118,7 +118,7 @@ it declares its block and layer names, Revit category, creation mode, handing mo
 `TYPE` codes are mapped per kind to a Revit type (`Family::Type`):
 
 ```
-# DxfToRevit opening type map
+# Plan2BIM opening type map
 Category;Code;RevitType
 Door;1;M_Single-Flush::0915 x 2134mm
 Door;2;M_Double-Flush::1830 x 2134mm

@@ -1,0 +1,9 @@
+<Solution>
+  <Project Path="Plan2BIM.Core/Plan2BIM.Core.csproj" />
+  <Project Path="Plan2BIM.Console/Plan2BIM.Console.csproj" />
+  <Project Path="Plan2BIM.App/Plan2BIM.App.csproj" />
+  <Project Path="Plan2BIM.Revit/Plan2BIM.Revit.csproj" />
+  <Project Path="Plan2BIM.Addin/Plan2BIM.Addin.csproj" />
+  <Project Path="Plan2BIM.Tests/Plan2BIM.Tests.csproj" />
+  <Project Path="Plan2BIM.Revit.Tests/Plan2BIM.Revit.Tests.csproj" />
+</Solution>
