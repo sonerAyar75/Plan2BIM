@@ -3,7 +3,7 @@ using Plan2BIM.Core.Import;
 
 namespace Plan2BIM.Addin.Settings;
 
-/// <summary>What the sections of the settings dialog share: the document, whether a DXF is loaded, and the chosen categories.</summary>
+/// <summary>What the sections of the settings dialog share: the document, whether a drawing is loaded, and the chosen categories.</summary>
 internal sealed class ImportSettingsContext
 {
     private readonly Func<ImportCategory, bool> _isIncluded;

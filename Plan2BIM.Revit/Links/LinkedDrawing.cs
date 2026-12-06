@@ -55,6 +55,12 @@ public sealed class LinkedDrawing
     /// <summary>Things to check that do not stop the import.</summary>
     public IReadOnlyList<string> Notes { get; }
 
+    /// <summary>
+    /// The link type's "Import Units" as Revit shows it (for example "Centimeter"); <c>null</c> when
+    /// unknown. Checked against the unit the drawing is read in (<see cref="LinkedDrawingUnits.Mismatch"/>).
+    /// </summary>
+    public string? ImportUnits { get; init; }
+
     /// <summary>Whether the link can be imported.</summary>
     public bool CanImport => Problem is null && Placement is not null && Path is not null;
 

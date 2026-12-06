@@ -13,7 +13,7 @@ result without writing anything; `AnalyzeDrawing(path, placement)` keeps the dra
 | Wall thickness | Layer suffix in centimetres: `WALL-15` → 150 mm, `WALL-20` → 200 mm |
 | Column | Closed `LWPOLYLINE` or `CIRCLE` on `COLUMN`, `COLUMNS` or `COLUMN-*` |
 | Door, window, empty opening | Rectangular (dynamic) block `door`, `window` or `opening` on the wall (see @ref openings) |
-| Units | Millimetres |
+| Units | Any; scaled to millimetres before the stages (see *Units* in stage 1) |
 
 Only wall lines whose layer carries a thickness code take part in face pairing.
 
@@ -35,7 +35,21 @@ with its analysis, which is the input of the import modules (see @ref import_mod
 `DxfDrawingSource` reads a DXF with netDxf, `DwgDrawingSource` a DWG with ACadSharp, both into the
 same `PlanDrawing` (layers, lines, arcs, circles, polylines, texts, blocks with their attributes, a
 stretched dynamic block under the name of its dynamic block; other entities are left out and
-counted in `Result.SkippedEntities`), so every reader works on both. A linked drawing is placed
+counted in `Result.SkippedEntities`), so every reader works on both.
+
+**Units.** The sources keep the drawing's own coordinates and give the unit the file declares
+(`INSUNITS`, `PlanDrawing.Unit`), which is often wrong: a metric template declares millimetres
+and a drawing in centimetres keeps it. `DrawingUnitResolver` measures the real unit from the wall
+layers: the nearest parallel line beside a wall line on `WALL-20` should be 200 mm away, so it
+votes for the unit that makes it so (within 5 %); a unit wins with at least two votes and more
+than half of them. The unit used is the user's choice (`CenterLinePipeline.Unit`), else the
+measured one, else the declared one, else millimetres (`Result.Units`, with a warning when they
+disagree). `PlanDrawing.InMillimetres` then scales every entity; a block reference keeps its block
+in block units and multiplies its scale factors. Everything after this step, the placement of a
+linked drawing included, is in millimetres. Attribute values (`HEIGHT`, `SILL_HEIGHT`) are text
+and are not scaled: they are millimetres in every drawing.
+
+A linked drawing is placed
 (`PlanDrawing.Place`) and the user's layers are read as Plan2BIM layers (`DrawingLayerMapping`) before
 the readers see it.
 `LineImportService` extracts the `LINE` entities

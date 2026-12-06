@@ -7,7 +7,7 @@ namespace Plan2BIM.Core.Drawings;
 /// <param name="Layer">Layer name.</param>
 /// <param name="Facing">How the entity lies in the plan.</param>
 /// <param name="Center">Centre (world XY).</param>
-/// <param name="Radius">Radius in millimetres.</param>
+/// <param name="Radius">Radius.</param>
 /// <param name="IsVisible">
 /// Whether the circle is shown; in a dynamic block, a circle hidden by the current visibility
 /// state is not.
@@ -17,4 +17,7 @@ public sealed record class DrawingCircle(string Handle, string Layer, PlanFacing
 {
     /// <inheritdoc />
     public override DrawingEntity Place(PlanTransform placement) => this with { Center = placement.Apply(Center) };
+
+    /// <inheritdoc />
+    public override DrawingEntity Scale(double factor) => this with { Center = Center * factor, Radius = Radius * factor };
 }

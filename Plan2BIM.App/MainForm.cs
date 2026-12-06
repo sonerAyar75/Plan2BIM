@@ -172,6 +172,9 @@ public sealed class MainForm : Form
                 return (drawing.Analysis, output);
             });
 
+            AppendLog(result.Units.Describe());
+            if (result.Units.Warning is string unitWarning)
+                AppendLog("Warning: " + unitWarning);
             AppendLog($"Lines: {result.InputLineCount} (wall: {result.WallLineCount})");
             AppendLog($"Face pairs: {result.PairCount}");
             if (result.AmbiguityCount > 0)

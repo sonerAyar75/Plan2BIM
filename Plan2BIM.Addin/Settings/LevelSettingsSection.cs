@@ -49,7 +49,7 @@ internal sealed class LevelSettingsSection : IImportSettingsSection
     private Document? _document;
 
     /// <summary>Creates the section.</summary>
-    /// <param name="drawingSlabMm">Thickest slab of the DXF in millimetres, used as the slab above when the model has none there.</param>
+    /// <param name="drawingSlabMm">Thickest slab of the drawing in millimetres, used as the slab above when the model has none there.</param>
     /// <param name="preferredBaseLevelName">Base level selected first, for example the level of a linked drawing; <c>null</c> for the lowest level.</param>
     public LevelSettingsSection(double? drawingSlabMm = null, string? preferredBaseLevelName = null)
     {
@@ -154,7 +154,7 @@ internal sealed class LevelSettingsSection : IImportSettingsSection
 
     /// <summary>
     /// The height is editable only when Top Constraint is Unconnected, the slab above only with a
-    /// top level; the slab above is read from the floors of that level, or else from the DXF.
+    /// top level; the slab above is read from the floors of that level, or else from the drawing.
     /// </summary>
     private void UpdateEnabledState()
     {
@@ -172,7 +172,7 @@ internal sealed class LevelSettingsSection : IImportSettingsSection
         _slabAbove.Value = Math.Min(_slabAbove.Maximum, Math.Max(_slabAbove.Minimum, (decimal)(slabMm / 10.0)));
         _slabSource.Text = fromModel is not null
             ? $"from the floors of {top}; walls are attached to them"
-            : _drawingSlabMm is not null ? "from the slabs of this DXF" : "no slab in the model or the DXF";
+            : _drawingSlabMm is not null ? "from the slabs of this drawing" : "no slab in the model or the drawing";
     }
 
     /// <summary>Fills the base level list (sorted by elevation) and selects the lowest level.</summary>

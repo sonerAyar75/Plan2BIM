@@ -28,7 +28,7 @@ internal class PagedSettingsForm : Form
 
     /// <summary>Builds the frame.</summary>
     /// <param name="title">Dialog title, at the top of the sidebar.</param>
-    /// <param name="subtitle">Line under the title, for example the DXF file name.</param>
+    /// <param name="subtitle">Line under the title, for example the drawing file name.</param>
     /// <param name="acceptText">Text of the button that confirms the dialog.</param>
     protected PagedSettingsForm(string title, string subtitle, string acceptText)
     {

@@ -72,7 +72,7 @@ public sealed class DwgDrawingSource : IDrawingSource
                     entities.Add(converted);
             }
 
-            return new PlanDrawing(entities, layers, _skipped);
+            return new PlanDrawing(entities, layers, _skipped, DrawingUnits.Parse(document.Header.InsUnits.ToString()));
         }
 
         private DrawingEntity? ConvertEntity(CadEntities.Entity entity)

@@ -38,11 +38,28 @@ left out, and the first lines of the summary say which kinds and how many.
 
 | Rule | Detail |
 |------|--------|
-| Units | Millimetres (1 drawing unit = 1 mm) |
+| Units | Any length unit; millimetres or centimetres are usual. Plan2BIM measures the real unit from the wall layers (`WALL-20` faces 200 mm apart in millimetres, 20 in centimetres), else takes the unit the file declares (`INSUNITS`), else millimetres. See *Drawing units* below. |
 | Space | Model space |
 | File | Save as **AutoCAD 2018 DXF** (recommended: it is the newest format, also used by AutoCAD 2019 and later). AutoCAD 2000 to 2018 DXF formats are read. DWG files cannot be read directly: save them as DXF (SAVEAS). |
 | One storey per file | All elements of the file are placed on the same level |
 | Hidden layers | Layers switched **off** or **frozen** are not read: hide what should not reach Revit, or everything but walls, columns, doors, windows and floors to keep a large drawing fast |
+
+### Drawing units
+
+The unit a drawing declares (`INSUNITS`, *Drawing Units* in AutoCAD) is often left at the
+template's value, so Plan2BIM does not trust it alone. It measures the distance between the
+faces of the walls: on `WALL-20` they are 200 apart in a drawing in millimetres, 20 in one in
+centimetres, 0.2 in one in metres. The drawing is read in the unit the walls match; without walls,
+in the unit the file declares; without either, in millimetres. It is then scaled to millimetres,
+so a plan in centimetres gives walls of the right size.
+
+The **Drawing units** group on the General page of the settings shows what was found: the unit
+the walls match and the unit the file declares, in red when they disagree. *Automatic* follows the
+walls; choose a unit there to read the drawing in it instead (the drawing is read again). The
+summary starts with the unit used and where it came from.
+
+Block attributes such as `HEIGHT` and `SILL_HEIGHT` are always millimetres, whatever the drawing's
+unit.
 
 ### Walls
 
@@ -316,9 +333,11 @@ Plan2BIM reads the linked file itself, not what Revit shows of it, so the file m
 the path of the link (the dialog shows *File not found* otherwise; reload the link from its new
 place first). A drawing that was imported instead of linked cannot be read: Revit keeps no file
 for it. A link that is mirrored, tilted or scaled is refused: mirror the drawing in AutoCAD
-instead. The drawing is read in millimetres, so the link must show it at that size: **Import
-Units** *Millimeter* and **Scale Factor** 1 in the link's type properties, and an unscaled
-instance. Otherwise the link is refused with what to change; the summary repeats these values.
+instead. The link must show the drawing at the size the elements get: **Import Units** in the
+link's type properties must be the drawing's unit (*Centimeter* for a plan in centimetres; see
+*Drawing units*), **Scale Factor** 1, and the instance unscaled. A link with another scale is
+refused when it is chosen; one with other import units is shown in red on the General page and
+refused after the settings, with what to change. The summary repeats these values.
 
 Re-importing after moving the link creates the elements at the new place: the elements of the
 earlier import are not moved with the link.

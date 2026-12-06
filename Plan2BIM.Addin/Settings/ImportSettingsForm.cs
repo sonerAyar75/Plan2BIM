@@ -33,33 +33,33 @@ internal sealed class ImportSettingsForm : PagedSettingsForm
     /// <summary>Builds the dialog.</summary>
     /// <param name="settings">Session settings: initial state, and where the confirmed choices are stored.</param>
     /// <param name="document">Project document.</param>
-    /// <param name="categories">The import categories of the modules, with their counts in the DXF; one check box each.</param>
+    /// <param name="categories">The import categories of the modules, with their counts in the drawing; one check box each.</param>
     /// <param name="moduleSections">The settings sections of the modules, in display order.</param>
-    /// <param name="dxfFileName">Name of the DXF being imported; <c>null</c> when the dialog is opened on its own.</param>
-    /// <param name="drawingSlabMm">Thickest slab of the DXF in millimetres, the slab above when the model has none; <c>null</c> without slabs.</param>
+    /// <param name="drawingFileName">Name of the drawing being imported; <c>null</c> when the dialog is opened on its own.</param>
+    /// <param name="drawingSlabMm">Thickest slab of the drawing in millimetres, the slab above when the model has none; <c>null</c> without slabs.</param>
     /// <param name="preferredBaseLevelName">Base level selected first (the level of a linked drawing); <c>null</c> for the lowest level.</param>
-    /// <exception cref="System.ArgumentNullException">An argument other than <paramref name="dxfFileName"/>, <paramref name="drawingSlabMm"/> and <paramref name="preferredBaseLevelName"/> is <c>null</c>.</exception>
+    /// <exception cref="System.ArgumentNullException">An argument other than <paramref name="drawingFileName"/>, <paramref name="drawingSlabMm"/> and <paramref name="preferredBaseLevelName"/> is <c>null</c>.</exception>
     public ImportSettingsForm(
         ImportSettings settings,
         Document document,
         IReadOnlyList<ImportCategoryChoice> categories,
         IReadOnlyList<IImportSettingsSection> moduleSections,
-        string? dxfFileName = null,
+        string? drawingFileName = null,
         double? drawingSlabMm = null,
         string? preferredBaseLevelName = null)
         : base(
             "Import settings",
-            dxfFileName is null
+            drawingFileName is null
                 ? "Options for the next imports, kept until Revit is closed."
-                : $"Drawing: {dxfFileName}",
-            dxfFileName is null ? "Save" : "Import")
+                : $"Drawing: {drawingFileName}",
+            drawingFileName is null ? "Save" : "Import")
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         ArgumentNullException.ThrowIfNull(document);
         _choices = categories ?? throw new ArgumentNullException(nameof(categories));
         ArgumentNullException.ThrowIfNull(moduleSections);
 
-        _context = new ImportSettingsContext(document, dxfFileName is not null, IsIncluded);
+        _context = new ImportSettingsContext(document, drawingFileName is not null, IsIncluded);
         Levels = new LevelSettingsSection(drawingSlabMm, preferredBaseLevelName);
         _sections = new IImportSettingsSection[] { Levels }.Concat(moduleSections).ToList();
 
@@ -78,7 +78,7 @@ internal sealed class ImportSettingsForm : PagedSettingsForm
 
         _skipExisting.Checked = settings.Selection.SkipExisting;
 
-        Text = dxfFileName is null ? $"{ProductInfo.Name} - Import Settings" : $"{ProductInfo.Name} - Import Settings - {dxfFileName}";
+        Text = drawingFileName is null ? $"{ProductInfo.Name} - Import Settings" : $"{ProductInfo.Name} - Import Settings - {drawingFileName}";
 
         SuspendLayout();
         foreach (ImportSettingsPage page in ImportSettingsPage.All)

@@ -7,7 +7,8 @@ namespace Plan2BIM.Core.Drawings;
 /// or file format the drawing came from.
 /// </summary>
 /// <remarks>
-/// Coordinates are world millimetres seen from above, also for an entity drawn from below
+/// Coordinates are world coordinates seen from above, in the units of the drawing (millimetres once
+/// the analysis has scaled it, <see cref="PlanDrawing.InMillimetres"/>), also for an entity drawn from below
 /// (<see cref="PlanFacing.Down"/>); a drawing source converts them. Inside a
 /// <see cref="DrawingBlock"/> they are block coordinates.
 /// </remarks>
@@ -22,4 +23,8 @@ public abstract record class DrawingEntity(string Handle, string Layer, PlanFaci
     /// <summary>The entity moved by a placement.</summary>
     /// <param name="placement">Rotation and translation in the plan.</param>
     public abstract DrawingEntity Place(PlanTransform placement);
+
+    /// <summary>The entity scaled about the drawing origin, to turn drawing units into millimetres.</summary>
+    /// <param name="factor">Millimetres per drawing unit; positive.</param>
+    public abstract DrawingEntity Scale(double factor);
 }

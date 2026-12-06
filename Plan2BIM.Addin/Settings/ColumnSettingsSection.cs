@@ -232,7 +232,7 @@ internal sealed class ColumnSettingsSection : IImportSettingsSection
         _circularInfo.Text = symbols.Count == 0
             ? "No circular family is loaded. Automatic mode loads one from the Revit library;\n" +
               "if none is found, columns are created as round solids (DirectShape)."
-            : $"{symbols.Count} circular type(s) loaded. Diameters are set from the DXF.";
+            : $"{symbols.Count} circular type(s) loaded. Diameters are set from the drawing.";
     }
 
     /// <summary>Fills the square type list with every loaded column type that has width and depth parameters.</summary>
@@ -249,7 +249,7 @@ internal sealed class ColumnSettingsSection : IImportSettingsSection
         SelectItem(_squareTypes, previousKey, preferredFamilyName);
         _squareInfo.Text = symbols.Count == 0
             ? "No square/rectangular column type is loaded. Use the button to load an .rfa family."
-            : $"{symbols.Count} square/rectangular type(s) available. DXF diameter will be used for both width and depth.";
+            : $"{symbols.Count} square/rectangular type(s) available. The drawing diameter will be used for both width and depth.";
     }
 
     /// <summary>The architectural column types of the document, sorted by family and type name.</summary>

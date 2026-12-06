@@ -20,4 +20,8 @@ public sealed record class DrawingArc(string Handle, string Layer, PlanFacing Fa
                 StartAngle = Arc2D.Normalize(Arc.StartAngle + placement.AngleRadians)
             }
         };
+
+    /// <inheritdoc />
+    public override DrawingEntity Scale(double factor) =>
+        this with { Arc = Arc with { Center = Arc.Center * factor, Radius = Arc.Radius * factor } };
 }
