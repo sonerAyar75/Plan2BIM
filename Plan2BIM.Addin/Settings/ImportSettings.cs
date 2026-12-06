@@ -1,6 +1,7 @@
 using Plan2BIM.Core.Columns;
 using Plan2BIM.Core.Floors;
 using Plan2BIM.Core.Import;
+using Plan2BIM.Core.Layers;
 using Plan2BIM.Core.Openings;
 
 namespace Plan2BIM.Addin.Settings;
@@ -26,4 +27,7 @@ internal sealed class ImportSettings
 
     /// <summary>Slab and floor finish options.</summary>
     public FloorImportSettings Floors { get; } = new();
+
+    /// <summary>The user's layer names read as Plan2BIM layers.</summary>
+    public LayerImportSettings Layers { get; } = new();
 }

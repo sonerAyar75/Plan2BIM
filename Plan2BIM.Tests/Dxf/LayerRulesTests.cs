@@ -36,6 +36,21 @@ public sealed class LayerRulesTests : IDisposable
         Assert.Equal(thickness, mm);
     }
 
+    [Theory]
+    [InlineData("WALL-12.5", 125)]
+    [InlineData("wall-12,5", 125)]
+    [InlineData("WALL-7.25", 72.5)]
+    [InlineData("WALL-12.", 0)]
+    [InlineData("WALL-12.5.1", 0)]
+    public void WallLayerRule_DecimalThickness(string layer, double thickness)
+    {
+        var rule = new WallLayerRule();
+
+        Assert.True(rule.IsWallLayer(layer));
+        Assert.Equal(thickness > 0, rule.TryGetThicknessMm(layer, out double mm));
+        Assert.Equal(thickness, mm, 6);
+    }
+
     [Fact]
     public void WallLayerRule_SeveralBaseNames()
     {

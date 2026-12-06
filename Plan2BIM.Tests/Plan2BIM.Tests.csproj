@@ -31,6 +31,8 @@
     <None Include="..\Samples\SampleRooms.dxf" Link="TestData\SampleRooms.dxf" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Samples\Plan2BIM-Template.dxf" Link="TestData\Plan2BIM-Template.dxf" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Samples\Plan2BIM-Template.dwg" Link="TestData\Plan2BIM-Template.dwg" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Samples\Plan2BIM-LayerMapSample.dxf" Link="TestData\Plan2BIM-LayerMapSample.dxf" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Samples\LayerMap.txt" Link="TestData\LayerMap.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

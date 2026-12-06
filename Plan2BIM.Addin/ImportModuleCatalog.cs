@@ -3,6 +3,7 @@ using Plan2BIM.Core.Columns;
 using Plan2BIM.Core.Dxf;
 using Plan2BIM.Core.Floors;
 using Plan2BIM.Core.Import;
+using Plan2BIM.Core.Layers;
 using Plan2BIM.Core.Openings;
 using Plan2BIM.Core.Walls;
 using Plan2BIM.Revit.Columns;
@@ -45,14 +46,17 @@ internal static class ImportModuleCatalog
     /// </summary>
     /// <param name="settings">Session settings the sections read and write.</param>
     /// <param name="drawing">Analysed DXF; <c>null</c> when the dialog is opened without a DXF.</param>
-    public static IReadOnlyList<IImportSettingsSection> CreateSettingsSections(ImportSettings settings, DxfDrawing? drawing) =>
+    /// <param name="reloadText">Text of the Layers page button that reads the drawing again; <c>null</c> for no button.</param>
+    public static IReadOnlyList<IImportSettingsSection> CreateSettingsSections(ImportSettings settings, DxfDrawing? drawing, string? reloadText = null) =>
         new IImportSettingsSection[]
         {
             new ColumnSettingsSection(settings.Columns),
             new FloorSettingsSection(settings.Floors,
                 drawing is null ? Array.Empty<string>() : FloorImportModule.FinishCodes(drawing)),
             new OpeningSettingsSection(settings.Openings,
-                drawing is null ? Array.Empty<OpeningCodeUsage>() : OpeningCodeSummary.Build(drawing.Analysis.Openings))
+                drawing is null ? Array.Empty<OpeningCodeUsage>() : OpeningCodeSummary.Build(drawing.Analysis.Openings)),
+            new LayerSettingsSection(settings.Layers,
+                drawing is null ? Array.Empty<LayerCount>() : drawing.Analysis.LayerContents, reloadText)
         };
 
     /// <summary>The options of the modules for the session settings (<see cref="ImportPlanContext.Options"/>).</summary>

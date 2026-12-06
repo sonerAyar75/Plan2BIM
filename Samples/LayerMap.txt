@@ -1,0 +1,6 @@
+﻿# Plan2BIM layer map: a layer of the drawing -> the Plan2BIM layer it is read as.
+# * stands for any text, {n} for a number the target may repeat (A-WALL-{n};WALL-{n}).
+Layer;ReadAs
+dis_duvar;WALL-20
+duvar-15;WALL-15
+gypsumboard;WALL-10

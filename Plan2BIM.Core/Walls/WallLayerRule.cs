@@ -6,7 +6,7 @@ namespace Plan2BIM.Core.Walls;
 /// <summary>
 /// Wall layer naming rule. A wall layer is one of the base names (default <c>WALL</c>) or a base
 /// name followed by <c>-</c> and a suffix; when the suffix is a number it encodes the thickness in
-/// centimetres: <c>WALL-20</c> → 200 mm. Matching is case-insensitive and ignores surrounding
+/// centimetres, decimals with <c>.</c> or <c>,</c>: <c>WALL-20</c> → 200 mm, <c>WALL-12.5</c> → 125 mm. Matching is case-insensitive and ignores surrounding
 /// whitespace.
 /// </summary>
 /// <remarks>
@@ -29,8 +29,8 @@ public sealed class WallLayerRule
 
         string alternatives = string.Join("|", _names.Select(Regex.Escape));
         _thicknessRegex = new Regex(
-            $@"^\s*(?:{alternatives})-(\d+)\s*$",
-            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+            $@"^\s*(?:{alternatives})-(\d+(?:[.,]\d+)?)\s*$",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
     }
 
     /// <summary>The base layer names.</summary>
@@ -50,16 +50,16 @@ public sealed class WallLayerRule
         if (!match.Success)
             return false;
 
-        if (!int.TryParse(
-                match.Groups[1].Value,
-                NumberStyles.Integer,
+        if (!double.TryParse(
+                match.Groups[1].Value.Replace(',', '.'),
+                NumberStyles.AllowDecimalPoint,
                 CultureInfo.InvariantCulture,
-                out int code))
+                out double cm))
         {
             return false;
         }
 
-        thicknessMm = code * 10.0;
+        thicknessMm = cm * 10.0;
         return thicknessMm > 0;
     }
 

@@ -1,5 +1,6 @@
 using Plan2BIM.Core.Columns;
 using Plan2BIM.Core.Geometry;
+using Plan2BIM.Core.Layers;
 using Plan2BIM.Core.Openings;
 using Plan2BIM.Core.Walls;
 using netDxf;
@@ -47,6 +48,7 @@ public sealed class DxfCenterLinePipeline
     private readonly OpeningInterpreter _openingInterpreter;
     private readonly UnmarkedGapReporter _unmarkedGapReporter;
     private readonly WallLayerRule _wallLayerRule;
+    private readonly LayerRules _layerRules;
     private readonly CurvedWallFinder _curvedWallFinder;
     private readonly DxfGeometryReader _curveReader = new();
 
@@ -106,6 +108,15 @@ public sealed class DxfCenterLinePipeline
 
         /// <summary>For a DWG: the entity types it held that the readers do not use, with their counts; empty for a DXF.</summary>
         public IReadOnlyDictionary<string, int> SkippedDwgEntities { get; init; } = new Dictionary<string, int>();
+
+        /// <summary>The layers of the drawing read as Plan2BIM layers by the layer map (<see cref="LayerRules.Map"/>).</summary>
+        public IReadOnlyList<LayerMapping> MappedLayers { get; init; } = Array.Empty<LayerMapping>();
+
+        /// <summary>
+        /// Entities per layer of the drawing, under the names of the drawing (before the layer map),
+        /// without the door, window and opening blocks; <see cref="LayerReport"/> tells which are read.
+        /// </summary>
+        public IReadOnlyList<LayerCount> LayerContents { get; init; } = Array.Empty<LayerCount>();
     }
 
     /// <summary>Creates the pipeline with default collaborators (when there is no composition root).</summary>
@@ -137,7 +148,8 @@ public sealed class DxfCenterLinePipeline
             new DxfColumnReader((layerRules ?? LayerRules.Default).Columns),
             new DxfSimulationWriter(),
             new DxfOpeningReader(openingDefinitions ?? throw new ArgumentNullException(nameof(openingDefinitions))),
-            wallLayerRule: (layerRules ?? LayerRules.Default).Walls)
+            wallLayerRule: (layerRules ?? LayerRules.Default).Walls,
+            layerRules: layerRules)
     {
     }
 
@@ -157,6 +169,7 @@ public sealed class DxfCenterLinePipeline
     /// <param name="openingInterpreter">Attaches markers to walls; default when <c>null</c>.</param>
     /// <param name="unmarkedGapReporter">Reports unmarked wall gaps; default when <c>null</c>.</param>
     /// <param name="wallLayerRule">Wall layer rule for the arcs, circles and polylines of the wall layers; the default rule when <c>null</c>.</param>
+    /// <param name="layerRules">All layer rules, with the layer map applied before the readers; the default rules (with <paramref name="wallLayerRule"/>) when <c>null</c>.</param>
     /// <exception cref="ArgumentNullException">A required collaborator is <c>null</c>.</exception>
     public DxfCenterLinePipeline(
         DxfLineImportService importService,
@@ -173,8 +186,10 @@ public sealed class DxfCenterLinePipeline
         OpeningRegionFilter? openingRegionFilter = null,
         OpeningInterpreter? openingInterpreter = null,
         UnmarkedGapReporter? unmarkedGapReporter = null,
-        WallLayerRule? wallLayerRule = null)
+        WallLayerRule? wallLayerRule = null,
+        LayerRules? layerRules = null)
     {
+        _layerRules = layerRules ?? (wallLayerRule is null ? LayerRules.Default : LayerRules.Default with { Walls = wallLayerRule });
         _openingReader = openingReader ?? new DxfOpeningReader();
         _openingRegionFilter = openingRegionFilter ?? new OpeningRegionFilter();
         _openingInterpreter = openingInterpreter ?? new OpeningInterpreter();
@@ -243,7 +258,7 @@ public sealed class DxfCenterLinePipeline
     public Result Run(string inputPath, string? outputPath = null) =>
         Execute(inputPath, outputPath, writeOutput: true).Result;
 
-    /// <summary>Shared implementation of <see cref="Analyze"/>, <see cref="AnalyzeDrawing"/> and <see cref="Run"/>; returns the loaded document with the result.</summary>
+    /// <summary>Shared implementation of <see cref="Analyze"/>, <see cref="AnalyzeDrawing(string)"/> and <see cref="Run"/>; returns the loaded document with the result.</summary>
     private (DxfDocument Document, Result Result) Execute(string inputPath, string? outputPath, bool writeOutput, PlanTransform? placement = null)
     {
         if (string.IsNullOrWhiteSpace(inputPath))
@@ -262,6 +277,12 @@ public sealed class DxfCenterLinePipeline
         // The DXF is loaded once; lines, columns and the simulation output share the same document.
         DxfDocument document = _dxfReader.Read(inputPath);
         DxfDocumentPlacement.Apply(document, placement ?? PlanTransform.Identity);
+
+        // What each layer of the drawing holds, under its own name; then the user's layers are
+        // read as Plan2BIM layers.
+        List<(string Handle, string Layer)> sourceLayers = document.Entities.All
+            .Select(e => (e.Handle, e.Layer?.Name ?? string.Empty)).ToList();
+        IReadOnlyList<LayerMapping> mappedLayers = DxfLayerMapping.Apply(document, _layerRules.Map, _layerRules.IsRead);
 
         // Lines, and on the wall layers the straight segments of polylines; arcs and circles there are curved walls.
         (IReadOnlyList<DxfLineModel> polylineLines, IReadOnlyList<DxfArcModel> arcs) = _curveReader.ReadCurves(document, _wallLayerRule.IsWallLayer);
@@ -340,8 +361,25 @@ public sealed class DxfCenterLinePipeline
             OpeningIssues = openingIssues,
             CurvedWallCount = curvedWalls.Count,
             UnpairedArcs = unpairedArcs,
-            SkippedDwgEntities = _dxfReader.SkippedDwgEntities
+            SkippedDwgEntities = _dxfReader.SkippedDwgEntities,
+            MappedLayers = mappedLayers,
+            LayerContents = CountByLayer(sourceLayers, markers)
         });
+    }
+
+    /// <summary>
+    /// Entities per layer of the drawing, under the layer names of the drawing, leaving out the
+    /// door, window and opening blocks (they are read by block name on any layer).
+    /// </summary>
+    private static IReadOnlyList<LayerCount> CountByLayer(IEnumerable<(string Handle, string Layer)> entities, IReadOnlyList<OpeningMarker> markers)
+    {
+        var markerHandles = markers.Select(m => m.Handle).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return entities
+            .Where(e => !markerHandles.Contains(e.Handle))
+            .GroupBy(e => e.Layer, StringComparer.OrdinalIgnoreCase)
+            .Select(g => new LayerCount(g.Key, g.Count()))
+            .OrderBy(c => c.Layer, StringComparer.OrdinalIgnoreCase)
+            .ToList();
     }
 
     /// <summary>Whether a gap between straight walls ends where a curved wall ends (within its thickness).</summary>

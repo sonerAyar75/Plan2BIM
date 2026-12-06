@@ -41,8 +41,13 @@ internal sealed class ImportSettingsPage
         "Structural slabs, and finishes with their screed, are placed on the base level of the General page.",
         ImportCategories.Slabs, ImportCategories.FloorFinishes);
 
+    /// <summary>Layers: the user's layer names read as Plan2BIM layers.</summary>
+    public static ImportSettingsPage Layers { get; } = new(
+        "Layers",
+        "Layers of the drawing without Plan2BIM names, and what each is read as. A drawing on Plan2BIM layer names needs nothing here.");
+
     /// <summary>Every page, in navigation order.</summary>
-    public static IReadOnlyList<ImportSettingsPage> All { get; } = new[] { General, WallsAndColumns, Openings, Floors };
+    public static IReadOnlyList<ImportSettingsPage> All { get; } = new[] { General, WallsAndColumns, Openings, Floors, Layers };
 
     /// <summary>Title shown in the navigation and above the page.</summary>
     public string Title { get; }
