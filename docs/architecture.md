@@ -39,7 +39,12 @@ extension, checks the path and leaves out hidden layers: the add-in sets `Drawin
 at start-up, the console registers a `DrawingReader` for DI, the tests set it in a module
 initializer. Placing a linked drawing (`PlanDrawing.Place`) and the layer map (`DrawingLayerMapping`)
 then work on the model. A new format, or another library for one, is a new source; nothing else
-changes.
+changes. DXF and DWG are the sources today; the structure is meant for more, IFC for example. A
+format of drawn lines plugs in as one more `IDrawingSource` given to `DrawingReader` by the host.
+A format that already holds building elements, such as IFC, is better read into the creation
+requests (`WallCreationRequest`, ...) directly than drawn into lines and interpreted again: that
+would be a second kind of input next to `PlanDrawing`, using the same validation and the same
+host creators.
 
 The core is organised **by feature**: every kind of element keeps everything it needs in its own
 folder and namespace, from the layer or block rule to the import module. Shared parts have their
