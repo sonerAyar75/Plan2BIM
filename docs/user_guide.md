@@ -13,7 +13,7 @@ You draw the plan in AutoCAD, where drawing is fast, and Plan2BIM builds the Rev
 it: walls, slabs and floor finishes, columns, doors, windows and wall openings, on the levels you
 choose. The program never guesses: an element is created only when the drawing follows the rules
 below, and everything
-that does not fit is listed in the summary with its DXF coordinates.
+that does not fit is listed in the summary with its drawing coordinates.
 
 ## 1. Preparing the drawing in AutoCAD
 
@@ -34,13 +34,18 @@ file dialog. A DWG is read the same way as the same drawing saved as DXF. The im
 arcs, circles, polylines, texts and blocks; anything else in a DWG (hatches, dimensions, ...) is
 left out, and the first lines of the summary say which kinds and how many.
 
+DXF and DWG are the formats read today. Each format is read by its own *drawing source*, separate
+from the rules that turn the drawing into walls, columns, floors and openings, so another format
+(IFC, for example) can be added later as another source without changing how the drawing is
+interpreted.
+
 ### General
 
 | Rule | Detail |
 |------|--------|
 | Units | Any length unit; millimetres or centimetres are usual. Plan2BIM measures the real unit from the wall layers (`WALL-20` faces 200 mm apart in millimetres, 20 in centimetres), else takes the unit the file declares (`INSUNITS`), else millimetres. See *Drawing units* below. |
 | Space | Model space |
-| File | Save as **AutoCAD 2018 DXF** (recommended: it is the newest format, also used by AutoCAD 2019 and later). AutoCAD 2000 to 2018 DXF formats are read. DWG files cannot be read directly: save them as DXF (SAVEAS). |
+| File | **DWG** as saved by AutoCAD, or **DXF** (AutoCAD 2000 to 2018 formats; *AutoCAD 2018 DXF* is the newest, also used by AutoCAD 2019 and later). Both are read directly; there is no need to convert a DWG. |
 | One storey per file | All elements of the file are placed on the same level |
 | Hidden layers | Layers switched **off** or **frozen** are not read: hide what should not reach Revit, or everything but walls, columns, doors, windows and floors to keep a large drawing fast |
 
@@ -285,14 +290,14 @@ If you switch the circle position with **visibility states** of a dynamic block 
 
 ### Step by step
 
-1. **Plan2BIM** tab → **Import DXF/DWG** → choose the DXF file. The drawing is analysed; nothing
+1. **Plan2BIM** tab → **Import DXF/DWG** → choose the DXF or DWG file. The drawing is analysed; nothing
    is written yet.
 2. The settings dialog has one page per kind of element; choose a page on the left (or press
    **Ctrl+Tab**). Under each page name you see what it will import. Each page lists its categories
-   under **Import**, with the number found in the DXF; untick the ones you do not want.
+   under **Import**, with the number found in the drawing; untick the ones you do not want.
    - **General**: **Base Level** and **Top Constraint** (a level, or *Unconnected* with an
      **Unconnected Height** in mm), the **Slab above** in cm (with a top level: read from the
-     floors of that level, or else from the slabs of the DXF), and whether to **skip elements that already exist in the
+     floors of that level, or else from the slabs of the drawing), and whether to **skip elements that already exist in the
      model** (see *Importing an updated drawing* below);
    - **Walls and columns**: *Walls* and *Columns*. **Circular columns** can be a round column
      family (*Automatic* finds or loads one), round solids, square columns, or not imported.
@@ -300,9 +305,9 @@ If you switch the circle position with **visibility states** of a dynamic block 
      bound to the levels;
    - **Doors, windows and openings**: *Doors*, *Windows* and *Empty openings*; the **Default
      heights** (cm) used when a block has no height attribute, and the **Door and window types**
-     table, where every code of the DXF gets a Revit type (see below);
+     table, where every code of the drawing gets a Revit type (see below);
    - **Floors**: *Slabs* and *Floor finishes*; the storey build-up and the thinnest screed (cm),
-     the floor type slab types are made from, and for every finish code of the DXF the floor type
+     the floor type slab types are made from, and for every finish code of the drawing the floor type
      its finish type is made from (its materials; the row `*` is used for codes without their own
      row). Floors are placed on the Base Level; the types (for example *CARPET 20 mm + screed 50 mm
      (Carpet)*) are created. **Rooms and thresholds**: whether texts give whole rooms their finish
@@ -371,7 +376,7 @@ in red, the layers with elements that were not read.
 ### Importing an updated drawing
 
 When doors, windows or other elements are added to a drawing that was already imported, import
-the whole DXF again with **Skip elements that already exist in the model** checked: only the new
+the whole drawing again with **Skip elements that already exist in the model** checked: only the new
 elements are created, and the summary lists how many were already in the model.
 
 | Element | Counts as already in the model when… |
@@ -413,7 +418,7 @@ undo step and leaves nothing behind.
 ### Door and window types
 
 The *Door and window types* table on the *Doors, windows and openings* page lists every door and
-window `TYPE` code found in the DXF, with how many blocks use it and their sizes. For each row:
+window `TYPE` code found in the drawing, with how many blocks use it and their sizes. For each row:
 
 - **Right-click** (or double-click) the *Revit type* cell and choose a type from the loaded
   families. Types that are not loaded in the project are shown in red.
@@ -427,7 +432,7 @@ window `TYPE` code found in the DXF, with how many blocks use it and their sizes
 - Under the table, **Default door type** and **Default window type** set the type of every code
   without a type of its own (the `*` row of the map); they follow the *(no TYPE)* row and the other
   way round. With a default, no code is left unmapped.
-- When the size in the DXF differs from the chosen type, a type of the same family with that
+- When the size in the drawing differs from the chosen type, a type of the same family with that
   size is used, or the chosen type is duplicated and resized
   (`<Family> - <width>x<height>mm`).
 
@@ -460,7 +465,7 @@ Door;*;M_Single-Flush::0915 x 2134mm
 - Save the file as UTF-8 (`.txt` or `.csv`).
 - Lines that cannot be read are listed with their line number and reason; the other lines are
   loaded.
-- Codes in the file that are not in the current DXF are not listed but are kept for other
+- Codes in the file that are not in the current drawing are not listed but are kept for other
   drawings.
 
 ## 3. The import summary
@@ -479,7 +484,7 @@ errors (sections that are not imported, failures, warnings of the modules and of
 | Ambiguous face pairs skipped | A wall face could pair with two lines | Clean up the lines around the given coordinates |
 | Walls / Floors / Columns / Openings failed | Elements Revit could not create, with the reason | Check the type, level or geometry named in the message |
 | Column notes, Opening notes | Created, but differently (for example a round solid instead of a family, a family that cannot flip) | Usually nothing |
-| Opening markers not imported | Blocks that broke a rule (no wall, outside the wall, overlapping) | Fix the block at the given DXF coordinates |
+| Opening markers not imported | Blocks that broke a rule (no wall, outside the wall, overlapping) | Fix the block at the given drawing coordinates |
 | Opening warnings | Missing attributes, depth mismatch, missing or unclear hinge circle, unmarked gaps in walls | Fix if the default or the orientation is not what you want |
 | Other Revit warnings | Any other warning Revit gave while creating the elements | Read the text |
 

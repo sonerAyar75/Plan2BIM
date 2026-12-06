@@ -3,10 +3,14 @@
 Builds walls, columns, floors, doors, windows and openings in Autodesk Revit from 2D architectural DXF and DWG plans.
 
 Plan2BIM (the successor of the deprecated DxfToRevit) reads wall face lines, column outlines and door, window and opening blocks from
-layer-coded DXF files, computes wall
+layer-coded DXF and DWG drawings, computes wall
 centerlines with correct L/T junctions, and creates native Revit walls and columns bound to levels,
 with the doors, windows and openings hosted in the walls.
 The geometry core is host-independent and fully unit-tested; the Revit add-in is a thin adapter.
+
+Each drawing format is read by its own source (`Plan2BIM.Sources.Dxf`, `Plan2BIM.Sources.Dwg`) into the
+core's own drawing model, so the core references no CAD library. Other formats, IFC for example,
+can be added later in the same way, without changing the existing readers or the Revit adapter (see the architecture page).
 
 ## Features
 
@@ -25,11 +29,13 @@ The geometry core is host-independent and fully unit-tested; the Revit add-in is
 
 | Project | Role |
 |---------|------|
-| `Plan2BIM.Core` | Geometry, DXF reading, models, layer rules, pipeline, host-independent building API |
+| `Plan2BIM.Core` | Geometry, the drawing model, models, layer rules, pipeline, host-independent building API; no CAD library |
+| `Plan2BIM.Sources.Dxf` | Drawing source for DXF (netDxf), and the simulation DXF writer |
+| `Plan2BIM.Sources.Dwg` | Drawing source for DWG (ACadSharp) |
 | `Plan2BIM.Revit` | Revit adapter (API-free planners + Revit document context) |
 | `Plan2BIM.Addin` | Revit 2025 add-in |
-| `Plan2BIM.App` | Windows desktop tool: DXF → simulation DXF |
-| `Plan2BIM.Console` | Command line tool: DXF → simulation DXF |
+| `Plan2BIM.App` | Windows desktop tool: DXF or DWG → simulation DXF |
+| `Plan2BIM.Console` | Command line tool: DXF or DWG → simulation DXF |
 | `Plan2BIM.Tests`, `Plan2BIM.Revit.Tests` | xUnit tests |
 | `scripts/IconGenerator` | Ribbon icon generator |
 
