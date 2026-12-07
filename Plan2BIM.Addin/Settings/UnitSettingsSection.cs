@@ -10,7 +10,7 @@ namespace Plan2BIM.Addin.Settings;
 /// The "Drawing units" group of the General page: automatic (the unit the wall thicknesses match,
 /// else the one the file declares) or a chosen unit, with what was found in the drawing.
 /// </summary>
-internal sealed class UnitSettingsSection : IImportSettingsSection
+internal sealed class UnitSettingsSection : IImportSettingsSection, IChecklistItem
 {
     private static readonly DrawingUnit[] Choices =
     {
@@ -70,6 +70,48 @@ internal sealed class UnitSettingsSection : IImportSettingsSection
 
     /// <inheritdoc />
     public void Save() => _settings.Unit = (_units.SelectedItem as UnitItem)?.Unit;
+
+    /// <inheritdoc />
+    public string ChecklistTitle => "Units";
+
+    /// <inheritdoc />
+    public int ChecklistOrder => 10;
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// With the unit chosen in the list: a link whose Import Units differ blocks the import (the
+    /// link and the elements would differ in size); a chosen unit the walls disagree with, or a unit
+    /// assumed for want of any other, is a warning.
+    /// </remarks>
+    public ChecklistStatus Check(ImportSettingsContext context)
+    {
+        if (Current() is not DrawingUnitResolution current)
+            return ChecklistStatus.Ready("Automatic");
+
+        if (LinkedDrawingUnits.Mismatch(_linkImportUnits, current) is string mismatch)
+            return ChecklistStatus.Blocking(mismatch);
+
+        string text = Capitalised(current.Describe().Replace("Units: ", string.Empty));
+        if (current.Source == DrawingUnitSource.Chosen && current.MeasurementDisagrees)
+            return ChecklistStatus.Warning($"{text}. Check the sizes of the elements.", "the chosen units differ from the walls");
+        if (current.Source == DrawingUnitSource.Assumed)
+            return ChecklistStatus.Warning($"{text}. Choose the units if the drawing is not in millimetres.", "the units are assumed");
+        return ChecklistStatus.Ready(text);
+    }
+
+    /// <summary>The units the drawing would be read in with the choice of the list; <c>null</c> without a drawing.</summary>
+    private DrawingUnitResolution? Current()
+    {
+        if (_found is null)
+            return null;
+        if ((_units.SelectedItem as UnitItem)?.Unit is DrawingUnit chosen)
+            return _found with { Unit = chosen, Source = DrawingUnitSource.Chosen };
+
+        DrawingUnitSource source = _found.MeasuredUnit != DrawingUnit.Unknown ? DrawingUnitSource.Measured
+            : _found.FileUnit != DrawingUnit.Unknown ? DrawingUnitSource.File
+            : DrawingUnitSource.Assumed;
+        return _found with { Unit = Automatic(_found), Source = source };
+    }
 
     /// <summary>The unit "Automatic" stands for: what the walls measure, else what the file declares.</summary>
     private static DrawingUnit Automatic(DrawingUnitResolution found) =>

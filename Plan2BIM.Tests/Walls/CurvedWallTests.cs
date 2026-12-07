@@ -96,6 +96,22 @@ public sealed class CurvedWallTests
     }
 
     [Fact]
+    public void BranchTrimmer_OnlyBesideTheJoinOfAStraightAndACurvedWall()
+    {
+        var main = new LineSegment2D(new Vector2(0, 0), new Vector2(0, 5000));       // 150 mm, a curved wall goes on at (0, 5000)
+        var near = new LineSegment2D(new Vector2(-3000, 4900), new Vector2(0, 4900)); // 200 mm, 100 mm below that end
+        var far = new LineSegment2D(new Vector2(-3000, 2000), new Vector2(0, 2000));  // 200 mm, an ordinary T
+        double[] thickness = { 150, 200, 200 };
+
+        IReadOnlyList<LineSegment2D> trimmed = CurvedJoinBranchTrimmer.Trim(new[] { main, near, far }, thickness, new[] { new Vector2(0, 5000) });
+        IReadOnlyList<LineSegment2D> noArc = CurvedJoinBranchTrimmer.Trim(new[] { main, near, far }, thickness, Array.Empty<Vector2>());
+
+        Assert.Equal(-75, trimmed[1].End.X, 6);
+        Assert.Equal((main, far), (trimmed[0], trimmed[2]));
+        Assert.Equal(0, noArc[1].End.X, 6);
+    }
+
+    [Fact]
     public void Template_QuarterAndBay_CurvedWallsMeetTheStraightWallsAtTheirEnds()
     {
         AnalyzedDrawing drawing = new CenterLinePipeline().AnalyzeDrawing(OpeningTestFixtures.TestDataPath("Plan2BIM-Template.dxf"));
@@ -112,6 +128,20 @@ public sealed class CurvedWallTests
         Assert.All(curved.SelectMany(w => new[] { w.CenterArc!.Start, w.CenterArc.End }).Where(p => p.X < 19000),
             end => Assert.Contains(straightEnds, s => Vector2.Distance(s, end) < 1));
         Assert.DoesNotContain(drawing.Analysis.OpeningIssues, i => i.Code == Core.Openings.OpeningIssueCode.UnmarkedGap);
+
+        // The 200 mm wall running into the 150 mm wall 100 mm below where the bay starts ends at
+        // that wall's face, outside the join of the straight and the curved wall (Revit reported
+        // the two straight walls as overlapping).
+        LineSegment2D branch = drawing.Analysis.WallSolids
+            .Where(w => !w.IsCurved && w.ThicknessMm == 200)
+            .Select(w => w.CenterLine)
+            .Single(l => Math.Abs(l.Start.Y - 11900) < 1 && Math.Abs(l.End.Y - 11900) < 1 && Math.Max(l.Start.X, l.End.X) > 15000);
+        Assert.Equal(15050, Math.Max(branch.Start.X, branch.End.X), 3);
+
+        // Revit must not join it there either: a join would reach back into the other wall.
+        WallSolid2D branchSolid = drawing.Analysis.WallSolids.Single(w => !w.IsCurved && w.CenterLine == branch);
+        Assert.True(branch.End.X > branch.Start.X ? branchSolid.UnjoinedEnd : branchSolid.UnjoinedStart);
+        Assert.Equal(1, drawing.Analysis.WallSolids.Count(w => w.UnjoinedStart || w.UnjoinedEnd));
 
         var requests = new WallCreationRequestFactory().FromWallSolids(drawing.Analysis.WallSolids);
         WallCreationRequest quarter = requests.Single(r => r.CenterArc is { Radius: > 1924 and < 1926 });

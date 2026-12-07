@@ -139,7 +139,10 @@ public sealed class FloorImportModule : IImportModule
         if (!context.SkipExisting)
         {
             _toCreate = requests;
-            return new ImportModulePlan(requests.Count + later, new Dictionary<ImportCategory, int>());
+            return new ImportModulePlan(requests.Count + later, new Dictionary<ImportCategory, int>())
+            {
+                ToCreateByCategory = PerCategory(_toCreate, later)
+            };
         }
 
         ExistingSplit<FloorCreationRequest> split =
@@ -149,7 +152,19 @@ public sealed class FloorImportModule : IImportModule
             .Where(r => split.Existing.ContainsKey(r.Id))
             .GroupBy(r => CategoryOf(r.Kind))
             .ToDictionary(g => g.Key, g => g.Count());
-        return new ImportModulePlan(_toCreate.Count + later, skipped);
+        return new ImportModulePlan(_toCreate.Count + later, skipped) { ToCreateByCategory = PerCategory(_toCreate, later) };
+    }
+
+    /// <summary>
+    /// Number of floors per import category; <paramref name="later"/> (room finishes, thresholds,
+    /// zones, raised floors, slopes and ramps, worked out while creating) counts as floor finishes.
+    /// </summary>
+    private static Dictionary<ImportCategory, int> PerCategory(IEnumerable<FloorCreationRequest> requests, int later)
+    {
+        Dictionary<ImportCategory, int> counts = requests.GroupBy(r => CategoryOf(r.Kind)).ToDictionary(g => g.Key, g => g.Count());
+        if (later > 0)
+            counts[ImportCategories.FloorFinishes] = counts.GetValueOrDefault(ImportCategories.FloorFinishes) + later;
+        return counts;
     }
 
     /// <inheritdoc />

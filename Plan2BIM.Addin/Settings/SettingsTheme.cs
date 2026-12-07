@@ -33,6 +33,15 @@ internal static class SettingsTheme
     /// <summary>Warnings and errors: the problem sections of the import summary.</summary>
     public static Color Danger { get; } = Color.FromArgb(196, 43, 28);
 
+    /// <summary>Text of warnings: the import runs, but leaves something out.</summary>
+    public static Color Warning { get; } = Color.FromArgb(157, 93, 0);
+
+    /// <summary>Background of a navigation item with a warning.</summary>
+    public static Color WarningBack { get; } = Color.FromArgb(255, 244, 214);
+
+    /// <summary>Background of a navigation item with a problem that blocks the import.</summary>
+    public static Color DangerBack { get; } = Color.FromArgb(253, 231, 228);
+
     /// <summary>Text of the controls.</summary>
     public static Font Body { get; } = new("Segoe UI", 9f);
 

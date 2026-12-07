@@ -68,14 +68,20 @@ public sealed class ColumnImportModule : IImportModule
         if (!context.SkipExisting)
         {
             _toCreate = requests;
-            return new ImportModulePlan(requests.Count, new Dictionary<ImportCategory, int>());
+            return new ImportModulePlan(requests.Count, new Dictionary<ImportCategory, int>())
+            {
+                ToCreateByCategory = new Dictionary<ImportCategory, int> { [ImportCategories.Columns] = requests.Count }
+            };
         }
 
         ExistingSplit<ColumnCreationRequest> split =
             ExistingElementMatcher.Split(requests, r => r.Id, context.Existing.FindColumn);
         _toCreate = split.New;
         return new ImportModulePlan(_toCreate.Count,
-            new Dictionary<ImportCategory, int> { [ImportCategories.Columns] = split.Existing.Count });
+            new Dictionary<ImportCategory, int> { [ImportCategories.Columns] = split.Existing.Count })
+        {
+            ToCreateByCategory = new Dictionary<ImportCategory, int> { [ImportCategories.Columns] = _toCreate.Count }
+        };
     }
 
     /// <inheritdoc />

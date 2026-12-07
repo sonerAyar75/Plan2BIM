@@ -12,7 +12,7 @@ namespace Plan2BIM.Addin.Settings;
 /// family, round solids, square columns or skip, with the type lists and family loading) and the
 /// "Other columns" group (freeform columns). Disabled when columns are not imported.
 /// </summary>
-internal sealed class ColumnSettingsSection : IImportSettingsSection
+internal sealed class ColumnSettingsSection : IImportSettingsSection, ICategoryChecklist
 {
     private readonly ColumnImportSettings _settings;
 
@@ -135,6 +135,19 @@ internal sealed class ColumnSettingsSection : IImportSettingsSection
         }
 
         return true;
+    }
+
+    /// <inheritdoc />
+    /// <remarks>Columns: a column family chosen for round columns, or as their fallback, that is not loaded blocks the import.</remarks>
+    public ChecklistStatus? StatusOf(ImportCategory category, ImportSettingsContext context)
+    {
+        if (category.Key != ImportCategories.Columns.Key || !context.IsIncluded(ImportCategories.Columns))
+            return null;
+        if (_useCircularFamily.Checked && SelectedCircularTypeKey is null)
+            return ChecklistStatus.Blocking("Load or select a circular column family, or choose another option for round columns.");
+        if (_useSquareFallback.Checked && SelectedSquareTypeKey is null)
+            return ChecklistStatus.Blocking("Load or select a square or rectangular column family, or choose another option for round columns.");
+        return null;
     }
 
     /// <inheritdoc />

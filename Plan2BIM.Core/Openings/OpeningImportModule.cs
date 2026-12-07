@@ -72,7 +72,7 @@ public sealed class OpeningImportModule : IImportModule
         if (!context.SkipExisting)
         {
             _toCreate = requests;
-            return new ImportModulePlan(requests.Count, new Dictionary<ImportCategory, int>());
+            return new ImportModulePlan(requests.Count, new Dictionary<ImportCategory, int>()) { ToCreateByCategory = PerCategory(_toCreate) };
         }
 
         ExistingSplit<OpeningCreationRequest> split =
@@ -82,8 +82,12 @@ public sealed class OpeningImportModule : IImportModule
             .Where(r => split.Existing.ContainsKey(r.Id))
             .GroupBy(r => CategoryOf(r.Category))
             .ToDictionary(g => g.Key, g => g.Count());
-        return new ImportModulePlan(_toCreate.Count, skipped);
+        return new ImportModulePlan(_toCreate.Count, skipped) { ToCreateByCategory = PerCategory(_toCreate) };
     }
+
+    /// <summary>Number of requests per import category.</summary>
+    private static Dictionary<ImportCategory, int> PerCategory(IEnumerable<OpeningCreationRequest> requests) =>
+        requests.GroupBy(r => CategoryOf(r.Category)).ToDictionary(g => g.Key, g => g.Count());
 
     /// <inheritdoc />
     public ImportModuleResult Create(ImportBag shared)

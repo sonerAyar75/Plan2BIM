@@ -46,7 +46,7 @@ internal static class ImportModuleCatalog
     /// </summary>
     /// <param name="settings">Session settings the sections read and write.</param>
     /// <param name="drawing">Analysed drawing; <c>null</c> when the dialog is opened without a drawing.</param>
-    /// <param name="reloadText">Text of the Layers page button that reads the drawing again; <c>null</c> for no button.</param>
+    /// <param name="reloadText">Text of the button of the Layers group that reads the drawing again; <c>null</c> for no button.</param>
     /// <param name="linkImportUnits">Import Units of the link being imported, as Revit shows them; <c>null</c> for a file or when unknown.</param>
     public static IReadOnlyList<IImportSettingsSection> CreateSettingsSections(
         ImportSettings settings, AnalyzedDrawing? drawing, string? reloadText = null, string? linkImportUnits = null) =>
@@ -80,6 +80,26 @@ internal static class ImportModuleCatalog
         IEnumerable<IImportModule> modules, AnalyzedDrawing? drawing) =>
         modules.OrderBy(m => m.Order)
             .SelectMany(m => m.Categories.Select(c =>
-                new ImportCategoryChoice(c, drawing is null ? null : m.CountInDrawing(c, drawing))))
+                new ImportCategoryChoice(c, drawing is null ? null : m.CountInDrawing(c, drawing), drawing is null ? null : Note(c, drawing))))
             .ToList();
+
+    /// <summary>
+    /// What the analysis found about a category for the checklist: wall faces without a clear
+    /// partner and wall arcs without one are skipped, so the walls row warns.
+    /// </summary>
+    private static ChecklistStatus? Note(ImportCategory category, AnalyzedDrawing drawing)
+    {
+        if (category.Key != ImportCategories.Walls.Key)
+            return null;
+
+        CenterLinePipeline.Result analysis = drawing.Analysis;
+        var parts = new List<string>();
+        if (analysis.AmbiguityCount > 0)
+            parts.Add($"{analysis.AmbiguityCount} wall face pair{(analysis.AmbiguityCount == 1 ? " is" : "s are")} unclear");
+        if (analysis.UnpairedArcs.Count > 0)
+            parts.Add($"{analysis.UnpairedArcs.Count} wall arc{(analysis.UnpairedArcs.Count == 1 ? " has" : "s have")} no partner");
+        return parts.Count == 0
+            ? null
+            : ChecklistStatus.Warning(string.Join("; ", parts) + ": these are skipped. Check the drawing there.", "some wall faces will be skipped");
+    }
 }

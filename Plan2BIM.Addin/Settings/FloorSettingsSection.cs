@@ -20,8 +20,8 @@ internal sealed class FloorSettingsSection : IImportSettingsSection
 
     private readonly FloorImportSettings _settings;
     private readonly IReadOnlyList<string> _finishCodes;
-    private readonly NumericUpDown _buildUp = Number(0, 50);
-    private readonly NumericUpDown _minScreed = Number(0, 20);
+    private readonly LengthBox _buildUp = new(0, 500, 0);
+    private readonly LengthBox _minScreed = new(0, 200, 0);
     private readonly ComboBox _slabType = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 300 };
     private readonly DataGridView _finishTypes = new()
     {
@@ -55,7 +55,7 @@ internal sealed class FloorSettingsSection : IImportSettingsSection
 
     private readonly CheckBox _thresholds = new() { Text = "Thresholds under doors and passages", AutoSize = true };
     private readonly ComboBox _thresholdCode = new() { DropDownStyle = ComboBoxStyle.DropDown, Width = 230 };
-    private readonly NumericUpDown _thresholdThickness = Number(0, 20);
+    private readonly LengthBox _thresholdThickness = new(5, 200, 10);
 
     private GroupBox? _heightsGroup;
     private GroupBox? _finishGroup;
@@ -69,12 +69,11 @@ internal sealed class FloorSettingsSection : IImportSettingsSection
     {
         _settings = settings;
         _finishCodes = finishCodes;
-        _buildUp.Value = Clamp(_buildUp, settings.BuildUpDepthCm);
-        _minScreed.Value = Clamp(_minScreed, settings.MinScreedCm);
+        _buildUp.ValueMm = settings.BuildUpDepthCm * 10.0;
+        _minScreed.ValueMm = settings.MinScreedCm * 10.0;
         _useRooms.Checked = settings.UseRoomLabels;
         _thresholds.Checked = settings.CreateThresholds;
-        _thresholdThickness.Minimum = 0.5m;
-        _thresholdThickness.Value = Clamp(_thresholdThickness, settings.ThresholdThicknessCm);
+        _thresholdThickness.ValueMm = settings.ThresholdThicknessCm * 10.0;
     }
 
     /// <inheritdoc />
@@ -84,6 +83,9 @@ internal sealed class FloorSettingsSection : IImportSettingsSection
     public IReadOnlyList<Control> CreateControls(ImportSettingsContext context)
     {
         IReadOnlyList<string> types = FloorTypeNames(context.Document);
+        Units units = context.Document.GetUnits();
+        foreach (LengthBox box in new[] { _buildUp, _minScreed, _thresholdThickness })
+            box.UseUnits(units);
 
         _slabType.Items.Add(DefaultTypeText);
         foreach (string type in types)
@@ -117,9 +119,9 @@ internal sealed class FloorSettingsSection : IImportSettingsSection
 
         _heightsGroup = Group("Heights and slab type");
         var heights = new TableLayoutPanel { ColumnCount = 2, RowCount = 4, AutoSize = true, Dock = DockStyle.Fill };
-        heights.Controls.Add(Text("Finished floor above the slab top (cm):"), 0, 0);
+        heights.Controls.Add(Text("Finished floor above the slab top:"), 0, 0);
         heights.Controls.Add(_buildUp, 1, 0);
-        heights.Controls.Add(Text("Thinnest screed without a warning (cm):"), 0, 1);
+        heights.Controls.Add(Text("Thinnest screed without a warning:"), 0, 1);
         heights.Controls.Add(_minScreed, 1, 1);
         heights.Controls.Add(Text("Slab types are made from:"), 0, 2);
         heights.Controls.Add(_slabType, 0, 3);
@@ -153,7 +155,7 @@ internal sealed class FloorSettingsSection : IImportSettingsSection
         var threshold = new TableLayoutPanel { ColumnCount = 2, RowCount = 2, AutoSize = true, Margin = new Padding(20, 0, 3, 3) };
         threshold.Controls.Add(Text("Threshold finish:"), 0, 0);
         threshold.Controls.Add(_thresholdCode, 1, 0);
-        threshold.Controls.Add(Text("Its thickness (cm):"), 0, 1);
+        threshold.Controls.Add(Text("Its thickness:"), 0, 1);
         threshold.Controls.Add(_thresholdThickness, 1, 1);
         rooms.Controls.Add(threshold, 0, 3);
         _roomsGroup.Controls.Add(rooms);
@@ -212,13 +214,13 @@ internal sealed class FloorSettingsSection : IImportSettingsSection
     public void Save()
     {
         _finishTypes.EndEdit();
-        _settings.BuildUpDepthCm = (double)_buildUp.Value;
-        _settings.MinScreedCm = (double)_minScreed.Value;
+        _settings.BuildUpDepthCm = _buildUp.ValueMm / 10.0;
+        _settings.MinScreedCm = _minScreed.ValueMm / 10.0;
         _settings.SlabTypeKey = _slabType.SelectedItem is string slab && slab != DefaultTypeText ? slab : null;
         _settings.UseRoomLabels = _useRooms.Checked;
         _settings.CreateThresholds = _thresholds.Checked;
         _settings.ThresholdCode = FixedThresholdCode();
-        _settings.ThresholdThicknessCm = (double)_thresholdThickness.Value;
+        _settings.ThresholdThicknessCm = _thresholdThickness.ValueMm / 10.0;
 
         var rows = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         foreach (DataGridViewRow row in _finishTypes.Rows)
@@ -242,18 +244,6 @@ internal sealed class FloorSettingsSection : IImportSettingsSection
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
             .ToList();
-
-    private static NumericUpDown Number(int min, int max) => new()
-    {
-        Minimum = min,
-        Maximum = max,
-        DecimalPlaces = 1,
-        Increment = 0.5m,
-        Width = 70
-    };
-
-    private static decimal Clamp(NumericUpDown box, double value) =>
-        Math.Min(box.Maximum, Math.Max(box.Minimum, (decimal)value));
 
     private static Label Text(string text) => new() { Text = text, AutoSize = true, Margin = new Padding(3, 6, 3, 3) };
 

@@ -19,7 +19,8 @@ namespace Plan2BIM.Addin;
 /// into the active project.
 /// </summary>
 /// <remarks>
-/// Flow: drawing file selection → pipeline analysis (no files are written) → settings dialog (the
+/// Flow: drawing (a selected link, the link of the active view's level, the first link, or a
+/// file; another can be chosen in the drawing bar of the settings) → pipeline analysis (no files are written) → settings dialog (the
 /// categories of the modules of <see cref="ImportModuleCatalog"/>, levels, height, column options,
 /// and the door/window codes found in the drawing mapped to Revit types) → <see cref="ImportCoordinator"/>
 /// plans every module (requests, elements already in the model) → creation in module order →
@@ -48,64 +49,70 @@ public sealed class ImportDrawingCommand : IExternalCommand
             return Result.Failed;
         }
 
-        // The drawing is read first, so the settings dialog can list the opening codes it contains.
-        // A linked drawing is read from its file and placed where the link sits.
-        if (PickSource(commandData.Application.ActiveUIDocument!) is not (string path, PlanTransform placement, var link))
+        // The drawing is read first, so the settings can check what it contains. A linked drawing is
+        // read from its file and placed where the link sits.
+        UIDocument uiDocument = commandData.Application.ActiveUIDocument!;
+        List<ImportSource> links = RevitLinkedDrawingReader.Read(doc).Where(l => l.CanImport).Select(ImportSource.FromLink).ToList();
+        if (PickSource(uiDocument, links) is not ImportSource source)
             return Result.Cancelled;
 
         ImportSettings settings = ImportSettings.Session;
         var context = new RevitApiDocumentContext(doc);
-        var coordinator = new ImportCoordinator(ImportModuleCatalog.Create(context));
-        string? baseLevelName = link?.LevelName;
-        bool reloaded = false;
+        ImportCoordinator coordinator = new(ImportModuleCatalog.Create(context));
+        string? baseLevelName = source.Link?.LevelName;
+        ImportSettingsPage? startPage = null;
+        string path;
+        PlanTransform placement;
+        LinkedDrawing? link;
         AnalyzedDrawing drawing;
         ImportSettingsForm settingsForm;
 
-        // The settings dialog is opened again after its reload button: the user changed the drawing
-        // (and saved it in AutoCAD) while choosing, so the link is reloaded and the file read again.
+        // The settings are opened again after the reload button of their drawing bar (the user
+        // changed the drawing and saved it in AutoCAD while choosing: the link is reloaded and the
+        // file read again) and after another drawing was chosen in the bar.
         while (true)
         {
+            (path, placement, link) = (source.Path, source.Placement, source.Link);
             var heightsUsed = settings.Openings.DefaultHeights;
             string mapUsed = MapKey(settings.Layers.Map);
             DrawingUnit? unitUsed = settings.Units.Unit;
             if (!TryAnalyze(path, placement, settings, out drawing, ref message))
                 return Result.Failed;
 
+            // A drawing with nothing to import, or on the user's own layer names, is shown in red
+            // in the settings: the Layers page maps the names, the drawing bar picks another drawing.
             IReadOnlyList<ImportCategoryChoice> choices = ImportModuleCatalog.Choices(coordinator.Modules, drawing);
-
-            // A drawing on the user's own layer names reads as empty until the Layers page maps them.
-            IReadOnlyList<LayerCount> unread = LayerReport.Unread(drawing.Analysis.LayerContents, Rules(settings));
-            if (!reloaded && choices.All(c => c.Count == 0))
-            {
-                string counts = $"Wall lines: {drawing.Analysis.WallLineCount}, face pairs: {drawing.Analysis.PairCount}, ambiguities: {drawing.Analysis.AmbiguityCount}, columns: {drawing.Analysis.ColumnCount}.";
-                if (unread.Count == 0)
-                {
-                    TaskDialog.Show(ProductInfo.Name, $"Nothing to import from this drawing.\n{counts}");
-                    return Result.Cancelled;
-                }
-
-                TaskDialog.Show(ProductInfo.Name,
-                    "Nothing found on Plan2BIM layers. On the Layers page of the settings, choose what " +
-                    "each layer of the drawing is read as.\n" +
-                    $"Layers not read: {string.Join(", ", unread.Take(MaxListedItems).Select(u => u.Layer))}{(unread.Count > MaxListedItems ? ", ..." : string.Empty)}");
-            }
-
             settingsForm = new ImportSettingsForm(
                 settings, doc, choices,
-                ImportModuleCatalog.CreateSettingsSections(settings, drawing, link is null ? "Reload drawing" : "Reload link", link?.ImportUnits),
-                System.IO.Path.GetFileName(path), WallImportModule.SlabAboveMm(drawing), baseLevelName)
+                ImportModuleCatalog.CreateSettingsSections(settings, drawing, reloadText: null, link?.ImportUnits),
+                System.IO.Path.GetFileName(path), WallImportModule.SlabAboveMm(drawing), baseLevelName,
+                new ImportSourceChoice(source, links), link is null ? "Reload drawing" : "Reload link")
             {
-                StartPage = reloaded ? ImportSettingsPage.Layers : null
+                StartPage = startPage
             };
             System.Windows.Forms.DialogResult result = settingsForm.ShowDialog();
 
             if (settingsForm.ReloadRequested)
             {
-                baseLevelName = settingsForm.Levels.SelectedBaseLevelName;
+                ImportSource? chosen = settingsForm.NewSource;
+                baseLevelName = chosen?.Link?.LevelName ?? settingsForm.Levels.SelectedBaseLevelName;
+                startPage = settingsForm.LastPage;
                 settingsForm.Dispose();
-                if (link is not null && !TryReloadLink(doc, ref link, ref path, ref placement, ref message))
-                    return Result.Failed;
-                reloaded = true;
+                if (chosen is not null)
+                {
+                    source = chosen;
+                    continue;
+                }
+
+                if (link is not null)
+                {
+                    if (!TryReloadLink(doc, ref link, ref path, ref placement, ref message))
+                        return Result.Failed;
+                    long id = link!.InstanceId;
+                    source = ImportSource.FromLink(link);
+                    links = links.Select(l => l.Link?.InstanceId == id ? source : l).ToList();
+                }
+
                 continue;
             }
 
@@ -124,40 +131,72 @@ public sealed class ImportDrawingCommand : IExternalCommand
                 return Result.Failed;
             }
 
-            break;
+            // The link on screen and the elements must have the same size: its Import Units must be
+            // the unit the drawing is read in.
+            if (link is not null && LinkedDrawingUnits.Mismatch(link.ImportUnits, drawing.Analysis.Units) is string mismatch)
+            {
+                settingsForm.Dispose();
+                TaskDialog.Show(ProductInfo.Name, mismatch);
+                return Result.Cancelled;
+            }
+
+            var session = new ImportSessionOptions(
+                baseLevelName: settingsForm.Levels.SelectedBaseLevelName,
+                defaultHeightMm: settingsForm.Levels.UnconnectedHeightMm,
+                defaultColumnTypeKey: RectangularColumnFamily,
+                columnsAreStructural: false,
+                topLevelName: settingsForm.Levels.SelectedTopLevelName);
+
+            ImportBag options = ImportModuleCatalog.CreateModuleOptions(settings);
+            options.Set(new WallImportOptions(settingsForm.Levels.SlabAboveMm ?? 0));
+
+            // Compute first: every module builds its requests and sets aside what is already in the
+            // model (existing walls also host the new doors and windows). Nothing is written yet.
+            coordinator.Plan(new ImportPlanContext(
+                drawing, session, new ExistingElementMatcher(RevitExistingElementReader.Read(doc)),
+                settingsForm.IncludedCategoryKeys, settingsForm.SkipExisting, options));
+
+            // Then write, inside a group that can still be undone: the summary shows the real
+            // result, and Back undoes it all and opens the settings again on the page last open.
+            using var group = new TransactionGroup(doc, $"{ProductInfo.Name} Import");
+            group.Start();
+            if (!TryWrite(context, coordinator, out IReadOnlyList<ImportModuleResult> results, out IReadOnlyList<RevitWarningGroup> revitWarnings, ref message))
+            {
+                group.RollBack();
+                settingsForm.Dispose();
+                return Result.Failed;
+            }
+
+            uiDocument.RefreshActiveView();
+            bool back = ShowSummary(path, link, drawing.Analysis, Rules(settings), results, coordinator.Skipped, revitWarnings, offerBack: true)
+                        == System.Windows.Forms.DialogResult.Retry;
+            if (back)
+            {
+                group.RollBack();
+                baseLevelName = settingsForm.Levels.SelectedBaseLevelName;
+                startPage = settingsForm.LastPage;
+                settingsForm.Dispose();
+                coordinator = new ImportCoordinator(ImportModuleCatalog.Create(context));
+                continue;
+            }
+
+            group.Assimilate();
+            settingsForm.Dispose();
+            bool anySuccess = results.Any(r => r.Created > 0);
+            return anySuccess || coordinator.Skipped.Count > 0 ? Result.Succeeded : Result.Failed;
         }
+    }
 
-        using var dialog = settingsForm;
-
-        // The link on screen and the elements must have the same size: its Import Units must be
-        // the unit the drawing is read in.
-        if (link is not null && LinkedDrawingUnits.Mismatch(link.ImportUnits, drawing.Analysis.Units) is string mismatch)
-        {
-            TaskDialog.Show(ProductInfo.Name, mismatch);
-            return Result.Cancelled;
-        }
-
-        var session = new ImportSessionOptions(
-            baseLevelName: settingsForm.Levels.SelectedBaseLevelName,
-            defaultHeightMm: settingsForm.Levels.UnconnectedHeightMm,
-            defaultColumnTypeKey: RectangularColumnFamily,
-            columnsAreStructural: false,
-            topLevelName: settingsForm.Levels.SelectedTopLevelName);
-
-        ImportBag options = ImportModuleCatalog.CreateModuleOptions(settings);
-        options.Set(new WallImportOptions(settingsForm.Levels.SlabAboveMm ?? 0));
-
-        // Compute first: every module builds its requests and sets aside what is already in the
-        // model (existing walls also host the new doors and windows). Nothing is written yet.
-        coordinator.Plan(new ImportPlanContext(
-            drawing, session, new ExistingElementMatcher(RevitExistingElementReader.Read(doc)),
-            settingsForm.IncludedCategoryKeys, settingsForm.SkipExisting, options));
-
-        IReadOnlyList<ImportModuleResult> results = Array.Empty<ImportModuleResult>();
-        IReadOnlyList<RevitWarningGroup> revitWarnings = Array.Empty<RevitWarningGroup>();
-
-        // Then write: all elements in one batch transaction (one regeneration and redraw, one undo
-        // step), rolled back when nothing could be created.
+    /// <summary>
+    /// Writes the plan: all elements in one batch transaction (one regeneration and redraw), rolled
+    /// back when nothing could be created. Sets <paramref name="message"/> when Revit fails.
+    /// </summary>
+    private static bool TryWrite(
+        RevitApiDocumentContext context, ImportCoordinator coordinator,
+        out IReadOnlyList<ImportModuleResult> results, out IReadOnlyList<RevitWarningGroup> revitWarnings, ref string message)
+    {
+        results = Array.Empty<ImportModuleResult>();
+        revitWarnings = Array.Empty<RevitWarningGroup>();
         try
         {
             using RevitImportBatch batch = context.BeginBatch($"{ProductInfo.Name} Import");
@@ -169,7 +208,7 @@ public sealed class ImportDrawingCommand : IExternalCommand
                 if (!committed.Committed)
                 {
                     message = "Revit could not commit the import; nothing was created.";
-                    return Result.Failed;
+                    return false;
                 }
 
                 revitWarnings = committed.Warnings;
@@ -179,43 +218,41 @@ public sealed class ImportDrawingCommand : IExternalCommand
             }
 
             // Disposing an uncommitted batch rolls everything back.
+            return true;
         }
         catch (Exception ex)
         {
             message = $"Import transaction failed: {ex.Message}";
-            return Result.Failed;
+            return false;
         }
-
-        ShowSummary(path, link, drawing.Analysis, Rules(settings), results, coordinator.Skipped, revitWarnings);
-        bool anySuccess = results.Any(r => r.Created > 0);
-        return anySuccess || coordinator.Skipped.Count > 0 ? Result.Succeeded : Result.Failed;
     }
 
     /// <summary>
-    /// Asks where the drawing comes from. A linked drawing selected before the command is used as
-    /// it is; with linked drawings in the project the source dialog lets the user choose one or a
-    /// file on disk; without links the file dialog opens. <c>null</c> when cancelled.
+    /// The drawing the settings open with; the user can switch to another one in their drawing bar.
+    /// A linked drawing selected before the command; else the link on the level of the active view,
+    /// else the first link; without links the file dialog opens. <c>null</c> when cancelled.
     /// </summary>
-    private static (string Path, PlanTransform Placement, LinkedDrawing? Link)? PickSource(UIDocument uiDocument)
+    /// <param name="uiDocument">Active document, with the selection and the active view.</param>
+    /// <param name="links">The linked drawings of the project that can be imported.</param>
+    private static ImportSource? PickSource(UIDocument uiDocument, IReadOnlyList<ImportSource> links)
     {
-        IReadOnlyList<LinkedDrawing> links = RevitLinkedDrawingReader.Read(uiDocument.Document);
         ICollection<ElementId> selection = uiDocument.Selection.GetElementIds();
         long? selectedId = selection.Count == 1 ? selection.First().Value : null;
-        LinkedDrawing? chosen = links.FirstOrDefault(l => l.InstanceId == selectedId && l.CanImport);
+        if (links.FirstOrDefault(l => l.Link!.InstanceId == selectedId) is ImportSource selected)
+            return selected;
 
-        if (chosen is null && links.Count > 0)
-        {
-            using var form = new ImportSourceForm(links, selectedId);
-            if (form.ShowDialog() != System.Windows.Forms.DialogResult.OK)
-                return null;
-            chosen = form.SelectedLink;
-        }
+        // A selected link that cannot be imported says why; the settings open on another drawing.
+        if (selectedId is long id &&
+            RevitLinkedDrawingReader.Read(uiDocument.Document).FirstOrDefault(l => l.InstanceId == id && !l.CanImport) is LinkedDrawing broken)
+            TaskDialog.Show(ProductInfo.Name, $"{broken.Name} cannot be imported.\n\n{broken.Problem}");
 
-        if (chosen is not null)
-            return (chosen.Path!, chosen.Placement!, chosen);
+        string? viewLevel = uiDocument.ActiveView?.GenLevel?.Name;
+        ImportSource? link = links.FirstOrDefault(l => l.Link!.LevelName == viewLevel) ?? links.FirstOrDefault();
+        if (link is not null)
+            return link;
 
         string? path = PickDrawing();
-        return path is null ? null : (path, PlanTransform.Identity, null);
+        return path is null ? null : ImportSource.FromFile(path);
     }
 
     /// <summary>Runs the pipeline analysis with the current opening defaults; sets <paramref name="message"/> on failure.</summary>
@@ -281,16 +318,18 @@ public sealed class ImportDrawingCommand : IExternalCommand
     /// Shows the import summary: what each module created, elements already in the model, Revit's
     /// overlap warnings, skipped ambiguous wall faces, failures and notes per module, the sections
     /// of the modules (for example opening marker warnings) and the other Revit warnings. Warnings
-    /// and errors are shown in red (<see cref="ImportSummaryForm"/>).
+    /// and errors are shown in red (<see cref="ImportSummaryForm"/>). With <c>offerBack</c> the import
+    /// can still be undone: the summary offers Back (returns Retry) and Keep.
     /// </summary>
-    private static void ShowSummary(
+    private static System.Windows.Forms.DialogResult ShowSummary(
         string path,
         LinkedDrawing? link,
         CenterLinePipeline.Result pipe,
         LayerRules rules,
         IReadOnlyList<ImportModuleResult> results,
         IReadOnlyDictionary<ImportCategory, int> skipped,
-        IReadOnlyList<RevitWarningGroup> revitWarnings)
+        IReadOnlyList<RevitWarningGroup> revitWarnings,
+        bool offerBack = false)
     {
         var text = new SummaryText();
         text.Add($"{System.IO.Path.GetExtension(path).TrimStart('.').ToUpperInvariant()}: {System.IO.Path.GetFileName(path)}");
@@ -380,8 +419,8 @@ public sealed class ImportDrawingCommand : IExternalCommand
         string heading = overlaps
             ? "Import finished: elements overlap existing elements"
             : allOk ? "Import finished" : "Import finished with issues";
-        using var form = new ImportSummaryForm(heading, text);
-        form.ShowDialog();
+        using var form = new ImportSummaryForm(heading, text, offerBack);
+        return form.ShowDialog();
     }
 
     /// <summary>Adds a titled section of Revit warnings, in red: text, how often, and how many elements.</summary>

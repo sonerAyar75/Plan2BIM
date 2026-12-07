@@ -30,6 +30,15 @@ public sealed class LayerMapRule
     /// <summary>Plan2BIM layer the matching layers are read as, for example <c>WALL-{n}</c>.</summary>
     public string Target { get; }
 
+    /// <summary>
+    /// The target of a layer the user chose not to read (<c>-</c>): its entities are left out, and
+    /// the layer is not reported as one to map.
+    /// </summary>
+    public const string NotReadTarget = "-";
+
+    /// <summary>Whether the matching layers are deliberately not read.</summary>
+    public bool IsNotRead => Target == NotReadTarget;
+
     /// <summary>Creates a rule, or says why it is not valid.</summary>
     /// <param name="pattern">Layer name pattern.</param>
     /// <param name="target">Plan2BIM layer.</param>

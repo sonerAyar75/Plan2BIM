@@ -37,6 +37,9 @@ public sealed class ImportCoordinator
     /// <summary>Number of elements the modules will try to create, after <see cref="Plan"/>.</summary>
     public int PlannedCount { get; private set; }
 
+    /// <summary>Elements the modules will try to create, per category, after <see cref="Plan"/>.</summary>
+    public IReadOnlyDictionary<ImportCategory, int> Planned { get; private set; } = new Dictionary<ImportCategory, int>();
+
     /// <summary>Lets every module plan its requests.</summary>
     /// <param name="context">Plan context.</param>
     /// <exception cref="ArgumentNullException"><paramref name="context"/> is <c>null</c>.</exception>
@@ -45,6 +48,7 @@ public sealed class ImportCoordinator
         ArgumentNullException.ThrowIfNull(context);
 
         var skipped = new Dictionary<ImportCategory, int>();
+        var byCategory = new Dictionary<ImportCategory, int>();
         int planned = 0;
         foreach (IImportModule module in _modules)
         {
@@ -52,9 +56,12 @@ public sealed class ImportCoordinator
             planned += plan.ToCreate;
             foreach (KeyValuePair<ImportCategory, int> s in plan.Skipped.Where(s => s.Value > 0))
                 skipped[s.Key] = skipped.GetValueOrDefault(s.Key) + s.Value;
+            foreach (KeyValuePair<ImportCategory, int> c in plan.ToCreateByCategory.Where(c => c.Value > 0))
+                byCategory[c.Key] = byCategory.GetValueOrDefault(c.Key) + c.Value;
         }
 
         Skipped = skipped;
+        Planned = byCategory;
         PlannedCount = planned;
     }
 

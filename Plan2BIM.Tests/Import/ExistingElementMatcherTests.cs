@@ -59,6 +59,38 @@ public sealed class ExistingElementMatcherTests
         Assert.Null(matcher.FindWall(Wall(x1, x2, thickness, level)));
     }
 
+    /// <summary>A half circle of radius 2000 around (2000, 0), from (0, 0) to (4000, 0), as a wall request.</summary>
+    private static WallCreationRequest ArcWall(double midY = 2000, bool reversed = false)
+    {
+        var start = new Vector2(reversed ? 4000 : 0, 0);
+        var end = new Vector2(reversed ? 0 : 4000, 0);
+        return new WallCreationRequest("W001", start, end, 200, levelName: "Level 1") { ArcMidMm = new Vector2(2000, midY) };
+    }
+
+    [Fact]
+    public void FindWall_SameCurvedWall_ReturnsItsIdInEitherDirection()
+    {
+        var matcher = Matcher(walls: new[]
+        {
+            new ExistingWall("11", "Level 1", new Vector2(0, 0), new Vector2(4000, 0), 200),
+            new ExistingWall("12", "Level 1", new Vector2(0, 2), new Vector2(4000, 0), 200, new Vector2(2000, 2003))
+        });
+
+        Assert.Equal("12", matcher.FindWall(ArcWall()));
+        Assert.Equal("12", matcher.FindWall(ArcWall(reversed: true)));
+    }
+
+    [Fact]
+    public void FindWall_CurvedAndStraightWallsDoNotMatchEachOther()
+    {
+        var straight = Matcher(walls: new[] { new ExistingWall("11", "Level 1", new Vector2(0, 0), new Vector2(4000, 0), 200) });
+        var curved = Matcher(walls: new[] { new ExistingWall("12", "Level 1", new Vector2(0, 0), new Vector2(4000, 0), 200, new Vector2(2000, 2000)) });
+
+        Assert.Null(straight.FindWall(ArcWall()));
+        Assert.Null(curved.FindWall(Wall(0, 4000)));
+        Assert.Null(curved.FindWall(ArcWall(midY: -2000)));   // bulging the other way
+    }
+
     [Fact]
     public void FindColumn_SameLocationAndLevel()
     {

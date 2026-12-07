@@ -10,30 +10,14 @@ namespace Plan2BIM.Addin.Settings;
 /// <c>Unconnected</c>), the unconnected height and the slab above, under which walls bound to the
 /// top level end. Shared by every module.
 /// </summary>
-internal sealed class LevelSettingsSection : IImportSettingsSection
+internal sealed class LevelSettingsSection : IImportSettingsSection, IChecklistItem
 {
     private readonly ComboBox _baseLevels = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 390 };
     private readonly ComboBox _topLevels = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 390 };
 
-    private readonly NumericUpDown _unconnectedHeight = new()
-    {
-        Minimum = 1,
-        Maximum = 100000,
-        Increment = 50,
-        Value = 3000,
-        DecimalPlaces = 0,
-        ThousandsSeparator = true,
-        Width = 120
-    };
+    private readonly LengthBox _unconnectedHeight = new(1, 100000, 3000);
 
-    private readonly NumericUpDown _slabAbove = new()
-    {
-        Minimum = 0,
-        Maximum = 200,
-        Increment = 1,
-        DecimalPlaces = 1,
-        Width = 120
-    };
+    private readonly LengthBox _slabAbove = new(0, 2000, 0);
 
     private readonly Label _slabSource = new()
     {
@@ -61,7 +45,7 @@ internal sealed class LevelSettingsSection : IImportSettingsSection
     /// Thickness of the slab of the top level in millimetres: walls bound to the top level end
     /// under it. <c>null</c> when the top constraint is Unconnected.
     /// </summary>
-    public double? SlabAboveMm => SelectedTopLevelName is null ? null : (double)_slabAbove.Value * 10.0;
+    public double? SlabAboveMm => SelectedTopLevelName is null ? null : _slabAbove.ValueMm;
 
     /// <summary>Selected base level name.</summary>
     public string? SelectedBaseLevelName => (_baseLevels.SelectedItem as LevelItem)?.Name;
@@ -70,7 +54,7 @@ internal sealed class LevelSettingsSection : IImportSettingsSection
     public string? SelectedTopLevelName => (_topLevels.SelectedItem as LevelItem)?.Name;
 
     /// <summary>Unconnected height in millimetres (used when no top level is selected).</summary>
-    public double UnconnectedHeightMm => (double)_unconnectedHeight.Value;
+    public double UnconnectedHeightMm => _unconnectedHeight.ValueMm;
 
     /// <inheritdoc />
     public ImportSettingsPage Page => ImportSettingsPage.General;
@@ -104,13 +88,16 @@ internal sealed class LevelSettingsSection : IImportSettingsSection
         layout.Controls.Add(_baseLevels, 1, 0);
         layout.Controls.Add(Caption("Top Constraint:"), 0, 1);
         layout.Controls.Add(_topLevels, 1, 1);
-        layout.Controls.Add(Caption("Unconnected Height (mm):"), 0, 2);
+        layout.Controls.Add(Caption("Unconnected Height:"), 0, 2);
         layout.Controls.Add(_unconnectedHeight, 1, 2);
-        layout.Controls.Add(Caption("Slab above (cm):"), 0, 3);
+        layout.Controls.Add(Caption("Slab above:"), 0, 3);
         layout.Controls.Add(slabRow, 1, 3);
         group.Controls.Add(layout);
 
         _document = context.Document;
+        Units units = context.Document.GetUnits();
+        _unconnectedHeight.UseUnits(units);
+        _slabAbove.UseUnits(units);
         PopulateLevels(context.Document);
 
         _baseLevels.SelectedIndexChanged += (_, _) =>
@@ -148,6 +135,22 @@ internal sealed class LevelSettingsSection : IImportSettingsSection
     {
     }
 
+    /// <inheritdoc />
+    public string ChecklistTitle => "Levels";
+
+    /// <inheritdoc />
+    public int ChecklistOrder => 30;
+
+    /// <inheritdoc />
+    public ChecklistStatus Check(ImportSettingsContext context)
+    {
+        if (SelectedBaseLevelName is not string baseLevel)
+            return ChecklistStatus.Blocking("The project has no level. Create a level first.");
+        return SelectedTopLevelName is string top
+            ? ChecklistStatus.Ready($"{baseLevel} to {top}")
+            : ChecklistStatus.Ready($"{baseLevel}, unconnected height {LengthBox.Format(_document?.GetUnits(), UnconnectedHeightMm)}");
+    }
+
     /// <summary>A label of the level table.</summary>
     private static Label Caption(string text) =>
         new() { Text = text, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 7, 10, 3) };
@@ -169,7 +172,7 @@ internal sealed class LevelSettingsSection : IImportSettingsSection
 
         double? fromModel = _document is null ? null : RevitFloorDepth.DeepestBelowLevelMm(_document, top);
         double slabMm = fromModel ?? _drawingSlabMm ?? 0;
-        _slabAbove.Value = Math.Min(_slabAbove.Maximum, Math.Max(_slabAbove.Minimum, (decimal)(slabMm / 10.0)));
+        _slabAbove.ValueMm = slabMm;
         _slabSource.Text = fromModel is not null
             ? $"from the floors of {top}; walls are attached to them"
             : _drawingSlabMm is not null ? "from the slabs of this drawing" : "no slab in the model or the drawing";

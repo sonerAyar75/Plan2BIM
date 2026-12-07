@@ -93,6 +93,21 @@ public sealed class ImportCoordinatorTests
     }
 
     [Fact]
+    public void Plan_CountsWhatWillBeCreatedPerCategory()
+    {
+        (ImportCoordinator coordinator, InMemoryBuildingModel model) = Coordinator();
+
+        coordinator.Plan(Context(AllCategories));
+        int planned = coordinator.PlannedCount;
+        coordinator.Create(() => { });
+
+        Assert.Equal(model.Walls.Count, coordinator.Planned[ImportCategories.Walls]);
+        Assert.Equal(model.Columns.Count, coordinator.Planned.GetValueOrDefault(ImportCategories.Columns));
+        Assert.Equal(3, coordinator.Planned[ImportCategories.Doors]);
+        Assert.Equal(planned, coordinator.Planned.Values.Sum());
+    }
+
+    [Fact]
     public void Create_DoorsOnly_AreHostedInTheWallsAlreadyInTheModel()
     {
         // First import: walls and columns. Second import into the same model: doors only.

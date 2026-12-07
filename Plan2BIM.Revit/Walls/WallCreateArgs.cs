@@ -51,6 +51,12 @@ public sealed class WallCreateArgs
     /// <summary>A point half way along the centre line arc of a curved wall (feet); <c>null</c> for a straight wall.</summary>
     public (double X, double Y)? ArcMidFeet { get; init; }
 
+    /// <summary>Whether Revit must not join the wall at its start.</summary>
+    public bool UnjoinedStart { get; init; }
+
+    /// <summary>Whether Revit must not join the wall at its end.</summary>
+    public bool UnjoinedEnd { get; init; }
+
     /// <summary>Creates the arguments.</summary>
     /// <param name="requestId">Identifier of the originating request.</param>
     /// <param name="startXFeet">Start X in feet.</param>
