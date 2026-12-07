@@ -299,7 +299,7 @@ all on that layer whatever their material, and each takes the finish of the labe
 | Area | A zone is its outline less the labelled zones directly inside it (an unlabelled zone in between is skipped) |
 | Finish | The zone's labels, the first text names it; none is a warning, different finishes an error, and the zone keeps the finish around it |
 | Checks | Zones become finishes (`FloorFinishModel.ZoneName`, ids `Z001`, ...) checked like drawn ones: build-up, level marks, slab, walls; a zone overlapping a drawn finish is an error |
-| Room | The room's finish is laid around its outermost zones (`FloorImportModule.CutZones`); the room itself is not divided |
+| Room | The room's finish is laid around its outermost zones (`FloorOutlineCuts.CutZones`); the room itself is not divided |
 
 Why one zone layer and labels: the outlines stay on one tidy layer, the material is changed by
 moving a text to another finish layer, and the rule is the one of the rooms (outline + label).
@@ -406,6 +406,11 @@ finishes*. Every slab and finish that passed the checks becomes a `FloorCreation
 | Type made from | the slab type of the settings, or the default floor type | the type of its code in the finish type map, the row `*`, or the default floor type |
 | Type name | `Slab 150 mm (Generic 300mm)` | `CARPET 20 mm + screed 50 mm (Carpet)` |
 
+The module itself plans the drawn floors and runs the steps of `Create` in order; each kind of
+floor worked out while creating has a creator of its own (`RoomFinishCreator`, `FloorZoneCreator`,
+`RaisedFloorCreator`, `FloorSlopeCreator`, `FloorRampCreator`, `ThresholdCreator`), which share
+what `Plan` prepared (`RoomFinishWork`) and leave out the floors already in the model.
+
 `RevitFloorTypeResolver` uses a type of that name when the project has one (so materials changed
 by hand are kept), otherwise it duplicates the template and replaces its layers: a slab takes the
 structural material of the template; a finish takes the material of its top layer for the finish
@@ -457,6 +462,7 @@ with their DXF locations.
 | Rooms | `RoomOutline`, `RoomFinishMatcher`, `RoomFinishMatch`, `RoomFinishAssignment`, `IRoomHost`, `RoomPlacement`, `RoomDescription`, `InMemoryRoomHost`, `RevitRoomHost`, `StoreyRoomNumbering` (new rooms numbered 101, 102, ... by storey) |
 | Requests | `FloorCreationRequest`, `FloorCreationRequestFactory`, `FloorTypeProperties`, `FloorTypeLayer`, `FloorTypeLayerRole`, `FloorCreationValidator`, `FloorCreationResult`, `IFloorCreator`, `InMemoryFloorCreator` |
 | Module and options | `FloorImportModule`, `FloorImportOptions`, `FloorImportSettings`, `FloorFinishTypeMap`, `ExistingFloor` |
+| Creating (internal) | `RoomFinishCreator`, `FloorZoneCreator`, `RaisedFloorCreator`, `FloorSlopeCreator`, `FloorRampCreator`, `ThresholdCreator` (on `FloorPartCreator`), `RoomFinishWork`, `FloorOutlineCuts`, `FloorReportSections` |
 | Revit | `FloorCreateArgsMapper`, `FloorCreateArgs`, `FloorCurveArgs`, `FloorTypeNaming`, `RevitFloorTypeResolver`, `RevitFloorWriter`, `RevitFloorCreator` |
 | Add-in | `FloorSettingsSection` |
 

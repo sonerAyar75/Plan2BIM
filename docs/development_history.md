@@ -55,6 +55,7 @@ Plan2BIM builds the Revit model from it.
 | 35 | Every drawing was taken to be in millimetres | The unit measured from the wall layers, declared or chosen; the drawing scaled to millimetres | `DrawingUnitResolver`, `DrawingUnitResolution`, `UnitSettingsSection` |
 | 36 | Problems were found only after the import; settings and defaults were mixed | Live checks with an error list, a real import that can be undone with Back, default settings stored on the computer | `ProblemList`, `ChecklistStatus`, `UserDefaults`, `ImportSettings.LoadDefaults` |
 | 37 | Comments and guides lagged behind the code; diagrams were plain text | Comments and guides reviewed and brought up to date; Graphviz graphs in the reference and in the guides | `Doxyfile`, `docs/*.md` |
+| 38 | `FloorImportModule` had grown to a thousand lines doing every kind of floor | One creator class per kind of floor worked out while creating; the module plans and runs the steps | `RoomFinishCreator`, `FloorZoneCreator`, `RaisedFloorCreator`, `FloorSlopeCreator`, `FloorRampCreator`, `ThresholdCreator`, `FloorPartCreator` |
 
 ## Classes by need (short)
 
@@ -999,6 +1000,28 @@ guide should match the code, in professional English, and the diagrams should be
   of its own (27 to 35) with its requirement and decision, and Stage 34 shows the inverted
   dependencies of the drawing sources as a before-and-after graph.
 - The build and Doxygen run without warnings.
+
+## Stage 38 - Floor import split into creators
+
+**Requirement.** `FloorImportModule` had grown, stage by stage, to about a thousand lines: the
+plan, and the creation of room finishes, zones, raised floors, sloped areas, ramps, thresholds and
+the level report in one class. It should be easier to read and to change one kind of floor
+without touching the others, with no change in what the import does.
+
+**Decision.**
+
+- `FloorImportModule` keeps its public members and does what a module does: counts, plans the
+  drawn floors and runs the steps of `Create` in order.
+- Each kind of floor worked out while creating has an internal creator of its own:
+  `RoomFinishCreator` (room labels, the slab steps in rooms and their levels), `FloorZoneCreator`,
+  `RaisedFloorCreator`, `FloorSlopeCreator`, `FloorRampCreator` and `ThresholdCreator`. Their
+  base, `FloorPartCreator`, leaves out the floors already in the model and finds the room around
+  an outline, which every creator had repeated.
+- What `Plan` prepares for them is `RoomFinishWork`, now a type of its own with the room level
+  marks and the level format. The outline cuts (`FloorOutlineCuts`) and the summary sections
+  (`FloorReportSections`, with the level report) are static helpers.
+- The code was moved, not rewritten: all tests pass unchanged, and the build and Doxygen run
+  without warnings.
 
 ---
 
