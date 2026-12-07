@@ -52,8 +52,8 @@ Further behaviour:
 ## Silent installation
 
 ```bat
-Plan2BIM-2.1.0-Revit2025-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER
-Plan2BIM-2.1.0-Revit2025-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /ALLUSERS
+Plan2BIM-3.0.0-Revit2025-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER
+Plan2BIM-3.0.0-Revit2025-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /ALLUSERS
 ```
 
 With `/SUPPRESSMSGBOXES` the questions above take their default answer: continue without Revit,
