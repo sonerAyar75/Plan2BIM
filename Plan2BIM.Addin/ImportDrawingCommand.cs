@@ -15,17 +15,20 @@ using Plan2BIM.Revit.Links;
 namespace Plan2BIM.Addin;
 
 /// <summary>
-/// Ribbon command "Import DXF/DWG": imports walls, columns, doors, windows and openings from a DXF or DWG drawing
-/// into the active project.
+/// Ribbon command "Import DXF/DWG": imports walls, columns, doors, windows, openings and floors from
+/// a DXF or DWG drawing into the active project.
 /// </summary>
 /// <remarks>
 /// Flow: drawing (a selected link, the link of the active view's level, the first link, or a
-/// file; another can be chosen in the drawing bar of the settings) → pipeline analysis (no files are written) → settings dialog (the
-/// categories of the modules of <see cref="ImportModuleCatalog"/>, levels, height, column options,
-/// and the door/window codes found in the drawing mapped to Revit types) → <see cref="ImportCoordinator"/>
-/// plans every module (requests, elements already in the model) → creation in module order →
-/// summary dialog. All elements are written in one batch transaction (<see cref="RevitImportBatch"/>):
-/// one sub-transaction per element, one commit, one undo step; rolled back when nothing was created.
+/// file; another can be chosen in the drawing bar of the settings) → pipeline analysis (no files are
+/// written) → settings dialog, starting from the default settings (the categories of the modules of
+/// <see cref="ImportModuleCatalog"/>, levels, height, column options, and the door/window codes
+/// found in the drawing mapped to Revit types) → <see cref="ImportCoordinator"/> plans every module
+/// (requests, elements already in the model) → creation in module order → summary dialog. All
+/// elements are written in one batch transaction (<see cref="RevitImportBatch"/>): one
+/// sub-transaction per element, one commit, one undo step; rolled back when nothing was created.
+/// The batch runs in a transaction group: in the summary, Keep assimilates it, Back rolls it back
+/// and opens the settings again.
 /// </remarks>
 [Transaction(TransactionMode.Manual)]
 public sealed class ImportDrawingCommand : IExternalCommand

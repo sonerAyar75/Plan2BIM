@@ -12,7 +12,8 @@ namespace Plan2BIM.Addin.Settings;
 /// saved map that are not in the drawing (for example <c>*</c>) follow. The Revit type is picked by
 /// right-clicking (or double-clicking) the cell, which lists the types loaded in the project; the
 /// map can also be loaded from and saved to a file (<see cref="OpeningTypeMapFile"/>). The default door
-/// and window types (the <c>*</c> rows) are chosen in two lists under the table.
+/// and window types (the <c>*</c> rows) are chosen in two lists under the table. In the default
+/// settings the table is left out: the group shows the standard type file and the default types.
 /// </summary>
 internal sealed class OpeningTypeMapEditor
 {

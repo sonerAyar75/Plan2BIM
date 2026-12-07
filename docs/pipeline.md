@@ -1,7 +1,7 @@
 # Centerline pipeline {#pipeline}
 
 `Plan2BIM.Core.Pipeline.CenterLinePipeline` turns the wall lines of a drawing (DXF or DWG) into
-centerlines and closed wall footprints, and reads the columns. `Analyze(path)` returns the
+centre lines and closed wall footprints, and reads the columns. `Analyze(path)` returns the
 result without writing anything; `AnalyzeDrawing(path, placement)` keeps the drawing with it.
 
 ## Input conventions
@@ -28,6 +28,19 @@ wall models and the column reader. Doors, windows and openings are recognised by
 with its analysis, which is the input of the import modules (see @ref import_modules).
 
 ## Stages
+
+\dot
+digraph stages {
+  rankdir=LR;
+  node [shape=box, style="rounded,filled", fillcolor="#f4f6f8", color="#8a96a3", fontname="Helvetica", fontsize=10];
+  edge [color="#5f6b78"];
+  s1 [label="1. Load and\nclassify"]; s2 [label="2. Face\npairing"]; s3 [label="3. Wall\nmodels"];
+  s4 [label="4. Open-side\nbridging"]; s5 [label="5. Junctions"]; s6 [label="6. Collinear\nmerge"];
+  s7 [label="7. Footprints", fillcolor="#e6f4ea"]; s8 [label="8. Columns", fillcolor="#e6f4ea"];
+  s1 -> s2 -> s3 -> s4 -> s5 -> s6 -> s7;
+  s1 -> s8;
+}
+\enddot
 
 ### 1. Load and classify
 
@@ -67,13 +80,13 @@ rejected and reported as *ambiguities* instead of guessing.
 ### 3. Wall models
 
 `WallModelManager.CreateFromFacePair` trims both faces to their overlapping stretch
-(`SegmentOverlapGeometry`) and places the centerline midway between them.
+(`SegmentOverlapGeometry`) and places the centre line midway between them.
 
 ### 4. Open-side bridging
 
-Pairing only yields centerlines where both faces overlap, so a wall with a niche, door frame or
-column pocket on one side gets a broken centerline. `OpenSideCenterLineBridger` groups collinear
-centerlines of the same layer and thickness and closes a gap when at least one *original* face
+Pairing only yields centre lines where both faces overlap, so a wall with a niche, door frame or
+column pocket on one side gets a broken centre line. `OpenSideCenterLineBridger` groups collinear
+centre lines of the same layer and thickness and closes a gap when at least one *original* face
 runs continuously across it, or when the gap lies inside an opening marker (door, window or
 opening block). Wall ends inside a marker are extended to its far edge. If both faces are
 interrupted and no marker covers the gap, the gap is kept and reported as an *unmarked gap*
@@ -83,7 +96,7 @@ attached to their host walls (`OpeningInterpreter`).
 
 ### 5. Junctions
 
-`WallCenterLineJunctionProcessor` extends centerline ends to the intersections of their
+`WallCenterLineJunctionProcessor` extends centre line ends to the intersections of their
 supporting lines:
 
 - intersection outside both segments → **L junction**, both ends extended;
@@ -107,7 +120,7 @@ angle gets sharper.
 
 ### 7. Footprints
 
-`WallFootprintBuilder` offsets every centerline by ±T/2 into a closed rectangle (`WallSolid2D`).
+`WallFootprintBuilder` offsets every centre line by ±T/2 into a closed rectangle (`WallSolid2D`).
 These footprints are what the Revit add-in turns into walls.
 
 ### 8. Columns
@@ -137,8 +150,8 @@ Openings are matched to straight walls only for now.
 
 ## Thickness assignment
 
-After bridging, every centerline gets the thickness of the closest overlapping parallel wall
-centerline (within 1 mm, ties prefer the thicker wall). A centerline that matches no wall gets
+After bridging, every centre line gets the thickness of the closest overlapping parallel wall
+centre line (within 1 mm, ties prefer the thicker wall). A centre line that matches no wall gets
 `CenterLinePipeline.DefaultThicknessMm` (200 mm).
 
 ## Simulation output
@@ -148,6 +161,6 @@ and adds these layers; the console and the desktop app write it after `AnalyzeDr
 
 | Layer | Contents |
 |-------|----------|
-| `WALL-CENTERLINE` | Final centerlines |
+| `WALL-CENTERLINE` | Final centre lines |
 | `WALL-SOLID` | Closed wall footprints |
 | `COLUMN-SIM` | Column sections |

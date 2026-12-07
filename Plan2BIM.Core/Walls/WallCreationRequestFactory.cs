@@ -4,7 +4,7 @@ using Plan2BIM.Core.Import;
 namespace Plan2BIM.Core.Walls;
 
 /// <summary>
-/// Converts pipeline output (centerlines or wall footprints) into <see cref="WallCreationRequest"/>s,
+/// Converts pipeline output (centre lines or wall footprints) into <see cref="WallCreationRequest"/>s,
 /// applying the type and placement policy of an <see cref="ImportSessionOptions"/>.
 /// </summary>
 public sealed class WallCreationRequestFactory
@@ -32,11 +32,11 @@ public sealed class WallCreationRequestFactory
     public ImportSessionOptions Session => _session;
 
     /// <summary>
-    /// Creates one request per non-degenerate centerline. Ids are <c>W001</c>, <c>W002</c>, ... by
+    /// Creates one request per non-degenerate centre line. Ids are <c>W001</c>, <c>W002</c>, ... by
     /// input position, so skipped degenerate lines leave gaps in the numbering.
     /// </summary>
-    /// <param name="centerLines">Wall centerlines in millimetres.</param>
-    /// <param name="thicknessMm">Thickness of each centerline (same order and count).</param>
+    /// <param name="centerLines">Wall centre lines in millimetres.</param>
+    /// <param name="thicknessMm">Thickness of each centre line (same order and count).</param>
     /// <returns>The wall requests.</returns>
     /// <exception cref="ArgumentNullException">An argument is <c>null</c>.</exception>
     /// <exception cref="ArgumentException">The two lists have different lengths.</exception>
@@ -61,7 +61,7 @@ public sealed class WallCreationRequestFactory
     }
 
     /// <summary>
-    /// Creates one request per wall footprint with a non-degenerate centerline.
+    /// Creates one request per wall footprint with a non-degenerate centre line.
     /// Ids follow the input position (<c>W001</c>, <c>W002</c>, ...).
     /// </summary>
     /// <param name="solids">Wall footprints produced by the pipeline.</param>

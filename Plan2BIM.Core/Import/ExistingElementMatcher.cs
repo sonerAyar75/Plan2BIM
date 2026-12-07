@@ -11,7 +11,7 @@ namespace Plan2BIM.Core.Import;
 /// drawing again only creates what is new. Matching is geometric, on the same level:
 /// <list type="bullet">
 /// <item>a wall matches an existing wall of the same thickness whose location line covers the
-/// requested centerline; a curved wall matches an existing curved wall with the same ends and
+/// requested centre line; a curved wall matches an existing curved wall with the same ends and
 /// middle point;</item>
 /// <item>a column matches an existing column at the same plan location;</item>
 /// <item>a door, window or opening matches an element of the same category at the same location;</item>
@@ -49,7 +49,7 @@ public sealed class ExistingElementMatcher
             ?.ElementId;
     }
 
-    /// <summary>A straight wall whose location line covers both ends of the requested centerline.</summary>
+    /// <summary>A straight wall whose location line covers both ends of the requested centre line.</summary>
     private bool CoversLine(ExistingWall wall, WallCreationRequest request) =>
         wall.ArcMidMm is null &&
         DistanceToSegment(request.StartMm, wall.StartMm, wall.EndMm) <= ToleranceMm &&

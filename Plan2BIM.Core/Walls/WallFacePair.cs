@@ -4,7 +4,7 @@ namespace Plan2BIM.Core.Walls;
 
 /// <summary>
 /// Two parallel wall faces on the same layer whose distance equals the wall thickness.
-/// This is the basic input for computing a wall centerline.
+/// This is the basic input for computing a wall centre line.
 /// </summary>
 public sealed class WallFacePair
 {

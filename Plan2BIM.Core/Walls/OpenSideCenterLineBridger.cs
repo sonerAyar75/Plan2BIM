@@ -3,11 +3,11 @@ using Plan2BIM.Core.Geometry;
 namespace Plan2BIM.Core.Walls;
 
 /// <summary>
-/// Closes centerline gaps of walls that are open on one side only.
+/// Closes centre line gaps of walls that are open on one side only.
 /// </summary>
 /// <remarks>
-/// Face pairing only produces centerlines where both faces overlap, so a wall with a niche or a
-/// door frame on one side gets a broken centerline. Collinear centerlines of the same layer and
+/// Face pairing only produces centre lines where both faces overlap, so a wall with a niche or a
+/// door frame on one side gets a broken centre line. Collinear centre lines of the same layer and
 /// thickness are grouped; a gap between two pieces is bridged when at least one original
 /// (untrimmed) face runs continuously across it. When both faces are interrupted the gap is a real
 /// opening and is preserved — unless an opening marker covers it: a marked door, window or opening
@@ -21,9 +21,9 @@ public sealed class OpenSideCenterLineBridger
     /// <paramref name="walls"/> and <paramref name="pairs"/> must be aligned
     /// (same order and count) so each wall's original face geometry is available.
     /// </summary>
-    /// <param name="walls">Wall models; walls without a centerline are ignored.</param>
+    /// <param name="walls">Wall models; walls without a centre line are ignored.</param>
     /// <param name="pairs">Face pair of each wall, in the same order.</param>
-    /// <returns>Bridged centerlines.</returns>
+    /// <returns>Bridged centre lines.</returns>
     /// <exception cref="ArgumentNullException">An argument is <c>null</c>.</exception>
     /// <exception cref="ArgumentException">The two lists have different lengths.</exception>
     public IReadOnlyList<LineSegment2D> Bridge(
@@ -34,11 +34,11 @@ public sealed class OpenSideCenterLineBridger
     /// <summary>
     /// Applies the open-side bridge and also bridges every gap covered by an opening marker.
     /// </summary>
-    /// <param name="walls">Wall models; walls without a centerline are ignored.</param>
+    /// <param name="walls">Wall models; walls without a centre line are ignored.</param>
     /// <param name="pairs">Face pair of each wall, in the same order.</param>
     /// <param name="openingOutlines">Opening marker rectangles: gaps inside them are bridged and wall ends inside them are extended through them.</param>
-    /// <param name="openGaps">Gaps between collinear pieces that were left open (centerline segment across each gap).</param>
-    /// <returns>Bridged centerlines.</returns>
+    /// <param name="openGaps">Gaps between collinear pieces that were left open (centre line segment across each gap).</param>
+    /// <returns>Bridged centre lines.</returns>
     /// <exception cref="ArgumentNullException">An argument is <c>null</c>.</exception>
     /// <exception cref="ArgumentException">The wall and pair lists have different lengths.</exception>
     public IReadOnlyList<LineSegment2D> Bridge(
@@ -76,7 +76,7 @@ public sealed class OpenSideCenterLineBridger
         return result;
     }
 
-    /// <summary>Groups walls that share layer and thickness and whose centerlines are collinear (transitively).</summary>
+    /// <summary>Groups walls that share layer and thickness and whose centre lines are collinear (transitively).</summary>
     private static List<List<WallItem>> BuildCollinearGroups(List<WallItem> items)
     {
         var groups = new List<List<WallItem>>();
@@ -116,7 +116,7 @@ public sealed class OpenSideCenterLineBridger
     }
 
     /// <summary>
-    /// Merges one collinear group: centerline intervals are joined when they touch, when an
+    /// Merges one collinear group: centre line intervals are joined when they touch, when an
     /// original face covers the gap between them, or when an opening marker covers it. Ends lying
     /// inside a marker are extended through it. Gaps left open are added to <paramref name="openGaps"/>.
     /// </summary>
@@ -302,7 +302,7 @@ public sealed class OpenSideCenterLineBridger
     private static double Project(Vector2 point, Vector2 origin, Vector2 unit) =>
         (point.X - origin.X) * unit.X + (point.Y - origin.Y) * unit.Y;
 
-    /// <summary>A wall's layer, thickness, centerline and full (untrimmed) faces.</summary>
+    /// <summary>A wall's layer, thickness, centre line and full (untrimmed) faces.</summary>
     private sealed class WallItem
     {
         public string Layer { get; }

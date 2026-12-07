@@ -31,10 +31,10 @@ public sealed class OpeningCreationRequest
     /// <summary>Request id of the host wall (see <see cref="WallCreationRequestFactory.WallIdForIndex"/>).</summary>
     public string HostWallRequestId { get; }
 
-    /// <summary>Opening centre on the host wall centerline.</summary>
+    /// <summary>Opening centre on the host wall centre line.</summary>
     public Vector2 LocationMm { get; }
 
-    /// <summary>Unit direction of the host wall centerline.</summary>
+    /// <summary>Unit direction of the host wall centre line.</summary>
     public Vector2 WallDirection { get; }
 
     /// <summary>Opening width along the wall.</summary>
@@ -69,7 +69,7 @@ public sealed class OpeningCreationRequest
     /// <param name="typeKey">Revit type key, or <c>null</c>.</param>
     /// <param name="typeCode">Marker type code.</param>
     /// <param name="hostWallRequestId">Host wall request id.</param>
-    /// <param name="locationMm">Centre on the wall centerline.</param>
+    /// <param name="locationMm">Centre on the wall centre line.</param>
     /// <param name="wallDirection">Unit wall direction.</param>
     /// <param name="widthMm">Width.</param>
     /// <param name="heightMm">Height.</param>

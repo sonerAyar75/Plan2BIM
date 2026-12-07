@@ -1,5 +1,5 @@
 // Plan2BIM command line tool.
-// Runs the centerline pipeline on a DXF or DWG file and writes the simulation DXF
+// Runs the centre line pipeline on a DXF or DWG file and writes the simulation DXF
 // (WALL-CENTERLINE, WALL-SOLID and COLUMN-SIM layers). Services come from the
 // dependency injection container (composition root: AddPlan2BIMCore).
 //

@@ -1,7 +1,7 @@
 namespace Plan2BIM.Core.Columns;
 
 /// <summary>
-/// The column choices of the user, kept for the session (circular mode, chosen types, freeform
+/// The column choices of the user, starting from the default settings (circular mode, chosen types, freeform
 /// options). <see cref="ToOptions"/> turns them into the options of <see cref="ColumnImportModule"/>.
 /// </summary>
 public sealed class ColumnImportSettings

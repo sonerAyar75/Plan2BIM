@@ -6,7 +6,7 @@ using System.Windows.Forms;
 namespace Plan2BIM.Addin.Settings;
 
 /// <summary>
-/// The "Import Level" section: base level, top constraint (a level above the base, or
+/// The "Levels" section: base constraint, top constraint (a level above the base, or
 /// <c>Unconnected</c>), the unconnected height and the slab above, under which walls bound to the
 /// top level end. Shared by every module.
 /// </summary>
@@ -35,7 +35,7 @@ internal sealed class LevelSettingsSection : IImportSettingsSection, IChecklistI
     private Document? _document;
 
     /// <summary>Creates the section.</summary>
-    /// <param name="settings">Session settings: the unconnected height starts from them and is stored there; <c>null</c> to keep it only in the dialog.</param>
+    /// <param name="settings">Settings the unconnected height starts from and is stored in; <c>null</c> to keep it only in the dialog.</param>
     /// <param name="drawingSlabMm">Thickest slab of the drawing in millimetres, used as the slab above when the model has none there.</param>
     /// <param name="preferredBaseLevelName">Base level selected first, for example the level of a linked drawing; <c>null</c> for the lowest level.</param>
     public LevelSettingsSection(ImportSettings? settings = null, double? drawingSlabMm = null, string? preferredBaseLevelName = null)

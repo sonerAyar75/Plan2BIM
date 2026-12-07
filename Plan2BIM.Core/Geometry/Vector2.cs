@@ -8,7 +8,7 @@ namespace Plan2BIM.Core.Geometry;
 /// </summary>
 /// <remarks>
 /// It behaves as the vector of the netDxf library the core used before, so results did not change:
-/// equality and <see cref="IsZero"/> allow 1e-12 per component, and normalizing a zero vector
+/// equality and <see cref="IsZero"/> allow 1e-12 per component, and normalising a zero vector
 /// gives <see cref="Zero"/>.
 /// </remarks>
 public partial struct Vector2 : IEquatable<Vector2>

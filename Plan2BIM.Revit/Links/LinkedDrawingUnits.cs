@@ -39,7 +39,7 @@ public static class LinkedDrawingUnits
     /// </summary>
     /// <param name="importUnits">The link type's "Import Units" as Revit shows it (for example "Centimeter"); <c>null</c> when unknown.</param>
     /// <param name="units">The unit the drawing is read in.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="units"/> is <c>null</c>.</exception>
+    /// <exception cref="System.ArgumentNullException"><paramref name="units"/> is <c>null</c>.</exception>
     public static string? Mismatch(string? importUnits, DrawingUnitResolution units)
     {
         ArgumentNullException.ThrowIfNull(units);

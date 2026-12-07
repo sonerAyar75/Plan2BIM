@@ -9,10 +9,10 @@ namespace Plan2BIM.Core.Openings;
 /// guess.
 /// </summary>
 /// <remarks>
-/// A wall is a candidate when one side of the marker rectangle is parallel to the wall centerline
+/// A wall is a candidate when one side of the marker rectangle is parallel to the wall centre line
 /// (within <see cref="ParallelToleranceDegrees"/>), the rectangle centre lies inside the wall strip
-/// (half the thickness plus the tolerance from the centerline) and the rectangle overlaps the
-/// centerline extent. The opening stretch is the rectangle projected onto the centerline.
+/// (half the thickness plus the tolerance from the centre line) and the rectangle overlaps the
+/// centre line extent. The opening stretch is the rectangle projected onto the centre line.
 /// </remarks>
 public sealed class OpeningWallMatcher
 {

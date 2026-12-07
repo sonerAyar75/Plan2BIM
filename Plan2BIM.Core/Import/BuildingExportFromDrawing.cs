@@ -79,7 +79,7 @@ public sealed class BuildingExportFromDrawing
     /// Creates walls from <paramref name="wallSolids"/> and, when a drawing is supplied,
     /// columns read from its column layers.
     /// </summary>
-    /// <param name="wallSolids">Wall footprints produced by the centerline pipeline.</param>
+    /// <param name="wallSolids">Wall footprints produced by the centre line pipeline.</param>
     /// <param name="drawingForColumns">Drawing to read columns from; <c>null</c> skips columns.</param>
     /// <returns>Per-element wall and column results.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="wallSolids"/> is <c>null</c>.</exception>

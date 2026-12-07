@@ -3,7 +3,7 @@
 namespace Plan2BIM.Tests.Geometry;
 
 /// <summary>
-/// Building the overlap parts and the middle centerline from two parallel faces.
+/// Building the overlap parts and the middle centre line from two parallel faces.
 /// </summary>
 public class SegmentOverlapGeometryTests
 {

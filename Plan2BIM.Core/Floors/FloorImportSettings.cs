@@ -1,7 +1,7 @@
 namespace Plan2BIM.Core.Floors;
 
 /// <summary>
-/// The floor choices of the user, kept for the session: the storey build-up and the thinnest
+/// The floor choices of the user, starting from the default settings: the storey build-up and the thinnest
 /// screed (in centimetres, as in the layer names), the slab type and the finish type map.
 /// <see cref="ToOptions"/> turns them into the options of <see cref="FloorImportModule"/>.
 /// </summary>

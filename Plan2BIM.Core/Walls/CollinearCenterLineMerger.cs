@@ -3,7 +3,7 @@ using Plan2BIM.Core.Geometry;
 namespace Plan2BIM.Core.Walls;
 
 /// <summary>
-/// Merges collinear centerline pieces. Pieces whose gap is at most the configured maximum are
+/// Merges collinear centre line pieces. Pieces whose gap is at most the configured maximum are
 /// combined into one segment; larger gaps (real openings) are preserved.
 /// </summary>
 /// <remarks>
@@ -29,7 +29,7 @@ public sealed class CollinearCenterLineMerger
     }
 
     /// <summary>A merged segment and the wall thickness it carries.</summary>
-    /// <param name="Segment">Merged centerline segment.</param>
+    /// <param name="Segment">Merged centre line segment.</param>
     /// <param name="ThicknessMm">Wall thickness in millimetres (0 when unknown).</param>
     public readonly record struct MergedSegment(LineSegment2D Segment, double ThicknessMm);
 
@@ -41,7 +41,7 @@ public sealed class CollinearCenterLineMerger
     /// joins the same group.
     /// </summary>
     /// <param name="centerLines">Centerline pieces; <c>null</c> and degenerate pieces are ignored.</param>
-    /// <returns>The merged centerlines.</returns>
+    /// <returns>The merged centre lines.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="centerLines"/> is <c>null</c>.</exception>
     public IReadOnlyList<LineSegment2D> Merge(
         IEnumerable<LineSegment2D> centerLines)

@@ -4,13 +4,13 @@ using Plan2BIM.Core.Walls;
 namespace Plan2BIM.Tests.Walls;
 
 /// <summary>
-/// WallFootprintBuilder: a closed four-corner rectangle from a ±T/2 perpendicular offset of the centerline.
-/// Horizontal centerline (0,0)→(1000,0), T = 200 → Y = ±100, X = 0 and 1000.
+/// WallFootprintBuilder: a closed four-corner rectangle from a ±T/2 perpendicular offset of the centre line.
+/// Horizontal centre line (0,0)→(1000,0), T = 200 → Y = ±100, X = 0 and 1000.
 /// </summary>
 public sealed class WallFootprintBuilderTests
 {
     /// <summary>
-    /// Horizontal centerline: outline X ∈ {0, 1000}, Y ∈ {±100}; 4 corners.
+    /// Horizontal centre line: outline X ∈ {0, 1000}, Y ∈ {±100}; 4 corners.
     /// </summary>
     [Fact]
     public void Build_HorizontalCenterLine_ReturnsRectangleOfCorrectThickness()
@@ -33,7 +33,7 @@ public sealed class WallFootprintBuilderTests
     }
 
     /// <summary>
-    /// Dikey centerline x=0, y=0→500, T=150 → X∈{±75}.
+    /// Dikey centre line x=0, y=0→500, T=150 → X∈{±75}.
     /// </summary>
     [Fact]
     public void Build_VerticalCenterLine_OffsetsAlongX()
@@ -47,7 +47,7 @@ public sealed class WallFootprintBuilderTests
         Assert.Equal(75, xMax, 6);
     }
 
-    /// <summary>Dejenere centerline → ArgumentException.</summary>
+    /// <summary>Dejenere centre line → ArgumentException.</summary>
     [Fact]
     public void Build_Degenerate_Throws()
     {

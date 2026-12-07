@@ -58,13 +58,13 @@ centimetres, 0.2 in one in metres. The drawing is read in the unit the walls mat
 in the unit the file declares; without either, in millimetres. It is then scaled to millimetres,
 so a plan in centimetres gives walls of the right size.
 
-The **Drawing units** group on the General page of the settings shows what was found: the unit
+The **Drawing Units** group on the General page of the settings shows what was found: the unit
 the walls match and the unit the file declares, in red when they disagree. *Automatic* follows the
 walls; choose a unit there to read the drawing in it instead (the drawing is read again). The
 summary starts with the unit used and where it came from.
 
-Block attributes such as `HEIGHT` and `SILL_HEIGHT` are always millimetres, whatever the drawing's
-unit.
+Block attributes such as `HEIGHT` and `SILL_HEIGHT` are always centimetres, whatever the
+drawing's unit.
 
 ### Walls
 
@@ -209,7 +209,7 @@ steeper than 12 % is not made.
   without a sill starts at the slab.
 - With a **Top Constraint** level, walls end under the slab of the level above, so they do not run
   through it. When that level already has its slab in the model, the walls are attached to it
-  (*Attach Top*); otherwise they end the *Slab above* thickness of the *General* page under the
+  (*Attach Top*); otherwise they end the *Slab Above* thickness of the *General* page under the
   level (by default the thickest slab of the drawing).
 - An outline inside another one on the same layer is a hole (a shaft, a stair). Draw a shaft
   through slab and finish on both layers.
@@ -240,8 +240,8 @@ and the thickness is taken from the wall, so one block serves every width.
 | `HEIGHT` | Opening height | cm | door 210, window 150, opening 210 |
 | `SILL_HEIGHT` | Height of the sill above the level (windows and openings) | cm | window 90, opening 0 |
 
-The default heights can be changed in the import settings. A missing or invalid value is
-replaced by the default and listed as a warning.
+The default heights can be changed for one import or in the default settings (see *Default
+settings* below). A missing or invalid value is replaced by the default and listed as a warning.
 
 **Why `TYPE`?** The code groups the doors and windows of the drawing into types. In Revit each
 type is assigned a family type once (*door type 1 → single flush door, door type 2 → double
@@ -292,35 +292,69 @@ If you switch the circle position with **visibility states** of a dynamic block 
 
 1. **Plan2BIM** tab → **Import DXF/DWG** → choose the DXF or DWG file. The drawing is analysed; nothing
    is written yet.
-2. The settings dialog has one page per kind of element; choose a page on the left (or press
-   **Ctrl+Tab**). Under each page name you see what it will import. Each page lists its categories
-   under **Import**, with the number found in the drawing; untick the ones you do not want.
-   - **General**: **Base Level** and **Top Constraint** (a level, or *Unconnected* with an
-     **Unconnected Height** in mm), the **Slab above** in cm (with a top level: read from the
-     floors of that level, or else from the slabs of the drawing), and whether to **skip elements that already exist in the
-     model** (see *Importing an updated drawing* below);
-   - **Walls and columns**: *Walls* and *Columns*. **Circular columns** can be a round column
-     family (*Automatic* finds or loads one), round solids, square columns, or not imported.
-     **Other columns**: import freeform columns, and whether to build them as column families
+2. The import settings open with your default settings already selected. The dialog has one
+   page per kind of element; choose a page on the left (or press **Ctrl+Tab**). Under each page
+   name you see what it will import. Each page lists its categories under **Import**, with the
+   number found in the drawing; clear the ones you do not want. Lengths are shown in the units of
+   the project.
+   - **General**: **Base Constraint** and **Top Constraint** (a level, or *Unconnected* with an
+     **Unconnected Height**), the **Slab Above** (with a top constraint: read from the floors of
+     that level, or else from the slabs of the drawing), the **Drawing Units**, and whether to
+     **skip elements that already exist in the model** (see *Importing an updated drawing* below);
+   - **Layers**: what each layer without a Plan2BIM name is read as (see *Drawings on your own
+     layer names* below);
+   - **Walls and Columns**: *Walls* and *Columns*. **Circular Columns** can be a round column
+     family (*Automatic* finds or loads one), DirectShape solids, square columns, or not imported.
+     **Other Columns**: import freeform columns, and whether to create them as column families
      bound to the levels;
-   - **Doors, windows and openings**: *Doors*, *Windows* and *Empty openings*; the **Default
-     heights** (cm) used when a block has no height attribute, and the **Door and window types**
-     table, where every code of the drawing gets a Revit type (see below);
-   - **Floors**: *Slabs* and *Floor finishes*; the storey build-up and the thinnest screed (cm),
-     the floor type slab types are made from, and for every finish code of the drawing the floor type
-     its finish type is made from (its materials; the row `*` is used for codes without their own
-     row). Floors are placed on the Base Level; the types (for example *CARPET 20 mm + screed 50 mm
-     (Carpet)*) are created. **Rooms and thresholds**: whether texts give whole rooms their finish
-     (locked until there are walls), and the thresholds under doors with their finish (the room the
-     door opens into, or one code such as `MARBLE`).
+   - **Openings**: *Doors*, *Windows* and *Empty openings*; the **Default Heights** used when a
+     block has no height attribute, and the **Door and Window Types** table, where every code of
+     the drawing gets a Revit type (see below);
+   - **Floors**: *Slabs* and *Floor finishes*; the floor build-up and the minimum screed
+     thickness, the slab type, and for every finish code of the drawing the floor type its finish
+     type is based on (its materials; the `*` row applies to codes without their own row). Floors
+     are placed on the base level; the types (for example *CARPET 20 mm + screed 50 mm (Carpet)*)
+     are created. **Rooms and Thresholds**: whether room finish labels apply to whole rooms
+     (available once there are walls), and the thresholds under doors with their finish (the
+     finish of the room the door opens into, or one code such as `MARBLE`).
 
    The dialog opens just wide enough for its groups, which all end on the same line, and as high
    as its highest page; it can be resized or maximised, and a page scrolls when it does not fit.
-3. Click **Import**. All elements are created in one step; the summary appears at the end. If a
-   choice is missing (for example no column family), the dialog shows the page concerned.
+3. Check the **error list** under the pages. The choices are checked while you make them: a page
+   with a warning is amber in the navigation, a page with an error is red, and the list names
+   each of them; click a line to open its page. An error (for example a layer that is not
+   mapped) must be resolved before the import; a warning says what will be left out (for example
+   doors whose code has no Revit type). The bar at the top shows the drawing: choose another
+   link or file there, or reload the drawing after saving changes to it.
+4. Optionally check **Save as defaults** to use these choices for every new import.
+5. Click **Import**. All elements are created in one step, and the summary shows the result in
+   the model. Click **Keep** to finish, or **Back** to undo the whole import and return to the
+   settings, for example to change a choice and import again.
 
-The choices are remembered until Revit is closed. **Settings** on the ribbon opens the
-same settings without importing.
+### Default settings
+
+**Settings** on the ribbon opens the **Default Settings**: the choices every new import starts
+from. They are stored on this computer (`%APPDATA%\Plan2BIM\UserDefaults.json`) and kept when
+Revit is closed. They include the drawing units, the unconnected height, the categories checked by
+default, *Skip existing*, the user layer map, the column options, the default opening heights,
+the standard door and window types, and the floor options.
+
+Choices that belong to one drawing or one project are made in the import only: the levels, the
+layers of the drawing, and the Revit types of the door, window and finish codes. The Default
+Settings therefore show:
+
+- **General**: the unconnected height, the drawing units, the categories checked by default and
+  *Skip existing*;
+- **Layers**: the **User Layer Map**, a map file read for every import. **Choose File...** selects
+  it, **Save As...** writes its rules to another file, **Clear** removes it. Its rules can be
+  changed in the table; the changes are saved to the file;
+- **Walls and Columns**: the column options and types;
+- **Openings**: the default heights and the **Standard Door and Window Types**: a type map file
+  and the default door and window types;
+- **Floors**: the build-up, the minimum screed, the slab type, and the rooms and thresholds.
+
+**Save** stores the defaults; the next import starts from them. The settings of an import can
+also be stored as defaults with **Save as defaults** in the import dialog.
 
 ### Importing a linked DWG
 
@@ -332,7 +366,7 @@ sits: moved and rotated like the link, on the link's level.
    level and position; choose one, or **A DXF or DWG file on disk** to import a file at the project
    origin as before. If you select the link in the view before clicking **Import DXF/DWG**, it is
    used directly.
-3. The settings dialog opens with the link's level as **Base Level**; continue as above.
+3. The settings dialog opens with the link's level as **Base Constraint**; continue as above.
 
 Plan2BIM reads the linked file itself, not what Revit shows of it, so the file must still be at
 the path of the link (the dialog shows *File not found* otherwise; reload the link from its new
@@ -350,23 +384,28 @@ earlier import are not moved with the link.
 ### Drawings on your own layer names
 
 A drawing prepared on Plan2BIM layer names needs nothing here: the **Layers** page then says
-*Every layer of the drawing is read*. It is a convenience for drawings on other names (an office
+*All layers use Plan2BIM names*. Mapping is a convenience for drawings on other names (an office
 standard, a drawing from someone else) that you do not want to rename in AutoCAD.
 
 The page lists every layer of the drawing that holds elements but has no Plan2BIM name, with
-its number of elements. In **Read as**, choose what the layer is: a Plan2BIM layer from the list
-(`WALL-20`, `COLUMN`, `FLOOR-STRUCTURAL-20`, …) or one you type, for example `alcipan` as
-`WALL-12.5`. Layers left as *(not read)*, such as notes or furniture, are not imported.
+its number of elements. Right-click or double-click its **Read As** cell and choose what the
+layer is: a Plan2BIM layer from the menu (`WALL-20`, `COLUMN`, `FLOOR-STRUCTURAL-20`, …), one you
+enter with **Enter Another...** (for example `alcipan` as `WALL-12.5`), or **Ignore** for layers
+such as notes or furniture that should not be imported. **Ignore Remaining** ignores every layer
+not mapped yet; **Delete** clears a cell.
 
-- A typed name must be one the import reads (`WALL-<cm>`, `COLUMN`, `FLOOR-STRUCTURAL-<cm>`,
+- Every listed layer must be mapped or ignored: an unmapped layer is an error and blocks the
+  import, so no drawing is left out by mistake.
+- An entered name must be one the import reads (`WALL-<cm>`, `COLUMN`, `FLOOR-STRUCTURAL-<cm>`,
   `FLOOR-FINISH-<code>-<cm>`, …); otherwise it turns red and its tooltip says why.
-- The navigation shows the result, for example *2 mapped · 1 not read*.
-- The choices are kept for the Revit session. **Save to file…** writes them to a text file
-  (`Layer;ReadAs` per line) and **Load from file…** reads it back, for another project on the
-  same layer names.
+- The navigation shows the result, for example *2 mapped · 1 ignored*.
+- The choices are kept until Revit is closed. **Save to File...** writes them to a text file
+  (`Layer;ReadAs` per line, `-` for an ignored layer) and **Load from File...** reads it back, for
+  another project on the same layer names. A file chosen as the *User Layer Map* in the Default
+  Settings is read for every import.
 - When a drawing has nothing on Plan2BIM layers, the import says so, lists its layers and still
   opens the settings so you can choose.
-- To fix the drawing instead, change it in AutoCAD, save it and click **Reload link** (**Reload
+- To correct the drawing instead, change it in AutoCAD, save it and click **Reload link** (**Reload
   drawing** for a file on disk): a link is reloaded in Revit, the drawing is read again and the
   settings open again on the Layers page, with your choices kept.
 
@@ -417,16 +456,16 @@ undo step and leaves nothing behind.
 
 ### Door and window types
 
-The *Door and window types* table on the *Doors, windows and openings* page lists every door and
+The *Door and Window Types* table on the *Openings* page lists every door and
 window `TYPE` code found in the drawing, with how many blocks use it and their sizes. For each row:
 
-- **Right-click** (or double-click) the *Revit type* cell and choose a type from the loaded
+- **Right-click** (or double-click) the *Revit Type* cell and choose a type from the loaded
   families. Types that are not loaded in the project are shown in red.
 - Only the codes of the categories chosen for import are listed: windows that are not imported
   need no type.
 - Rows cannot be added; deleting a row only clears its type.
-- *not mapped* (red) means the code has no type: those doors or windows are not created. When
-  you click **Import** with unmapped codes, the dialog asks whether to continue.
+- *not mapped* (red) means the code has no type: those doors or windows are not created. The
+  error list shows this as a warning; the import is still possible.
 - Blocks without a `TYPE` attribute appear as one *(no TYPE)* row per category. Its type is also
   the default for codes without their own type, shown as *(default: …)* in grey.
 - Under the table, **Default door type** and **Default window type** set the type of every code
@@ -438,9 +477,10 @@ window `TYPE` code found in the drawing, with how many blocks use it and their s
 
 ### Saving and loading the type map
 
-**Save to file...** writes the current assignments to a text file, **Load from file...** reads
+**Save to File...** writes the current assignments to a text file, **Load from File...** reads
 them back, so the same assignments can be reused in other projects. The easiest way to make a
-file is to choose the types once in the table and save them.
+file is to choose the types once in the table and save them. A file chosen under **Standard Door
+and Window Types** in the Default Settings is read for every import.
 
 The file format, one assignment per line:
 
@@ -470,7 +510,9 @@ Door;*;M_Single-Flush::0915 x 2134mm
 
 ## 3. The import summary
 
-At the end a summary window shows what was created and what needs attention. Warnings and
+After the import a summary window shows what was created and what needs attention. The
+elements are already in the model, so you can look at them behind the window: **Keep** finishes
+the import, **Back** undoes it completely and returns to the settings. Warnings and
 errors (sections that are not imported, failures, warnings of the modules and of Revit) are in
 **red**; plain information is in black. **Copy** puts the whole report on the clipboard.
 
@@ -478,9 +520,9 @@ errors (sections that are not imported, failures, warnings of the modules and of
 |---------|---------|------------|
 | Walls / Floors / Columns / Openings created | Created count / requested count | |
 | Already in the model, not created again | Elements skipped because they already exist | Nothing; uncheck the option to create them anyway |
-| **Elements overlap existing elements** (title) and *Overlaps* | Revit found walls on top of walls or identical elements in the same place, usually because the drawing was imported twice | Undo (**Ctrl+Z**) removes the whole import in one step |
+| **Elements overlap existing elements** (title) and *Overlaps* | Revit found walls on top of walls or identical elements in the same place, usually because the drawing was imported twice | **Back** removes the whole import; after **Keep**, Undo (**Ctrl+Z**) does |
 | Layers read through the layer map | Layers of the drawing read as Plan2BIM layers, as chosen on the Layers page | Nothing; check that each layer went where you meant |
-| Layers with drawing not read | Layers whose drawing no reader and no rule uses (notes, furniture, or a layer you forgot to map) | Choose what it is read as on the Layers page if it should be imported |
+| Layers with drawing not read | Layers whose drawing no reader and no rule uses (notes, furniture, or a layer ignored on the Layers page) | Map it on the Layers page if it should be imported |
 | Ambiguous face pairs skipped | A wall face could pair with two lines | Clean up the lines around the given coordinates |
 | Walls / Floors / Columns / Openings failed | Elements Revit could not create, with the reason | Check the type, level or geometry named in the message |
 | Column notes, Opening notes | Created, but differently (for example a round solid instead of a family, a family that cannot flip) | Usually nothing |
@@ -488,12 +530,12 @@ errors (sections that are not imported, failures, warnings of the modules and of
 | Opening warnings | Missing attributes, depth mismatch, missing or unclear hinge circle, unmarked gaps in walls | Fix if the default or the orientation is not what you want |
 | Other Revit warnings | Any other warning Revit gave while creating the elements | Read the text |
 
-The whole import is **one undo step**: if the result is not what you expected, press Ctrl+Z
-once, correct the drawing and import again.
+The whole import is **one undo step**: if the result is not what you expected, click **Back**
+in the summary (or press Ctrl+Z once after **Keep**), correct the drawing and import again.
 
 ## 4. Checklist
 
-- Units are millimetres; the plan is in model space.
+- The plan is in model space; its units are found from the walls, or chosen on the General page.
 - Wall faces are `LINE`s on `WALL-<cm>` layers, parallel and exactly the thickness apart.
 - Columns are closed polylines or circles on `COLUMN` layers.
 - Floors are closed polylines or circles on `FLOOR-STRUCTURAL-<cm>` and
@@ -504,4 +546,5 @@ once, correct the drawing and import again.
 - Every door and window block has a `TYPE`; `HEIGHT` and `SILL_HEIGHT` are set where the
   defaults do not apply.
 - In Revit, the levels exist and the door and window families are loaded.
-- Every code has a Revit type in the *Door and window types* table.
+- Every code has a Revit type in the *Door and Window Types* table.
+- The error list of the import settings shows no errors.

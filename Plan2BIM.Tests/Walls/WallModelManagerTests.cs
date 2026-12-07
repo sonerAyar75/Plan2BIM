@@ -5,7 +5,7 @@ using Plan2BIM.Core.Walls;
 namespace Plan2BIM.Tests.Walls;
 
 /// <summary>
-/// Creating WallModels from face pairs and centerlines.
+/// Creating WallModels from face pairs and centre lines.
 /// </summary>
 public class WallModelManagerTests
 {

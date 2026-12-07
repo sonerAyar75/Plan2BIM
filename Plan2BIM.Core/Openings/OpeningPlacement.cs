@@ -4,23 +4,23 @@ namespace Plan2BIM.Core.Openings;
 
 /// <summary>
 /// Where an opening sits on its host wall: the wall footprint it belongs to, the stretch it
-/// occupies along the wall centerline and the wall thickness.
+/// occupies along the wall centre line and the wall thickness.
 /// </summary>
 public sealed class OpeningPlacement
 {
     /// <summary>Index of the host wall in the pipeline's wall footprint list.</summary>
     public int HostWallIndex { get; }
 
-    /// <summary>Opening centre projected onto the wall centerline, in millimetres.</summary>
+    /// <summary>Opening centre projected onto the wall centre line, in millimetres.</summary>
     public Vector2 CenterOnWallMm { get; }
 
-    /// <summary>Unit direction of the wall centerline (start → end).</summary>
+    /// <summary>Unit direction of the wall centre line (start → end).</summary>
     public Vector2 WallDirection { get; }
 
-    /// <summary>Distance of the opening start from the wall centerline start, in millimetres.</summary>
+    /// <summary>Distance of the opening start from the wall centre line start, in millimetres.</summary>
     public double StartOffsetMm { get; }
 
-    /// <summary>Distance of the opening end from the wall centerline start, in millimetres.</summary>
+    /// <summary>Distance of the opening end from the wall centre line start, in millimetres.</summary>
     public double EndOffsetMm { get; }
 
     /// <summary>Opening width along the wall, in millimetres.</summary>
@@ -34,7 +34,7 @@ public sealed class OpeningPlacement
 
     /// <summary>Creates a placement.</summary>
     /// <param name="hostWallIndex">Host wall index; must not be negative.</param>
-    /// <param name="centerOnWallMm">Centre on the wall centerline.</param>
+    /// <param name="centerOnWallMm">Centre on the wall centre line.</param>
     /// <param name="wallDirection">Unit wall direction.</param>
     /// <param name="startOffsetMm">Start offset along the wall.</param>
     /// <param name="endOffsetMm">End offset along the wall; must be greater than the start.</param>

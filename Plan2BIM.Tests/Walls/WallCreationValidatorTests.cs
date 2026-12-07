@@ -10,7 +10,7 @@ public sealed class WallCreationValidatorTests
 {
     private readonly WallCreationValidator _validator = new(minLengthMm: 1.0);
 
-    /// <summary>1000 mm centerline, 200 mm thickness → valid.</summary>
+    /// <summary>1000 mm centre line, 200 mm thickness → valid.</summary>
     [Fact]
     public void Validate_ValidRequest_ReturnsNull()
     {

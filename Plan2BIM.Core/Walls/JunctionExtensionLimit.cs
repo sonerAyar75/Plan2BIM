@@ -3,7 +3,7 @@ using Plan2BIM.Core.Geometry;
 namespace Plan2BIM.Core.Walls;
 
 /// <summary>
-/// Computes how far a centerline may be extended to reach a junction.
+/// Computes how far a centre line may be extended to reach a junction.
 /// </summary>
 /// <remarks>
 /// Formula: <c>limit = (T_other / 2) / tan(α / 2) + margin</c>, where <c>T_other</c> is the
@@ -47,7 +47,7 @@ public static class JunctionExtensionLimit
     }
 
     /// <summary>
-    /// Maximum extension allowed for a centerline approaching a crossing wall
+    /// Maximum extension allowed for a centre line approaching a crossing wall
     /// of the given thickness at the given acute intersection angle.
     /// </summary>
     /// <param name="crossingWallThicknessMm">Thickness of the crossing wall (mm); must be positive.</param>

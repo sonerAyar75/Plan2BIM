@@ -1,8 +1,8 @@
 namespace Plan2BIM.Core.Import;
 
 /// <summary>
-/// Which categories are imported and whether elements already in the model are skipped, kept for
-/// the session. Categories are kept by key and only the excluded ones are stored, so the categories
+/// Which categories are imported and whether elements already in the model are skipped, starting
+/// from the default settings. Categories are kept by key and only the excluded ones are stored, so the categories
 /// of a new module are imported unless the user turns them off.
 /// </summary>
 public sealed class ImportSelectionSettings

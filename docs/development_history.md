@@ -1,6 +1,6 @@
 # Development history {#development_history}
 
-How Plan2BIM grew from a wall centerline tool into a DXF → Revit importer for walls, columns,
+How Plan2BIM grew from a wall centre line tool into a DXF → Revit importer for walls, columns,
 doors, windows and openings: which requirement started each stage, which classes were written to
 meet it, and what their important methods do. The first part is a summary; the second part gives
 the details; the third part is a class reference grouped by the need each class serves.
@@ -39,6 +39,22 @@ Plan2BIM builds the Revit model from it.
 | 19 | One Revit class created every element and another resolved every type | A facade over one writer and one type resolver per kind of element; batch participants | `RevitWallWriter`, `RevitColumnWriter`, `RevitOpeningWriter`, `IRevitBatchParticipant` |
 | 20 | New modules had to extend the analysis result; wall and column layer names were fixed in code | Modules get the drawing (document + analysis); layer rules are data | `AnalyzedDrawing`, `LayerRules`, `WallLayerRule`, `ColumnLayerRule` |
 | 21 | The settings dialog drew every module; choices were global static state | Settings sections per module (Composite); one session settings object; choice → option rules in the core, tested | `IImportSettingsSection`, `ImportSettings`, `ColumnImportSettings` |
+| 22 | Import floors: slab, screed and finish per room | Slabs and finishes on their own layers, one build-up depth per storey | `FloorReader`, `FloorInterpreter`, `FloorBuildUpCalculator` |
+| 23 | Create the floors in Revit with matching types | A floor module; floor types made from a template type per finish code | `FloorImportModule`, `RevitFloorWriter`, `RevitFloorTypeResolver` |
+| 24 | The dialog grew taller than the screen | One page per kind of element in a resizable frame | `PagedSettingsForm`, `ImportSettingsPage`, `SettingsNavigationButton` |
+| 25 | Pages wider than their content; door and window types in a separate dialog | Compact pages; the type table on the Openings page | `OpeningTypeMapEditor` |
+| 26 | Heights did not follow the order of the site | Level at the slab top, walls on the slab, screed and finish between the walls | `FloorBuildUpCalculator`, `WallImportOptions`, `RevitFloorDepth` |
+| 27 | The finish of a room should come from the room itself | Finish labels in Revit rooms, thresholds as floors of their own, level marks, openings below doors hidden | `RoomFinishMatcher`, `IRoomHost`, `RevitRoomHost`, `ThresholdPlanner` |
+| 28 | Floors that one finish per room cannot describe | Floor zones, slab steps, raised floors, sloped showers and ramps; every line is a finished face | `FloorZonePlanner`, `SlabStepPlanner`, `RaisedFloorPlanner`, `FloorSlopePlanner`, `FloorRampPlanner` |
+| 29 | Arcs, circles and polylines on wall layers were left out | Curved walls from concentric faces, in the wall module | `CurvedWallFinder` |
+| 30 | Plans are saved as DWG | DWG read next to DXF with ACadSharp, through the document the readers already used | `DwgDocumentConverter`, `DwgReadingTests` |
+| 31 | The name no longer described the product | Complete rename to Plan2BIM, a new product beside the deprecated DxfToRevit | (names only) |
+| 32 | The plan is linked into Revit, not kept beside it | Linked DWG as a source module; the link gives the place, the file gives the content | `RevitLinkedDrawingReader`, `LinkedDrawingPlacement`, `LinkedDrawingUnits` |
+| 33 | Drawings on another layer standard | Layer map applied to the drawing before the readers; Read As per layer, map files | `LayerMap`, `LayerMapRule`, `DrawingLayerMapping`, `LayerReport` |
+| 34 | Every format or library change touched the core | Layered structure with inverted dependencies: a drawing model in the core, one source project per format, joined by the host | `PlanDrawing`, `IDrawingSource`, `DrawingReader`, `DxfDrawingSource`, `DwgDrawingSource` |
+| 35 | Every drawing was taken to be in millimetres | The unit measured from the wall layers, declared or chosen; the drawing scaled to millimetres | `DrawingUnitResolver`, `DrawingUnitResolution`, `UnitSettingsSection` |
+| 36 | Problems were found only after the import; settings and defaults were mixed | Live checks with an error list, a real import that can be undone with Back, default settings stored on the computer | `ProblemList`, `ChecklistStatus`, `UserDefaults`, `ImportSettings.LoadDefaults` |
+| 37 | Comments and guides lagged behind the code; diagrams were plain text | Comments and guides reviewed and brought up to date; Graphviz graphs in the reference and in the guides | `Doxyfile`, `docs/*.md` |
 
 ## Classes by need (short)
 
@@ -65,7 +81,7 @@ Plan2BIM builds the Revit model from it.
 ## Stage 0 - Baseline: walls from DXF lines
 
 **Requirement.** The user draws both faces of every wall as `LINE`s on layers that encode the
-thickness (`WALL-20` = 200 mm). Revit needs one centerline and a thickness per wall.
+thickness (`WALL-20` = 200 mm). Revit needs one centre line and a thickness per wall.
 
 **Design.** Three layers, so the geometry can be developed and tested without Revit:
 
@@ -82,13 +98,13 @@ thickness (`WALL-20` = 200 mm). Revit needs one centerline and a thickness per w
    When one line has two possible partners, all candidates are rejected and reported as
    ambiguities rather than guessed.
 3. `WallModelManager.CreateFromFacePair` trims both faces to their common stretch
-   (`SegmentOverlapGeometry.TryCreate`) and puts the centerline midway.
-4. `OpenSideCenterLineBridger.Bridge` closes centerline gaps where one face continues (niches,
+   (`SegmentOverlapGeometry.TryCreate`) and puts the centre line midway.
+4. `OpenSideCenterLineBridger.Bridge` closes centre line gaps where one face continues (niches,
    pockets): a gap is a real opening only when both faces stop.
 5. `WallCenterLineJunctionProcessor.Process` extends ends to L and T junctions, limited by
    `JunctionExtensionLimit` so that unrelated walls are not joined.
 6. `CollinearCenterLineMerger.Merge` joins collinear pieces separated by at most 5 mm.
-7. `WallFootprintBuilder.Build` offsets each centerline by ±T/2 into a closed `WallSolid2D`.
+7. `WallFootprintBuilder.Build` offsets each centre line by ±T/2 into a closed `WallSolid2D`.
 
 **Building API.** `WallCreationRequestFactory.FromWallSolids` turns footprints into
 `WallCreationRequest`s using the session policy (`ImportSessionOptions`: levels, height, wall
@@ -607,7 +623,7 @@ door, and the slab thickness of a level known nowhere):
   over the wall, the wall is attached to it (`Wall.AddAttachment`, Attach Top), so it follows a
   later change of that slab.
 
-## Stage 27 - Room finishes (in progress, branch feature/room-finishes)
+## Stage 27 - Room finishes and thresholds
 
 **Requirement.** Drawing every room's finish outline is slow and must follow the wall faces
 exactly; the finish of a room should come from the room itself.
@@ -620,12 +636,12 @@ solves this, and the rooms are useful themselves (names, areas, finish schedules
 `ROOM-SEPARATION` close open plans. Thresholds will be separate floors, so their type can be
 changed in Revit (marble) later.
 
-Step 1, host-independent: `FloorReader` reads the labels (`RoomFinishLabel`) and separation
+**Host-independent part.** `FloorReader` reads the labels (`RoomFinishLabel`) and separation
 lines (`RoomSeparationLine`); `FloorInterpreter` checks a label's finish like a drawn one and drops
 labels inside drawn outlines; `RoomFinishMatcher` gives rooms (`RoomOutline`) their labels and
 reports labels outside rooms, rooms with conflicting labels and rooms without a finish.
 
-Step 2, Revit: `IRoomHost` (Core) lets `FloorImportModule` place the rooms of the level and
+**Revit part.** `IRoomHost` (Core) lets `FloorImportModule` place the rooms of the level and
 describe them; `RevitRoomHost` draws the separation lines in a floor plan view, places rooms with
 `NewRooms2` and reads their outlines at the wall faces, `InMemoryRoomHost` stands in for tests.
 The room finishes are worked out in `Create`, not `Plan`, as the rooms only exist once the walls
@@ -633,6 +649,31 @@ do; to see the columns too, the floor module now runs after them (order 250). Ea
 finish floor (`RF-<room id>`), its name and its *Floor Finish*. The first try in Revit set the
 room base at the finished floor too; the rooms had no area, as the template level computes rooms at
 height 0 ("Room's lower offset is above the Computation Height"), so the room base stays at the level.
+
+**Thresholds.** `ThresholdPlanner` finds the doorways of doors and passages (width × wall
+thickness) and takes the finish of the room the leaf opens into, else the other side, or one fixed
+finish (`FloorImportOptions.ThresholdCode`). Each is a floor of its own with a threshold type
+(`FloorTypeProperties.Threshold`, named `Threshold ...`), so all thresholds can be turned into
+marble in Revit at once, as decided.
+
+**Settings.** The *Floors* page got a *Rooms and thresholds* group (`FloorImportSettings.UseRoomLabels`,
+`CreateThresholds`, `ThresholdCode`, `ThresholdThicknessCm`). The room option is locked, with a
+note, while there are no walls in the model and none chosen for the import, as the rooms are
+bounded by them.
+
+**Level marks.** Deliberate level changes (steps, a lower bath) come from level mark blocks
+on `FLOOR-LEVEL` with the level in metres (`±0.00`, `+0.30`), as architects draw them; a layer of
+its own keeps the drawing standard and avoids reading other blocks' attributes by mistake. The
+storey datum is the level written most often, so the same rule works on every storey
+(`+3.50` / `+3.80`) without tying the marks to the Revit level elevation. The slab stays at the
+level and the screed takes up the offset (`FloorBuildUp.LevelOffsetMm`); a sunken slab, where a
+lowered finish no longer fits above it, is reported and left for a later stage, as are ramps.
+
+**Openings below doors hidden.** The wall opening cut under each door for the threshold showed
+its outline across the doorway in plan and had to be hidden by hand. The opening writer now hides
+these openings in every view of the project at the end of the batch (`RevitOpeningWriter.HideInViews`);
+the walls stay open. A view made after the import still shows them, so the summary lists the doors
+and tells how to hide them there (*Openings below doors*).
 
 Also in this stage:
 
@@ -642,124 +683,128 @@ Also in this stage:
 - Default door and window types: two lists under the type table set the `*` rows of the map
   (`OpeningTypeMap.DefaultOf`, `WithDefault`), kept in step with the *(no TYPE)* rows.
 
-Step 3, thresholds: `ThresholdPlanner` finds the doorways of doors and passages (width × wall
-thickness) and takes the finish of the room the leaf opens into, else the other side, or one fixed
-finish (`FloorImportOptions.ThresholdCode`). Each is a floor of its own with a threshold type
-(`FloorTypeProperties.Threshold`, named `Threshold ...`), so all thresholds can be turned into
-marble in Revit at once, as decided.
+## Stage 28 - Floor zones, slab steps, raised and sloped floors, ramps
 
-Step 4, settings: the *Floors* page got a *Rooms and thresholds* group (`FloorImportSettings.UseRoomLabels`,
-`CreateThresholds`, `ThresholdCode`, `ThresholdThicknessCm`). The room option is locked, with a
-note, while there are no walls in the model and none chosen for the import, as the rooms are
-bounded by them.
+**Requirement.** The physical tests showed floors that one finish per room cannot describe:
+nested finishes, slabs dropped under wet areas, raised bases, sloped showers and ramps.
 
-Step 5, level marks: deliberate level changes (steps, a lower bath) come from level mark blocks
-on `FLOOR-LEVEL` with the level in metres (`±0.00`, `+0.30`), as architects draw them; a layer of
-its own keeps the drawing standard and avoids reading other blocks' attributes by mistake. The
-storey datum is the level written most often, so the same rule works on every storey
-(`+3.50` / `+3.80`) without tying the marks to the Revit level elevation. The slab stays at the
-level and the screed takes up the offset (`FloorBuildUp.LevelOffsetMm`); a sunken slab, where a
-lowered finish no longer fits above it, is reported and left for a later step, as are ramps.
+**Decision.** One drawing rule for everything built up from the floor: every line is the
+finished face of a material, and the drawing, not a setting, decides the body, so that the
+takeoffs follow the drawing. Each case gets a layer of its own where its geometry differs.
 
-Step 6, openings below doors hidden: the wall opening cut under each door for the threshold showed
-its outline across the doorway in plan and had to be hidden by hand. The opening writer now hides
-these openings in every view of the project at the end of the batch (`RevitOpeningWriter.HideInViews`);
-the walls stay open. A view made after the import still shows them, so the summary lists the doors
-and tells how to hide them there (*Openings below doors*).
+**Floor zones.** A dark marble floor with a light marble border around a parquet middle was drawn
+as nested outlines on finish layers; these were overlaps and nothing was made. Zones are closed
+outlines on one layer, `FLOOR-ZONE`, each taking the finish of the label standing in it, like the
+rooms; the room keeps its main label and its finish is cut around the zones (`FloorZonePlanner`,
+`FloorImportModule.CutZones`). The room is not divided. So that takeoffs can be grouped by room,
+every room finish and zone gets the room's number and name in *Comments*, and the room's *Floor
+Finish* lists all its finishes. A level mark written `±0.02` was read as +2 cm while meant as
+-2 cm: `±` is now only accepted before zero. The Doxygen warnings that had crept in since the
+openings were added are gone: records are declared `record class`, which Doxygen reads as
+classes, and lists stand in `<remarks>` (see @ref documentation).
 
-Step 7, floor zones: the physical tests showed rooms that need nested finishes, a dark marble
-floor with a light marble border around a parquet middle; nested outlines on finish layers were
-overlaps and nothing was made. Zones are closed outlines on one layer, `FLOOR-ZONE`, each taking
-the finish of the label standing in it, like the rooms; the room keeps its main label and its
-finish is cut around the zones (`FloorZonePlanner`, `FloorImportModule.CutZones`). The room is
-not divided. So that takeoffs can be grouped by room, every room finish and zone gets the room's
-number and name in *Comments*, and the room's *Floor Finish* lists all its finishes. A level mark
-written `±0.02` was read as +2 cm while meant as -2 cm: `±` is now only accepted before zero.
-The Doxygen warnings that had crept in since the openings were added are gone: records are
-declared `record class`, which Doxygen reads as classes, and lists stand in `<remarks>`
-(see @ref documentation).
-
-Step 8, slab steps: an area lowered further than its screed allows was only reported. As agreed,
-hand, the user draws the outline of the lowered part on the slab layer; the program does not guess
-where the slab changes level, as that is usually under a wall axis or a door, not at the room's
-edge. Plans give finished floor levels while the slab of a wet area or a terrace usually drops
-further than its finished floor (25 cm for the pipes against 2 cm), so both are read: a slab level
-written in the outline on the slab layer gives the drop and the screed fills up to the finished
-floor; without one the slab follows the lowest level mark in it. A hole with neither stays a hole
+**Slab steps.** An area lowered further than its screed allows was only reported. As agreed, the
+user draws the outline of the lowered part on the slab layer; the program does not guess where
+the slab changes level, as that is usually under a wall axis or a door, not at the room's edge.
+Plans give finished floor levels while the slab of a wet area or a terrace usually drops further
+than its finished floor (25 cm for the pipes against 2 cm), so both are read: a slab level written
+in the outline on the slab layer gives the drop and the screed fills up to the finished floor;
+without one the slab follows the lowest level mark in it. A hole with neither stays a hole
 (`SlabStepPlanner`, `FloorBuildUp.SlabOffsetMm`). A screed thicker than 15 cm is now a warning
 (`ScreedTooThick`).
 
-Step 9, raised floors: a sculpture base clad in marble, with a 3 cm top reaching 2 cm beyond 2 cm
-sides, led to one drawing rule for everything built up from the floor: every line is the finished
-face of a material and the thickness of its layer is measured back from it. Nested finish outlines
-around a body are a raised floor (`RaisedFloorPlanner`): the outermost (or the one on the label's
-layer when they coincide) is the top, the next the side cladding, the innermost the body: concrete
-(a slab step; slabs of another slab layer inside a slab are now steps too), a drawn fill
-(`FLOOR-FILL-<material>`) or a fill worked out from the cladding. The drawing decides between
-concrete and fill, not a setting, so that the takeoffs follow the drawing. Rooms are cut around
-steps and raised floors inside them; the room's finish runs under a side cladding up to the body,
-so that the cladding stands on the finished floor (first the cladding stood on the finish but the
-finish stopped at its face, leaving nothing under it). The side cladding is a slab edge with a generated profile
-(`RevitSlabEdgeCladding`); its side and offsets are still to be checked in Revit.
+**Raised floors.** A sculpture base clad in marble, with a 3 cm top reaching 2 cm beyond 2 cm
+sides, led to the drawing rule above. Nested finish outlines around a body are a raised floor
+(`RaisedFloorPlanner`): the outermost (or the one on the label's layer when they coincide) is the
+top, the next the side cladding, the innermost the body: concrete (a slab step; slabs of another
+slab layer inside a slab are now steps too), a drawn fill (`FLOOR-FILL-<material>`) or a fill
+worked out from the cladding. Rooms are cut around steps and raised floors inside them; the room's
+finish runs under a side cladding up to the body, so that the cladding stands on the finished
+floor (first the cladding stood on the finish but the finish stopped at its face, leaving nothing
+under it). The side cladding is a slab edge with a generated profile (`RevitSlabEdgeCladding`);
+its side and offsets are still to be checked in Revit.
 
-Step 10, sloped floors: the bathroom's shower was drawn with loose lines on `FLOOR-ZONE`. A slope
-is geometry, not a material, so it got its own layer, `FLOOR-SLOPE`: the area's outline, the
-drain's outline (or a circle) inside it and optional creases; the level marks give the drain's
-and the edges' levels as everywhere else. The shower is a floor of its own with a variable screed
-whose top is shaped in Revit (`FloorSlopePlanner`, `FloorShape`, `RevitFloorWriter`), the same
-machinery ramps will use.
+**Sloped floors.** The bathroom's shower was drawn with loose lines on `FLOOR-ZONE`. A slope is
+geometry, not a material, so it got its own layer, `FLOOR-SLOPE`: the area's outline, the drain's
+outline (or a circle) inside it and optional creases; the level marks give the drain's and the
+edges' levels as everywhere else. The shower is a floor of its own with a variable screed whose
+top is shaped in Revit (`FloorSlopePlanner`, `FloorShape`, `RevitFloorWriter`), the same
+machinery the ramps use.
 
-Step 11, ramps: drawn like the other floors, by their outline on `FLOOR-RAMP`, one running line
-and a level mark at each end of it; the drawing decides the body, as for raised floors: a slab
-around it slopes with it, a fill outline is a fill, and without either the screed takes up a
-small rise. Revit floors take a slope arrow, so a ramp and its slab are planes along the same
-arrow (`FloorRampPlanner`, `FloorSlopeArrow`); a ramp in its screed reuses the shape editing of
-the showers. The template got an entrance ramp from -0.45 up to ±0.00 on a slab of its own, and
-the landing outside the entrance, where no room is, a drawn finish: a closed outline on a finish
+**Ramps.** Drawn like the other floors, by their outline on `FLOOR-RAMP`, one running line and a
+level mark at each end of it; the drawing decides the body, as for raised floors: a slab around it
+slopes with it, a fill outline is a fill, and without either the screed takes up a small rise.
+Revit floors take a slope arrow, so a ramp and its slab are planes along the same arrow
+(`FloorRampPlanner`, `FloorSlopeArrow`); a ramp in its screed reuses the shape editing of the
+showers. The template got an entrance ramp from -0.45 up to ±0.00 on a slab of its own, and the
+landing outside the entrance, where no room is, a drawn finish: a closed outline on a finish
 layer, named by the label in it (its comment, after the room around it when there is one).
 
-Step 12, curved walls: the wall reader took only `LINE` entities, so arcs, circles and polylines on
-wall layers were silently left out. Curved walls follow the rule of the straight ones, two faces on
-the wall layer the thickness apart: `CurvedWallFinder` pairs concentric arcs and circles, the
-footprint is the ring sector between them and Revit gets the wall on its centre line arc. Polylines'
-straight segments are wall lines now too. They stay in the wall module rather than a module of
-their own: the same category, types and existing-element matching, and their joins with straight
-walls and later their doors need both kinds together. Doors and windows in curved walls are the
-second step.
+## Stage 29 - Curved walls
 
-Step 13, DWG: users save their plans as DWG. Rewriting every reader for another library would
-have touched all of them, so DWG gets an intermediate layer instead: ACadSharp reads the DWG and
-`DwgDocumentConverter` turns it into the netDxf document the readers already use; only the entry
-point (`DxfReader`) chooses by the file's extension. The shorter way, writing a DXF with ACadSharp
-and loading it with netDxf, failed: netDxf rejects the objects section ACadSharp writes. A
-dynamic block's anonymous block keeps its link to its source block, and `DwgReadingTests` checks
-that the template saved as DWG in AutoCAD reads exactly like the DXF. The same pattern will let a DWG linked
-into Revit feed the readers.
+**Requirement.** The wall reader took only `LINE` entities, so arcs, circles and polylines on
+wall layers were silently left out.
 
-Step 14, Plan2BIM: with DWG input, floors and a future IFC output the name DxfToRevit no longer
-described the product, and "Revit" in a product name is Autodesk's trademark, so it is now
-"Plan2BIM for Revit". The rename is complete rather than cosmetic: projects, namespaces, the
-solution, the add-in ids, the vendor id, the install folder, the installer AppId, the generated
-family names and the DirectShape application id all say Plan2BIM. Plan2BIM is therefore a new
-product beside DxfToRevit, which is deprecated and keeps its last release; installing one never
-upgrades or removes the other. The project history before this step uses the old names.
+**Decision.** Curved walls follow the rule of the straight ones, two faces on the wall layer the
+thickness apart: `CurvedWallFinder` pairs concentric arcs and circles, the footprint is the ring
+sector between them and Revit gets the wall on its centre line arc. Polylines' straight segments
+are wall lines now too. Curved walls stay in the wall module rather than a module of their own:
+the same category, types and existing-element matching, and their joins with straight walls and
+later their doors need both kinds together. Doors and windows in curved walls are left for a
+later stage.
 
-Step 15, linked DWG: a drawing linked into Revit is a source of the import, not a kind of element,
-so it is a module of its own beside the element modules, which do not change. Revit's geometry of
-the link has lost the block attributes and texts, so the linked file is read as before and the
-link only gives its place: `RevitLinkedDrawingReader` finds the CAD links with their file, level
-and transform, `LinkedDrawingPlacement` turns the transform into a turn and a move (refusing
-mirrored, tilted and scaled links), `LinkedDrawingUnits` refuses links whose import units are
-not millimetres or whose scale factors are not 1 (the first Revit trial showed the values Revit
-gives: "millimeter", 1, 1), and `DxfDocumentPlacement` moves the loaded drawing there
-before the readers see it. The modules, the existing-element matching and the writers then work
-in model coordinates as they always did. `DrawingPlacementTests` checks that the template, read
-turned and moved, gives the walls, columns, openings with their handing, floors, labels and level
-marks of the unmoved drawing, moved the same way.
+## Stage 30 - DWG input next to DXF
 
-Step 16, layer mapping: drawings on an office layer standard are read without renaming them in
-AutoCAD. Like the linked DWG, the map works on the loaded drawing before the readers see it, so
-no element module changes: `LayerMapRule` turns a pattern (`{n}` a number, `*` any text) and a
+**Requirement.** Users save their plans as DWG, and converting every plan to DXF by hand before
+the import is an extra step that loses time and invites mistakes.
+
+**Decision.** Rewriting every reader for another library would have touched all of them, so DWG
+gets an intermediate layer instead: ACadSharp reads the DWG and `DwgDocumentConverter` turns it
+into the netDxf document the readers already use; only the entry point (`DxfReader`) chooses by
+the file's extension. The shorter way, writing a DXF with ACadSharp and loading it with netDxf,
+failed: netDxf rejects the objects section ACadSharp writes. A dynamic block's anonymous block
+keeps its link to its source block, and `DwgReadingTests` checks that the template saved as DWG in
+AutoCAD reads exactly like the DXF. The same pattern lets a DWG linked into Revit feed the
+readers. This layer was a first step: the readers still depended on netDxf, which Stage 34
+removes.
+
+## Stage 31 - Rename to Plan2BIM
+
+**Requirement.** With DWG input, floors and a future IFC output the name DxfToRevit no longer
+described the product, and "Revit" in a product name is Autodesk's trademark.
+
+**Decision.** The product is now "Plan2BIM for Revit". The rename is complete rather than
+cosmetic: projects, namespaces, the solution, the add-in ids, the vendor id, the install folder,
+the installer AppId, the generated family names and the DirectShape application id all say
+Plan2BIM. Plan2BIM is therefore a new product beside DxfToRevit, which is deprecated and keeps its
+last release; installing one never upgrades or removes the other. The project history before this
+stage uses the old names.
+
+## Stage 32 - Linked DWG
+
+**Requirement.** Architects link the plan into Revit rather than keeping it as a file on the side;
+the import should read the linked drawing where it stands in the model.
+
+**Decision.** A drawing linked into Revit is a source of the import, not a kind of element, so it
+is a module of its own beside the element modules, which do not change. Revit's geometry of the
+link has lost the block attributes and texts, so the linked file is read as before and the link
+only gives its place: `RevitLinkedDrawingReader` finds the CAD links with their file, level and
+transform, `LinkedDrawingPlacement` turns the transform into a turn and a move (refusing mirrored,
+tilted and scaled links), `LinkedDrawingUnits` refuses links whose import units are not
+millimetres or whose scale factors are not 1 (the first Revit trial showed the values Revit gives:
+"millimeter", 1, 1), and `DxfDocumentPlacement` moves the loaded drawing there before the readers
+see it. The modules, the existing-element matching and the writers then work in model coordinates
+as they always did. `DrawingPlacementTests` checks that the template, read turned and moved, gives
+the walls, columns, openings with their handing, floors, labels and level marks of the unmoved
+drawing, moved the same way.
+
+## Stage 33 - Layer mapping
+
+**Requirement.** Drawings on an office layer standard should be read without renaming their
+layers in AutoCAD.
+
+**Decision.** Like the linked DWG, the map works on the loaded drawing before the readers see it,
+so no element module changes: `LayerMapRule` turns a pattern (`{n}` a number, `*` any text) and a
 Plan2BIM layer into a whole-name, case-insensitive match; `LayerMap` uses the first matching rule;
 `DrawingLayerMapping` moves the model-space entities of mapped layers onto the Plan2BIM layers,
 leaving layers `LayerRules.IsRead` already reads alone. The pipeline records each entity's layer
@@ -782,52 +827,178 @@ link** closes the settings with `DialogResult.Retry`, which stores the choices l
 reads the file again and opens the settings again on the Layers page. Opening the dialog again,
 rather than updating it in place, keeps every page built from one analysis of the drawing.
 
-Step 17, drawing sources: the readers depended on netDxf, and DWG reached them through a netDxf
-document (Step 13), so every format and every library change touched the core. The core now has a
-drawing model of its own (`Plan2BIM.Core.Drawings`): `PlanDrawing` with its layers and entities
-(`DrawingLine`, `DrawingArc`, `DrawingCircle`, `DrawingPolyline`, `DrawingText`,
-`DrawingBlockReference` with its `DrawingBlock`), in world millimetres seen from above. A source
-(`IDrawingSource`) turns a file into the model: `DxfDrawingSource` in `Plan2BIM.Sources.Dxf` with
-netDxf, `DwgDrawingSource` in `Plan2BIM.Sources.Dwg` with ACadSharp, directly and without netDxf.
-The host gives the sources to `DrawingReader` (the add-in at start-up, the console through DI, the
-tests in a module initializer), which chooses one by the file's extension; the core references no
-CAD library. A new format is a new source; a library change stays in its source.
+## Stage 34 - Drawing sources: a layered core with inverted dependencies
 
-The readers, the placement of a linked drawing (`PlanDrawing.Place`), hidden layers
-(`PlanDrawing.WithoutHiddenLayers`) and the layer map (`DrawingLayerMapping`) work on the model. The
-sources resolve what is format-specific: a stretched dynamic block's name, plain multiline text,
-and coordinates stored in an entity's own system (`ObjectCoordinates` for DWG). That also fixed an
-inconsistency: an arc or circle drawn from below was mirrored by the reader, which was right for
-the DWG converter's raw centres but wrong for netDxf's world centres. The DWG keeps AutoCAD's
-handles now. The simulation output is written from the model (`DxfDrawingWriter`,
-`DxfSimulationWriter`), so `Run` left the pipeline: the console and the desktop app call the writer
-after `AnalyzeDrawing`. Every test passed unchanged in substance; `DwgReadingTests` still checks the
-template saved as DWG against the DXF.
+**Requirement.** The readers depended on netDxf, and DWG reached them only through a netDxf
+document (Stage 30), so every new format and every library change touched the core. The core,
+which holds the rules of the product, should not depend on how a drawing is stored.
 
-With the core free of netDxf, its types dropped the `Dxf` prefix: the `Dxf` folder became
-`Pipeline` (`CenterLinePipeline`, `AnalyzedDrawing`, `PlanGeometryReader`, `PlanLineModel`,
-`PlanArcModel`), and the readers and services became `ColumnReader`, `FloorReader`,
-`OpeningReader`, `LineClassifier`, `LineClassificationService`, `LineImportService`, `ClassifiedLine`,
-`BuildingExportFromDrawing` and `DrawingLayerMapping`. The earlier steps keep the names of their
-time. The add-in followed: `ImportDxfCommand` became `ImportDrawingCommand` (with its manifest
-entry and the `ImportDrawing_*` ribbon icons), and `ImportSettingsContext.DxfLoaded` became
-`DrawingLoaded`. Only the sources still carry the format in their names, where it belongs.
+**Decision.** The dependency is inverted: the core defines what it needs, a drawing model and a
+source interface, and the format libraries are moved to the outer layer, into sources that
+implement that interface. Before, the core referenced netDxf and DWG was converted into it; now
+the sources reference the core, and the host joins them at start-up.
 
-Step 18, drawing units: every drawing was taken to be in millimetres. A plan drawn in centimetres,
+\dot
+digraph sources {
+  graph [rankdir=BT, fontname="Helvetica", fontsize=10, nodesep=0.4, ranksep=0.5, compound=true];
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#eef3fb", color="#4a6fa5"];
+  edge [color="#4a6fa5", arrowsize=0.7];
+
+  subgraph cluster_before {
+    label="Before (Stage 30)"; fontname="Helvetica"; fontsize=10; color="#bbbbbb"; style=rounded;
+    b_core [label="Plan2BIM.Core\nreaders on netDxf documents"];
+    b_netdxf [label="netDxf", fillcolor="#f6e7e7", color="#a54a4a"];
+    b_acad [label="ACadSharp", fillcolor="#f6e7e7", color="#a54a4a"];
+    b_core -> b_netdxf;
+    b_core -> b_acad [label=" DwgDocumentConverter", fontsize=9];
+  }
+
+  subgraph cluster_after {
+    label="After (Stage 34)"; fontname="Helvetica"; fontsize=10; color="#bbbbbb"; style=rounded;
+    a_core [label="Plan2BIM.Core\nPlanDrawing, IDrawingSource, DrawingReader", fillcolor="#e6f2e6", color="#4a8a4a"];
+    a_dxf [label="Plan2BIM.Sources.Dxf\nDxfDrawingSource"];
+    a_dwg [label="Plan2BIM.Sources.Dwg\nDwgDrawingSource"];
+    a_netdxf [label="netDxf", fillcolor="#f6e7e7", color="#a54a4a"];
+    a_acad [label="ACadSharp", fillcolor="#f6e7e7", color="#a54a4a"];
+    a_host [label="Hosts\nadd-in, console, desktop app, tests", fillcolor="#fff6e0", color="#a5844a"];
+    a_dxf -> a_core;
+    a_dwg -> a_core;
+    a_dxf -> a_netdxf;
+    a_dwg -> a_acad;
+    a_host -> a_dxf [style=dashed, label=" registers", fontsize=9];
+    a_host -> a_dwg [style=dashed];
+    a_host -> a_core;
+  }
+}
+\enddot
+
+An arrow points from a project to the project it references. In the new structure the core
+references no CAD library, and nothing in the core knows which formats exist.
+
+- **Drawing model.** The core has a drawing model of its own (`Plan2BIM.Core.Drawings`):
+  `PlanDrawing` with its layers and entities (`DrawingLine`, `DrawingArc`, `DrawingCircle`,
+  `DrawingPolyline`, `DrawingText`, `DrawingBlockReference` with its `DrawingBlock`), in world
+  millimetres seen from above.
+- **Sources.** A source (`IDrawingSource`) turns a file into the model: `DxfDrawingSource` in
+  `Plan2BIM.Sources.Dxf` with netDxf, `DwgDrawingSource` in `Plan2BIM.Sources.Dwg` with
+  ACadSharp, directly and without netDxf. The host gives the sources to `DrawingReader` (the
+  add-in at start-up, the console through DI, the tests in a module initializer), which chooses
+  one by the file's extension. A new format is a new source; a library change stays in its source.
+- **Work on the model.** The readers, the placement of a linked drawing (`PlanDrawing.Place`),
+  hidden layers (`PlanDrawing.WithoutHiddenLayers`) and the layer map (`DrawingLayerMapping`) work
+  on the model. The sources resolve what is format-specific: a stretched dynamic block's name,
+  plain multiline text, and coordinates stored in an entity's own system (`ObjectCoordinates` for
+  DWG). That also fixed an inconsistency: an arc or circle drawn from below was mirrored by the
+  reader, which was right for the DWG converter's raw centres but wrong for netDxf's world
+  centres. The DWG keeps AutoCAD's handles now.
+- **Simulation output.** The simulation output is written from the model (`DxfDrawingWriter`,
+  `DxfSimulationWriter`), so `Run` left the pipeline: the console and the desktop app call the
+  writer after `AnalyzeDrawing`.
+- **Tests.** Every test passed unchanged in substance; `DwgReadingTests` still checks the
+  template saved as DWG against the DXF.
+- **Names.** With the core free of netDxf, its types dropped the `Dxf` prefix: the `Dxf` folder
+  became `Pipeline` (`CenterLinePipeline`, `AnalyzedDrawing`, `PlanGeometryReader`,
+  `PlanLineModel`, `PlanArcModel`), and the readers and services became `ColumnReader`,
+  `FloorReader`, `OpeningReader`, `LineClassifier`, `LineClassificationService`,
+  `LineImportService`, `ClassifiedLine`, `BuildingExportFromDrawing` and `DrawingLayerMapping`.
+  The earlier stages keep the names of their time. The add-in followed: `ImportDxfCommand` became
+  `ImportDrawingCommand` (with its manifest entry and the `ImportDrawing_*` ribbon icons), and
+  `ImportSettingsContext.DxfLoaded` became `DrawingLoaded`. Only the sources still carry the
+  format in their names, where it belongs.
+
+## Stage 35 - Drawing units
+
+**Requirement.** Every drawing was taken to be in millimetres. A plan drawn in centimetres,
 common in practice, gave walls ten times too small without a word, and a link of it was refused
-unless its Import Units were millimetres, which made Revit show it ten times too small. The
-unit a file declares (`INSUNITS`) cannot settle it: a metric template declares millimetres and a
-drawing in centimetres keeps it. The wall layers can: `WALL-20` says the faces are 20 cm apart, so
-`DrawingUnitResolver` measures the distance from each wall line to the nearest parallel line beside
-it and lets it vote for the unit that makes it 200 mm. The unit used is the user's choice, else
-the measured one, else the declared one, else millimetres (`DrawingUnitResolution`, in the summary
-with a warning when they disagree). The sources keep the file's own coordinates and give the
-declared unit (`PlanDrawing.Unit`); `CenterLinePipeline` scales the drawing to millimetres
-(`PlanDrawing.InMillimetres`, `DrawingEntity.Scale`) before it places it, so the core still works
-in millimetres only. The add-in shows the findings in a *Drawing units* group on the General page
-(`UnitSettingsSection`) with a unit to choose, and `LinkedDrawingUnits.Mismatch` now asks for the
-link's Import Units to be the drawing's unit rather than millimetres. Attribute values stay
-millimetres. The remaining "DXF" wording of the add-in's texts became "drawing" in passing.
+unless its Import Units were millimetres, which made Revit show it ten times too small.
+
+**Decision.** The unit a file declares (`INSUNITS`) cannot settle it: a metric template declares
+millimetres and a drawing in centimetres keeps it. The wall layers can: `WALL-20` says the faces
+are 20 cm apart, so `DrawingUnitResolver` measures the distance from each wall line to the nearest
+parallel line beside it and lets it vote for the unit that makes it 200 mm. The unit used is the
+user's choice, else the measured one, else the declared one, else millimetres
+(`DrawingUnitResolution`, in the summary with a warning when they disagree). The sources keep the
+file's own coordinates and give the declared unit (`PlanDrawing.Unit`); `CenterLinePipeline`
+scales the drawing to millimetres (`PlanDrawing.InMillimetres`, `DrawingEntity.Scale`) before it
+places it, so the core still works in millimetres only. The add-in shows the findings in a
+*Drawing units* group on the General page (`UnitSettingsSection`) with a unit to choose, and
+`LinkedDrawingUnits.Mismatch` now asks for the link's Import Units to be the drawing's unit rather
+than millimetres. Attribute values stay in centimetres, whatever the drawing's unit. The remaining
+"DXF" wording of the add-in's texts became "drawing" in passing.
+
+## Stage 36 - Checks before the import, default settings
+
+**Requirement.** Problems surfaced only in the summary, after the elements were in the model: a
+layer nobody had mapped, a door code without a type, a unit taken for granted. The user asked for
+a final check before the import and a way back after it. The Settings command and the import also
+showed the same dialog, so a choice for one drawing (its levels, its layers) was mixed with the
+choices that hold for every import.
+
+**Decision.**
+
+- The *General* page holds the levels, the drawing units and the existing elements; every length
+  is shown and typed in the project units (`LengthBox`, metric or imperial). The summary has a
+  copy menu.
+- The import dialog checks the choices while they are made: every section reports a
+  `ChecklistStatus` (`IChecklistItem`, and `ICategoryChecklist` per category), a page with a
+  warning is amber in the navigation and one with an error is red, and the error list under the
+  pages (`ProblemList`) names each item with a link to its page. An error disables *Import*. A bar
+  at the top shows the drawing, with another link or file to choose and *Reload*.
+- A layer of the drawing without a Plan2BIM name must be assigned or ignored on purpose:
+  *Ignore* is stored as the target `-` (`LayerMapRule.NotReadTarget`), skipped by
+  `DrawingLayerMapping` and kept in map files. The Read As cell behaves like the door and window
+  type cells: a right-click menu, and the choice counts at once.
+- A simulation of the import would have to repeat every Revit rule (joins, types, rooms) and
+  could still differ from the result. The review therefore is the real import, inside a
+  `TransactionGroup`: the summary offers **Keep** (assimilate) and **Back** (roll back and open the
+  settings again on the last page). Rooms numbered by the import are rolled back with it.
+- The tests in Revit showed two wall faults, fixed here: existing curved walls are matched by
+  their ends and middle point (`ExistingElementMatcher`, `RevitExistingElementReader` reads arcs),
+  and a wall running into the join of a straight and a curved wall is pulled back to the face of
+  the wall it meets (`CurvedJoinBranchTrimmer`), with joins disallowed at that end
+  (`WallSolid2D.UnjoinedStart`/`UnjoinedEnd`, `WallUtils.DisallowWallJoinAtEnd`), so Revit no
+  longer reports the walls as overlapping.
+- The default settings are stored on the computer (`UserDefaults`, JSON in
+  `%APPDATA%\Plan2BIM\UserDefaults.json`): units, unconnected height, the categories checked by
+  default, skip existing, the user layer map file, the column options and types, the opening
+  heights, the standard door and window type file with the default door and window types, and
+  the slab and floor options. The Settings command edits only these
+  (`ImportSettings.LoadDefaults`, *Default Settings*); the parts that belong to a drawing or a
+  project (levels, the layers of a drawing, TYPE codes, finish codes) are left out. The session
+  settings start from the defaults (`ImportSettings.Session`, `Apply`), and *Save as defaults* in
+  the import writes the current choices back (`ToDefaults`). A missing or damaged file falls
+  back to the built-in values; `UserDefaultsTests` checks the round trip.
+- The texts of the dialogs were reviewed for one professional style: Revit's own terms (*Base
+  Constraint*, *Top Constraint*, *Unconnected Height*), title case for groups, buttons and column
+  headers, and messages that state the problem and then the action.
+
+## Stage 37 - Documentation review and diagrams
+
+**Requirement.** Before the next round of fixes, every file and member description and every
+guide should match the code, in professional English, and the diagrams should be real diagrams.
+
+**Decision.**
+
+- The XML comments were checked for informal wording, outdated names and missing summaries
+  (none were found) and brought up to date where Stage 36 had changed the meaning: the settings
+  now start from the default settings rather than being kept for the session, and the import
+  command's flow names floors, Keep and Back. Comments and guides use British spelling
+  throughout (*centre line*, *millimetre*, *colour*); identifiers keep their names.
+- The guides follow Stage 36: the user guide describes the error list, *Save as defaults*,
+  Keep and Back, the *Default Settings* and the Layers page with *Ignore*; @ref revit_addin
+  describes the checks and the default settings. The user guide and Stage 35 said that block
+  attributes are millimetres; `OpeningAttributeParser` reads them in centimetres, and both texts
+  now say so. The table of stages above was completed from Stage 22 on.
+- Graphviz is enabled (`HAVE_DOT = YES`): the reference has inheritance, collaboration, call and
+  caller graphs as interactive SVG. The text diagrams of @ref architecture and @ref import_modules
+  became `\dot` graphs, and @ref revit_addin (the import flow with the default settings, the
+  checks, Keep and Back) and @ref pipeline (the stages) gained one. A graph is written in the
+  page itself, so it changes with the text.
+- This history had grown one long stage after Stage 26, with DWG, the rename, the linked
+  drawing, the layer map and the drawing sources as numbered steps inside it. Each is now a stage
+  of its own (27 to 35) with its requirement and decision, and Stage 34 shows the inverted
+  dependencies of the drawing sources as a before-and-after graph.
+- The build and Doxygen run without warnings.
 
 ---
 
@@ -866,7 +1037,7 @@ the generated API reference.
 | `LocalCoordinateSystem2D` | Measure along and across a wall | `ToLocal`, `ToWorld` |
 | `SegmentOverlapCalculator`, `SegmentOverlapGeometry` | The common stretch of two faces | `TryGetOverlapInterval`, `TryCreate` |
 | `WallFacePairFinder` | Turn loose lines into wall face pairs safely | `FindPairs(lines)`: same layer, parallel, overlapping, one thickness apart; ambiguities rejected |
-| `WallModelManager` | Wall models from pairs or ready centerlines | `CreateFromFacePair`, `CreateFromCenterLine` |
+| `WallModelManager` | Wall models from pairs or ready centre lines | `CreateFromFacePair`, `CreateFromCenterLine` |
 | `OpenSideCenterLineBridger` | Keep a wall continuous across one-sided gaps and marked openings | `Bridge(walls, pairs)`, `Bridge(walls, pairs, openingOutlines, out openGaps)` |
 | `LineIntersectionCalculator`, `LineSegmentEndpointAdjuster` | Corner geometry | `TryFindIntersection`, `TryJoinAtIntersection` (L), `TryExtendBranchToMainLine` (T) |
 | `JunctionExtensionLimit` | Do not join unrelated walls | `ForPair`, `ForCrossingWall`: `(T_other / 2) / tan(α / 2) + 5 mm` |
@@ -948,9 +1119,12 @@ the generated API reference.
 |-------|---------------|-------------------|
 | `Plan2BIMApplication` | Ribbon tab with themed icons | `OnStartup` |
 | `ImportDrawingCommand` | The import: drawing → analysis → settings → requests → batch → summary | `Execute` |
-| `SettingsCommand`, `AboutCommand` | Settings without importing; about box | `Execute` |
+| `SettingsCommand`, `AboutCommand` | The default settings of every import; about box | `Execute` |
 | `ImportSettingsForm` | Categories to import, levels, column modes, DXF summary, one page per kind of element | `IncludedCategoryKeys`, `SkipExisting`, `SelectedBaseLevelName`, … |
 | `PagedSettingsForm`, `SettingsNavigationButton`, `SettingsTheme`, `ImportSettingsPage` | Dialog frame with page navigation, no Revit dependency; the pages and their categories | `AddPage`, `SetPageTop`, `AddToPage`, `ShowPage` |
 | `OpeningTypeMapEditor` | Map DXF codes to Revit types, default heights, on the doors and windows page | right-click type menu, load/save file, `TryReadMap` |
-| `ImportSettings`, `ImportSelectionSettings`, `ColumnImportSettings`, `OpeningImportSettings`, `FloorImportSettings` | Remember choices for the Revit session; turn them into module options | `ToOptions()`, `CreateRegistry()` |
+| `ImportSettings`, `ImportSelectionSettings`, `ColumnImportSettings`, `OpeningImportSettings`, `FloorImportSettings` | The choices of an import, starting from the default settings; turn them into module options | `Session`, `LoadDefaults`, `Apply`, `ToDefaults`, `ToOptions()` |
+| `UserDefaults` | The default settings as a JSON file on the computer (`%APPDATA%\Plan2BIM\UserDefaults.json`) | `Read`, `Write` |
+| `ProblemList`, `ChecklistStatus`, `IChecklistItem`, `ICategoryChecklist` | Live checks of the import settings: errors block the import, warnings say what is left out | `Check`, `StatusOf`, `SetItems` |
+| `ImportSummaryForm` | The result of the import, with Keep and Back (undo and return to the settings) | `SummaryText`, `offerBack` |
 | `IImportSettingsSection`, `LevelSettingsSection`, `ColumnSettingsSection`, `FloorSettingsSection`, `OpeningSettingsSection` | One part of the settings dialog each; the dialog arranges them | `CreateControls`, `Refresh`, `Confirm`, `Save` |

@@ -5,7 +5,7 @@ using Plan2BIM.Core.Walls;
 namespace Plan2BIM.Tests.Walls;
 
 /// <summary>
-/// L/T junction processor scenarios on several centerlines.
+/// L/T junction processor scenarios on several centre lines.
 /// </summary>
 public sealed class WallCenterLineJunctionProcessorTests
 {
@@ -920,12 +920,12 @@ public sealed class WallCenterLineJunctionProcessorTests
     {
         var centerLines = new List<LineSegment2D>
     {
-        // Main horizontal centerline
+        // Main horizontal centre line
         new(
             new Vector2(-2034.365, 3052.678),
             new Vector2(2034.365, 3052.678)),
 
-        // Inclined branch centerline
+        // Inclined branch centre line
         new(
             new Vector2(-1123.976, 3170.979),
             new Vector2(1.024, 3820.498))
@@ -954,12 +954,12 @@ public sealed class WallCenterLineJunctionProcessorTests
     {
         var centerLines = new List<LineSegment2D>
     {
-        // Main horizontal centerline
+        // Main horizontal centre line
         new(
             new Vector2(-2034.365, 3052.678),
             new Vector2(2034.365, 3052.678)),
 
-        // Inclined branch centerline
+        // Inclined branch centre line
         new(
             new Vector2(-1123.976, 3170.979),
             new Vector2(1.024, 3820.498))
@@ -996,12 +996,12 @@ public sealed class WallCenterLineJunctionProcessorTests
     {
         var centerLines = new List<LineSegment2D>
     {
-        // Main vertical centerline
+        // Main vertical centre line
         new(
             new Vector2(3052.678, -2034.365),
             new Vector2(3052.678, 2034.365)),
 
-        // Inclined branch centerline
+        // Inclined branch centre line
         new(
             new Vector2(3170.979, -1123.976),
             new Vector2(3820.498, 1.024))

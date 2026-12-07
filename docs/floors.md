@@ -29,10 +29,10 @@ screed and finish over the net room areas.
 | 8 | Screed and finish in Revit | **One floor** per finish outline, with a type of two layers: screed and finish. |
 | 9 | Slab in Revit | One structural floor per slab outline; its top is at the level. |
 | 10 | Finish code | Mapped to a Revit floor type in the settings dialog; the import makes a type of it with the thicknesses of the drawing. |
-| 11 | Level | Floors are placed on the Base Level of the import. |
+| 11 | Level | Floors are placed on the base constraint level of the import. |
 | 12 | Finish outline | Drawn between the wall faces; a finish running under a wall is a warning. |
 | 13 | Doors and windows | Stand on the finished floor: doors and sills are raised by the build-up, the wall under a door is opened down to the slab (see @ref openings). |
-| 14 | Wall top | With a top level, walls end under the slab above: attached to it when it is in the model, else by the *Slab above* thickness (default: the thickest slab of the drawing). |
+| 14 | Wall top | With a top level, walls end under the slab above: attached to it when it is in the model, else by the *Slab Above* thickness (default: the thickest slab of the drawing). |
 
 ## Heights
 
@@ -465,4 +465,4 @@ with their DXF locations.
 Done: reading, checks, heights, requests, the module, the Revit writer and type resolver and the
 settings, covered by the tests in `Plan2BIM.Tests/Floors` and `Plan2BIM.Revit.Tests/Mapping`.
 Not yet tried in Revit on a real project. Possible next steps: saving the finish type map to a
-file (like the opening type map), and storeys other than the Base Level.
+file (like the opening type map), and storeys other than the base constraint level.

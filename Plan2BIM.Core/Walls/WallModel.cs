@@ -4,7 +4,7 @@ namespace Plan2BIM.Core.Walls;
 
 /// <summary>
 /// Platform-independent wall model (the intermediate representation before Revit).
-/// Coordinates and sizes are in millimetres. A wall has a centerline, two faces, or both.
+/// Coordinates and sizes are in millimetres. A wall has a centre line, two faces, or both.
 /// </summary>
 public sealed class WallModel
 {
@@ -14,7 +14,7 @@ public sealed class WallModel
     /// <summary>Source layer name.</summary>
     public string SourceLayer { get; }
 
-    /// <summary>Wall centerline, or <c>null</c> when only faces are known.</summary>
+    /// <summary>Wall centre line, or <c>null</c> when only faces are known.</summary>
     public LineSegment2D? CenterLine { get; }
 
     /// <summary>First wall face (overlapping part or full face), or <c>null</c>.</summary>
@@ -30,11 +30,11 @@ public sealed class WallModel
     /// <param name="id">Unique identifier.</param>
     /// <param name="sourceLayer">Layer name.</param>
     /// <param name="thicknessMm">Thickness in millimetres; must be positive.</param>
-    /// <param name="centerLine">Optional centerline.</param>
+    /// <param name="centerLine">Optional centre line.</param>
     /// <param name="faceA">Optional face A (must be given together with <paramref name="faceB"/>).</param>
     /// <param name="faceB">Optional face B (must be given together with <paramref name="faceA"/>).</param>
     /// <exception cref="ArgumentException">
-    /// A text value is empty, only one face is given, or neither a centerline nor two faces are given.
+    /// A text value is empty, only one face is given, or neither a centre line nor two faces are given.
     /// </exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="thicknessMm"/> is not positive.</exception>
     public WallModel(
