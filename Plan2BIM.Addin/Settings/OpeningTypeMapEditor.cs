@@ -17,6 +17,9 @@ namespace Plan2BIM.Addin.Settings;
 /// </summary>
 internal sealed class OpeningTypeMapEditor
 {
+    /// <summary>File name of the door and window type map in the folder of the default settings.</summary>
+    private const string TypeMapFileName = "OpeningTypes.txt";
+
     private const int CategoryColumn = 0;
     private const int CodeColumn = 1;
     private const int CountColumn = 2;
@@ -536,7 +539,7 @@ internal sealed class OpeningTypeMapEditor
             Title = "Load Door and Window Type Map",
             Filter = "Type map files (*.txt;*.csv)|*.txt;*.csv|All files (*.*)|*.*",
             CheckFileExists = true,
-            FileName = _settings.TypeMapFilePath ?? string.Empty
+            FileName = _settings.TypeMapFilePath ?? ImportSettings.SettingsFile(TypeMapFileName)
         };
 
         if (dialog.ShowDialog(OwnerWindow) != DialogResult.OK)
@@ -590,7 +593,7 @@ internal sealed class OpeningTypeMapEditor
         {
             Title = "Save Door and Window Type Map",
             Filter = "Type map files (*.txt)|*.txt|CSV files (*.csv)|*.csv|All files (*.*)|*.*",
-            FileName = _settings.TypeMapFilePath ?? "OpeningTypes.txt"
+            FileName = _settings.TypeMapFilePath ?? ImportSettings.SettingsFile(TypeMapFileName)
         };
 
         if (dialog.ShowDialog(OwnerWindow) != DialogResult.OK)
