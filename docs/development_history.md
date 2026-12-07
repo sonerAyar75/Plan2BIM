@@ -59,6 +59,7 @@ Plan2BIM builds the Revit model from it.
 | 39 | Each import copied the floor types of the one before, stacking template names | The template of a type the import made is followed down to the type it was made from | `FloorTypeNaming.TemplateChain`, `RevitFloorTypeResolver` |
 | 40 | A class from before the import modules was still in the core, used only by its own test | `BuildingExportFromDrawing` removed; the import modules do its work | `ImportCoordinator`, the import modules |
 | 41 | Methods nothing called, or only their own tests, were left from earlier stages | Removed; the tests of the old paths moved to the paths in use | `WallCreationRequestFactory.FromWallSolids`, `WallModelManager.CreateFromFacePair` |
+| 42 | The floor type lists offered every type the import had made | Those types are left out; a saved one is shown as the type it was made from | `FloorSettingsSection`, `FloorTypeNaming.TemplateChain` |
 
 ## Classes by need (short)
 
@@ -1083,6 +1084,21 @@ program code.
   `PlanTransform.Inverse`, the `AddPlan2BIMImportSession` hook for hosts that use the container,
   the column index constants of the settings tables, which name every column, and the methods
   Revit and Windows call.
+
+## Stage 42 - Floor type lists without the types the import made
+
+**Requirement.** The slab type and the *Based on Floor Type* lists of the floor settings offered
+every floor type of the project, also the many the imports had made
+(`CERAMIC-ANTISLIP 10 mm + screed 60 mm (Generic 150mm)`, ...). Since Stage 39 the import copies
+the type such a type was made from, so choosing one only made the lists longer.
+
+**Decision.**
+
+- `FloorSettingsSection` leaves out a type whose name `FloorTypeNaming.TemplateChain` reads as made
+  by the import and whose template is in the project; a type of the user's own that only looks
+  alike, with no such template, stays in the lists.
+- A saved choice of such a type (in the default settings) is shown as the type it was made from,
+  which is the type the import uses, and is saved as that one.
 
 ---
 

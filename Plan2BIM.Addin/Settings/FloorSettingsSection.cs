@@ -2,6 +2,7 @@ using Autodesk.Revit.DB;
 using Control = System.Windows.Forms.Control;
 using Plan2BIM.Core.Floors;
 using Plan2BIM.Core.Import;
+using Plan2BIM.Revit.Floors;
 using System.Windows.Forms;
 
 namespace Plan2BIM.Addin.Settings;
@@ -82,7 +83,9 @@ internal sealed class FloorSettingsSection : IImportSettingsSection
     /// <inheritdoc />
     public IReadOnlyList<Control> CreateControls(ImportSettingsContext context)
     {
-        IReadOnlyList<string> types = FloorTypeNames(context.Document);
+        // The types the import made are left out of the lists: the import copies the type each was made from.
+        IReadOnlyList<string> allTypes = FloorTypeNames(context.Document);
+        IReadOnlyList<string> types = allTypes.Where(t => !MadeByImport(t, allTypes)).ToList();
         Units units = context.Document.GetUnits();
         foreach (LengthBox box in new[] { _buildUp, _minScreed, _thresholdThickness })
             box.UseUnits(units);
@@ -90,8 +93,8 @@ internal sealed class FloorSettingsSection : IImportSettingsSection
         _slabType.Items.Add(DefaultTypeText);
         foreach (string type in types)
             _slabType.Items.Add(type);
-        int slabIndex = _settings.SlabTypeKey is null ? -1 : _slabType.Items.IndexOf(_settings.SlabTypeKey);
-        _slabType.SelectedIndex = slabIndex >= 0 ? slabIndex : 0;
+        string? slabType = ShownType(_settings.SlabTypeKey, allTypes, types);
+        _slabType.SelectedIndex = slabType is null ? 0 : _slabType.Items.IndexOf(slabType);
 
         var codeColumn = new DataGridViewTextBoxColumn { HeaderText = "Finish Code", ReadOnly = true, FillWeight = 40 };
         var typeColumn = new DataGridViewComboBoxColumn
@@ -111,9 +114,7 @@ internal sealed class FloorSettingsSection : IImportSettingsSection
         {
             string? key = _settings.FinishTypeMap.Entries
                 .LastOrDefault(e => string.Equals(e.Code, code, StringComparison.OrdinalIgnoreCase))?.TypeKey;
-            string shown = key is not null && types.Contains(key, StringComparer.OrdinalIgnoreCase)
-                ? types.First(t => string.Equals(t, key, StringComparison.OrdinalIgnoreCase))
-                : DefaultTypeText;
+            string shown = ShownType(key, allTypes, types) ?? DefaultTypeText;
             _finishTypes.Rows.Add(code, shown);
         }
 
@@ -247,6 +248,34 @@ internal sealed class FloorSettingsSection : IImportSettingsSection
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
             .ToList();
+
+    /// <summary>
+    /// Whether the import made a floor type: its name is one <see cref="FloorTypeNaming"/> makes and
+    /// the type in its brackets is in the project (so a type of the user's own that merely looks alike stays).
+    /// </summary>
+    private static bool MadeByImport(string name, IReadOnlyList<string> allTypes) =>
+        FloorTypeNaming.TemplateChain(name) is { Count: > 0 } chain &&
+        allTypes.Contains(chain[0], StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The listed type a saved type key is shown as. A type the import made is shown as the type it
+    /// was made from, which the import copies in its place; <c>null</c> when the list has neither.
+    /// </summary>
+    private static string? ShownType(string? key, IReadOnlyList<string> allTypes, IReadOnlyList<string> listed)
+    {
+        if (key is null)
+            return null;
+
+        string type = key;
+        foreach (string template in FloorTypeNaming.TemplateChain(key))
+        {
+            if (!allTypes.Contains(template, StringComparer.OrdinalIgnoreCase))
+                break;
+            type = template;
+        }
+
+        return listed.FirstOrDefault(t => string.Equals(t, type, StringComparison.OrdinalIgnoreCase));
+    }
 
     private static Label Text(string text) => new() { Text = text, AutoSize = true, Margin = new Padding(3, 6, 3, 3) };
 
