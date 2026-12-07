@@ -46,10 +46,10 @@ internal sealed class UnitSettingsSection : IImportSettingsSection, IChecklistIt
             _units.Items.Add(new UnitItem(unit, Capitalised(DrawingUnits.Name(unit))));
         _units.SelectedIndex = _settings.Unit is DrawingUnit chosen ? Array.IndexOf(Choices, chosen) + 1 : 0;
 
-        var group = new GroupBox { Text = "Drawing units", AutoSize = true, Dock = DockStyle.Top, Padding = new Padding(10) };
+        var group = new GroupBox { Text = "Drawing Units", AutoSize = true, Dock = DockStyle.Top, Padding = new Padding(10) };
         var layout = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, Dock = DockStyle.Fill };
         var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
-        row.Controls.Add(new Label { Text = "Units", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 7, 10, 3) });
+        row.Controls.Add(new Label { Text = "Units:", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 7, 10, 3) });
         row.Controls.Add(_units);
         layout.Controls.Add(row);
 
@@ -126,7 +126,7 @@ internal sealed class UnitSettingsSection : IImportSettingsSection, IChecklistIt
             yield break;
 
         yield return (found.MeasuredUnit == DrawingUnit.Unknown
-            ? "The wall thicknesses tell no unit (no wall layer with two faces measured)."
+            ? "The unit cannot be determined from the wall thicknesses (no wall with two faces measured)."
             : $"The wall thicknesses match {DrawingUnits.Name(found.MeasuredUnit)}.", false);
         yield return ($"The file declares {DrawingUnits.Name(found.FileUnit)} (INSUNITS).", false);
         if (found.MeasuredUnit != DrawingUnit.Unknown && found.FileUnit != DrawingUnit.Unknown && found.MeasuredUnit != found.FileUnit)

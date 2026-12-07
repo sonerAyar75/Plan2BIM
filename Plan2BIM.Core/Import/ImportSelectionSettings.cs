@@ -36,4 +36,17 @@ public sealed class ImportSelectionSettings
         else
             _excluded.Add(category.Key);
     }
+
+    /// <summary>Keys of the categories that are not imported, sorted.</summary>
+    public IReadOnlyList<string> ExcludedKeys => _excluded.Order(StringComparer.Ordinal).ToList();
+
+    /// <summary>Replaces the categories that are not imported.</summary>
+    /// <param name="keys">Category keys.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="keys"/> is <c>null</c>.</exception>
+    public void SetExcludedKeys(IEnumerable<string> keys)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        _excluded.Clear();
+        _excluded.UnionWith(keys.Where(k => !string.IsNullOrWhiteSpace(k)));
+    }
 }

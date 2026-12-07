@@ -39,9 +39,17 @@ internal sealed class ImportSettingsForm : PagedSettingsForm
     private readonly CheckBox _skipExisting = new()
     {
         Text = "Skip elements that already exist in the model\n" +
-               "(same kind at the same place on the same level; doors and windows are placed in existing walls)",
+               "Matched by category, location and level; doors and windows are hosted in existing walls.",
         AutoSize = true,
         Margin = new Padding(3, 3, 3, 3)
+    };
+
+    private readonly CheckBox _saveAsDefaults = new()
+    {
+        Text = "Save as defaults",
+        AutoSize = true,
+        Anchor = AnchorStyles.Left,
+        Margin = new Padding(0, 6, 24, 0)
     };
 
     /// <summary>Builds the dialog.</summary>
@@ -66,10 +74,10 @@ internal sealed class ImportSettingsForm : PagedSettingsForm
         ImportSourceChoice? source = null,
         string? reloadText = null)
         : base(
-            "Import settings",
+            drawingFileName is null ? "Default Settings" : "Import Settings",
             drawingFileName is null
-                ? "Options for the next imports, kept until Revit is closed."
-                : "Pages in amber or red need a look.",
+                ? "Applied to every new import. Stored on this computer."
+                : "Pages marked amber or red need attention.",
             drawingFileName is null ? "Save" : "Import")
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
@@ -79,7 +87,7 @@ internal sealed class ImportSettingsForm : PagedSettingsForm
         _source = source;
 
         _context = new ImportSettingsContext(document, drawingFileName is not null, IsIncluded);
-        Levels = new LevelSettingsSection(drawingSlabMm, preferredBaseLevelName);
+        Levels = new LevelSettingsSection(settings, drawingSlabMm, preferredBaseLevelName);
         _sections = new IImportSettingsSection[] { Levels }.Concat(moduleSections).ToList();
 
         foreach (ImportCategoryChoice choice in categories)
@@ -97,13 +105,15 @@ internal sealed class ImportSettingsForm : PagedSettingsForm
 
         _skipExisting.Checked = settings.Selection.SkipExisting;
 
-        Text = drawingFileName is null ? $"{ProductInfo.Name} - Import Settings" : $"{ProductInfo.Name} - Import - {drawingFileName}";
+        Text = drawingFileName is null ? $"{ProductInfo.Name} - Default Settings" : $"{ProductInfo.Name} - Import - {drawingFileName}";
 
         SuspendLayout();
         if (drawingFileName is not null)
         {
             SetHeader(DrawingBar(drawingFileName, reloadText));
             ShowProblemList();
+            new ToolTip().SetToolTip(_saveAsDefaults, "Use these choices as the default settings of every new import.");
+            AddFooterOption(_saveAsDefaults);
         }
 
         foreach (ImportSettingsPage page in ImportSettingsPage.All)
@@ -115,7 +125,7 @@ internal sealed class ImportSettingsForm : PagedSettingsForm
 
             AddPage(page);
             if (boxes.Count > 0)
-                SetPageTop(page, CategoryGroup(boxes));
+                SetPageTop(page, CategoryGroup(boxes, drawingFileName is null ? "Checked by Default" : "Import"));
             foreach (IImportSettingsSection section in sections)
             {
                 foreach (System.Windows.Forms.Control control in section.CreateControls(_context))
@@ -239,7 +249,7 @@ internal sealed class ImportSettingsForm : PagedSettingsForm
             var browse = new Button { Text = "...", Margin = new Padding(6, 3, 0, 0) };
             SettingsTheme.StyleSecondary(browse);
             FitHeight(browse, list.Height, LogicalToDeviceUnits(36));
-            new ToolTip().SetToolTip(browse, "Choose a DXF or DWG file on disk");
+            new ToolTip().SetToolTip(browse, "Select a DXF or DWG file");
             browse.Click += (_, _) =>
             {
                 using var dialog = new OpenFileDialog
@@ -260,7 +270,7 @@ internal sealed class ImportSettingsForm : PagedSettingsForm
             SettingsTheme.StyleSecondary(reload);
             int height = bar.Controls.OfType<ComboBox>().FirstOrDefault()?.Height ?? reload.PreferredSize.Height;
             FitHeight(reload, height, TextRenderer.MeasureText(reloadText, reload.Font).Width + LogicalToDeviceUnits(24));
-            new ToolTip().SetToolTip(reload, "Changed the drawing? Save it in AutoCAD, then reload: it is read again and these settings open again.");
+            new ToolTip().SetToolTip(reload, "After saving changes to the drawing, click Reload to read it again.");
             reload.Click += (_, _) => DialogResult = DialogResult.Retry;
             bar.Controls.Add(reload);
         }
@@ -353,7 +363,7 @@ internal sealed class ImportSettingsForm : PagedSettingsForm
 
         if (empty && layers?.HasLayersToMap != true)
             yield return (ImportSettingsPage.General, ChecklistStatus.Blocking(
-                "Nothing to import: the drawing has no walls, columns, doors, windows or floors on Plan2BIM layers. Choose another drawing."));
+                "Nothing to import: no walls, columns, doors, windows or floors were found on Plan2BIM layers. Select another drawing."));
 
         foreach (IChecklistItem item in _sections.OfType<IChecklistItem>().OrderBy(i => i.ChecklistOrder))
         {
@@ -380,10 +390,10 @@ internal sealed class ImportSettingsForm : PagedSettingsForm
             return status;
         if (layers.HasChanges)
             return ChecklistStatus.Warning(
-                "Changed: the counts are updated when the drawing is read again (Reload, or Import).",
-                "the layer choices are read on Import");
+                "Layer mapping changed. Element counts update on Reload or Import.",
+                "Layer mapping changed");
         if (empty && layers.HasLayersToMap)
-            return ChecklistStatus.Blocking("Nothing found on Plan2BIM layers. Choose what each layer of the drawing is read as.");
+            return ChecklistStatus.Blocking("No elements found on Plan2BIM layers. Map the drawing layers on the Layers page.");
         return status;
     }
 
@@ -418,11 +428,13 @@ internal sealed class ImportSettingsForm : PagedSettingsForm
             .ToList();
 
     /// <summary>The "Import" group of a page: the check boxes of its categories.</summary>
-    private static GroupBox CategoryGroup(IReadOnlyList<CheckBox> boxes)
+    /// <param name="boxes">The check boxes.</param>
+    /// <param name="title">Title of the group.</param>
+    private static GroupBox CategoryGroup(IReadOnlyList<CheckBox> boxes, string title)
     {
         var group = new GroupBox
         {
-            Text = "Import",
+            Text = title,
             AutoSize = true,
             AutoSizeMode = AutoSizeMode.GrowAndShrink,
             Padding = new Padding(10)
@@ -444,7 +456,7 @@ internal sealed class ImportSettingsForm : PagedSettingsForm
     {
         var group = new GroupBox
         {
-            Text = "Existing elements",
+            Text = "Existing Elements",
             AutoSize = true,
             AutoSizeMode = AutoSizeMode.GrowAndShrink,
             Padding = new Padding(10)
@@ -485,7 +497,7 @@ internal sealed class ImportSettingsForm : PagedSettingsForm
         if (!_context.DrawingLoaded)
             return null;
         ChecklistStatus? worst = Checks().Where(c => c.Page == page).Select(c => c.Status).OrderByDescending(s => s.State).FirstOrDefault();
-        return worst is null ? null : worst.State == ChecklistState.Blocking ? worst.Summary ?? "Must be fixed" : worst.Summary ?? "Check the warning";
+        return worst is null ? null : worst.State == ChecklistState.Blocking ? worst.Summary ?? "Must be resolved" : worst.Summary ?? "Review the warning";
     }
 
     /// <summary>The chosen categories with their counts, or "Not imported".</summary>
@@ -516,7 +528,7 @@ internal sealed class ImportSettingsForm : PagedSettingsForm
         if (!ReloadRequested && _context.DrawingLoaded && IncludedCategoryKeys.Count == 0)
         {
             e.Cancel = true;
-            MessageBox.Show(this, "Choose at least one category to import.",
+            MessageBox.Show(this, "Select at least one category to import.",
                 ProductInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
@@ -538,5 +550,9 @@ internal sealed class ImportSettingsForm : PagedSettingsForm
         foreach ((ImportCategory category, CheckBox box) in _categoryBoxes.Values)
             _settings.Selection.SetIncluded(category, box.Checked);
         _settings.Selection.SkipExisting = SkipExisting;
+
+        if (DialogResult == DialogResult.OK && _context.DrawingLoaded && _saveAsDefaults.Checked &&
+            _settings.SaveAsDefaults() is string error)
+            MessageBox.Show(this, error, ProductInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
     }
 }

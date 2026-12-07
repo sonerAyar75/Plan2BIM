@@ -20,30 +20,29 @@ internal sealed class ImportSettingsPage
     /// <summary>Levels, drawing units and existing elements: shared by every kind of element.</summary>
     public static ImportSettingsPage General { get; } = new(
         "General",
-        "The levels the elements are placed on, the units the drawing is read in, and what happens to elements already in the model.");
+        "Levels, drawing units and handling of existing elements.");
 
     /// <summary>Layers: the user's layer names read as Plan2BIM layers.</summary>
     public static ImportSettingsPage Layers { get; } = new(
         "Layers",
-        "Layers of the drawing without Plan2BIM names, and what each is read as. A drawing on Plan2BIM layer names needs nothing here.");
+        "Map drawing layers that do not use Plan2BIM names. Not needed for drawings on Plan2BIM layers.");
 
     /// <summary>Walls and columns.</summary>
     public static ImportSettingsPage WallsAndColumns { get; } = new(
-        "Walls and columns",
-        "Walls take their thickness from the drawing and their height from the General page. " +
-        "The options below decide how columns are made.",
+        "Walls and Columns",
+        "Wall thickness comes from the drawing, wall height from the General page. Choose how columns are created.",
         ImportCategories.Walls, ImportCategories.Columns);
 
     /// <summary>Doors, windows and empty openings.</summary>
     public static ImportSettingsPage Openings { get; } = new(
         "Openings",
-        "Doors, windows and empty openings are placed in the walls. Every TYPE code of the drawing needs a Revit type.",
+        "Doors, windows and openings are hosted in walls. Each TYPE code needs a Revit type.",
         ImportCategories.Doors, ImportCategories.Windows, ImportCategories.EmptyOpenings);
 
     /// <summary>Structural slabs and floor finishes.</summary>
     public static ImportSettingsPage Floors { get; } = new(
         "Floors",
-        "Structural slabs, and finishes with their screed, are placed on the base level of the General page.",
+        "Slabs and floor finishes are placed on the base level.",
         ImportCategories.Slabs, ImportCategories.FloorFinishes);
 
     /// <summary>Every page, in navigation order.</summary>

@@ -38,7 +38,8 @@ internal sealed class OpeningSettingsSection : IImportSettingsSection, ICategory
             CollectTypeKeys(context.Document, BuiltInCategory.OST_Doors),
             CollectTypeKeys(context.Document, BuiltInCategory.OST_Windows),
             SelectedUsages(context),
-            context.Document.GetUnits());
+            context.Document.GetUnits(),
+            defaultsOnly: !context.DrawingLoaded);
         Refresh(context);
         return new Control[] { _editor.HeightsGroup, _editor.TypesGroup };
     }
@@ -86,18 +87,18 @@ internal sealed class OpeningSettingsSection : IImportSettingsSection, ICategory
         if (codes.Count == 0)
             return null;
         if (!_editor.TryReadMap(out OpeningTypeMap map, out string? error, commitEdit: false))
-            return ChecklistStatus.Blocking(error ?? "The type table has an error.");
+            return ChecklistStatus.Blocking(error ?? "The type table contains an error.");
 
         List<OpeningCodeUsage> unmapped = _editor.Unmapped(map).Where(u => u.Category == kind).ToList();
         if (unmapped.Count == 0)
-            return ChecklistStatus.Ready(codes.Count == 1 ? "The TYPE code has a Revit type." : $"All {codes.Count} TYPE codes have a Revit type.");
+            return ChecklistStatus.Ready("All TYPE codes are assigned.");
 
         string noun = kind == OpeningCategory.Door ? "doors" : "windows";
         int skipped = unmapped.Sum(u => u.Count);
         string names = string.Join(", ", unmapped.Take(5).Select(u => u.Code.Length == 0 ? "(no TYPE)" : u.Code)) + (unmapped.Count > 5 ? ", ..." : string.Empty);
         return ChecklistStatus.Warning(
-            $"{unmapped.Count} TYPE code{(unmapped.Count == 1 ? string.Empty : "s")} without a Revit type ({names}): {skipped} {noun} will be skipped.",
-            $"{skipped} {noun} will be skipped");
+            $"{unmapped.Count} TYPE code{(unmapped.Count == 1 ? string.Empty : "s")} {(unmapped.Count == 1 ? "has" : "have")} no Revit type ({names}). {skipped} {noun} will not be created.",
+            $"{skipped} {noun} will not be created");
     }
 
     /// <inheritdoc />

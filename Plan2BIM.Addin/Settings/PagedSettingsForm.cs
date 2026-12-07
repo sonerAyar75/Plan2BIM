@@ -26,6 +26,7 @@ internal class PagedSettingsForm : Form
     private readonly List<PageView> _pages = new();
     private PageView? _current;
     private readonly Label _footerMessage;
+    private readonly FlowLayoutPanel _buttons;
     private readonly Panel _header;
     private readonly Panel _headerLine;
     private readonly ProblemList _problems;
@@ -133,7 +134,7 @@ internal class PagedSettingsForm : Form
         var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Margin = Padding.Empty };
         SettingsTheme.StyleSecondary(cancel);
 
-        var buttons = new FlowLayoutPanel
+        var buttons = _buttons = new FlowLayoutPanel
         {
             FlowDirection = FlowDirection.RightToLeft,
             AutoSize = true,
@@ -282,6 +283,10 @@ internal class PagedSettingsForm : Form
         _headerLine.Visible = true;
         _root.RowStyles[1] = new RowStyle(SizeType.Absolute, 1);
     }
+
+    /// <summary>Adds an option (for example a check box) to the button bar, left of the buttons.</summary>
+    /// <param name="control">The option.</param>
+    protected void AddFooterOption(Control control) => _buttons.Controls.Add(control);
 
     /// <summary>Shows a line in the button bar, left of the buttons.</summary>
     /// <param name="text">Text; empty for none.</param>

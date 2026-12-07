@@ -38,11 +38,11 @@ internal sealed class FloorSettingsSection : IImportSettingsSection
     };
 
     /// <summary>List entry for "the finish of the room the door opens into".</summary>
-    private const string SwingRoomText = "(room the door opens into)";
+    private const string SwingRoomText = "(finish of the room the door opens into)";
 
     private readonly CheckBox _useRooms = new()
     {
-        Text = "Lay the finish of a text on a finish layer over its whole room",
+        Text = "Apply room finish labels to the whole room",
         AutoSize = true
     };
 
@@ -53,7 +53,7 @@ internal sealed class FloorSettingsSection : IImportSettingsSection
         Margin = new Padding(20, 0, 3, 6)
     };
 
-    private readonly CheckBox _thresholds = new() { Text = "Thresholds under doors and passages", AutoSize = true };
+    private readonly CheckBox _thresholds = new() { Text = "Create thresholds under doors and openings", AutoSize = true };
     private readonly ComboBox _thresholdCode = new() { DropDownStyle = ComboBoxStyle.DropDown, Width = 230 };
     private readonly LengthBox _thresholdThickness = new(5, 200, 10);
 
@@ -93,10 +93,10 @@ internal sealed class FloorSettingsSection : IImportSettingsSection
         int slabIndex = _settings.SlabTypeKey is null ? -1 : _slabType.Items.IndexOf(_settings.SlabTypeKey);
         _slabType.SelectedIndex = slabIndex >= 0 ? slabIndex : 0;
 
-        var codeColumn = new DataGridViewTextBoxColumn { HeaderText = "Finish code", ReadOnly = true, FillWeight = 40 };
+        var codeColumn = new DataGridViewTextBoxColumn { HeaderText = "Finish Code", ReadOnly = true, FillWeight = 40 };
         var typeColumn = new DataGridViewComboBoxColumn
         {
-            HeaderText = "Made from floor type",
+            HeaderText = "Based on Floor Type",
             FillWeight = 60,
             FlatStyle = FlatStyle.Flat,
             DisplayStyle = DataGridViewComboBoxDisplayStyle.DropDownButton
@@ -117,22 +117,22 @@ internal sealed class FloorSettingsSection : IImportSettingsSection
             _finishTypes.Rows.Add(code, shown);
         }
 
-        _heightsGroup = Group("Heights and slab type");
+        _heightsGroup = Group("Heights and Slab Type");
         var heights = new TableLayoutPanel { ColumnCount = 2, RowCount = 4, AutoSize = true, Dock = DockStyle.Fill };
-        heights.Controls.Add(Text("Finished floor above the slab top:"), 0, 0);
+        heights.Controls.Add(Text("Floor build-up (slab top to finished floor):"), 0, 0);
         heights.Controls.Add(_buildUp, 1, 0);
-        heights.Controls.Add(Text("Thinnest screed without a warning:"), 0, 1);
+        heights.Controls.Add(Text("Minimum screed thickness:"), 0, 1);
         heights.Controls.Add(_minScreed, 1, 1);
-        heights.Controls.Add(Text("Slab types are made from:"), 0, 2);
+        heights.Controls.Add(Text("Slab type:"), 0, 2);
         heights.Controls.Add(_slabType, 0, 3);
         heights.SetColumnSpan(_slabType, 2);
         _heightsGroup.Controls.Add(heights);
 
-        _finishGroup = Group("Finish types");
+        _finishGroup = Group("Finish Types");
         var finishes = new TableLayoutPanel { ColumnCount = 1, RowCount = 2, AutoSize = true, Dock = DockStyle.Fill };
         finishes.Controls.Add(Text(
-            "Finish and screed become one floor; its type is made from the floor type of its code.\n" +
-            "The row * is used for codes without their own row."), 0, 0);
+            "Finish and screed are created as one floor, based on the floor type of its code.\n" +
+            "The * row applies to codes without their own row."), 0, 0);
         finishes.Controls.Add(_finishTypes, 0, 1);
         _finishGroup.Controls.Add(finishes);
 
@@ -147,7 +147,7 @@ internal sealed class FloorSettingsSection : IImportSettingsSection
         _thresholdCode.TextChanged += (_, _) => UpdateThresholdState();
         _thresholds.CheckedChanged += (_, _) => UpdateThresholdState();
 
-        _roomsGroup = Group("Rooms and thresholds");
+        _roomsGroup = Group("Rooms and Thresholds");
         var rooms = new TableLayoutPanel { ColumnCount = 1, RowCount = 4, AutoSize = true, Dock = DockStyle.Fill };
         rooms.Controls.Add(_useRooms, 0, 0);
         rooms.Controls.Add(_roomsNote, 0, 1);
@@ -155,13 +155,16 @@ internal sealed class FloorSettingsSection : IImportSettingsSection
         var threshold = new TableLayoutPanel { ColumnCount = 2, RowCount = 2, AutoSize = true, Margin = new Padding(20, 0, 3, 3) };
         threshold.Controls.Add(Text("Threshold finish:"), 0, 0);
         threshold.Controls.Add(_thresholdCode, 1, 0);
-        threshold.Controls.Add(Text("Its thickness:"), 0, 1);
+        threshold.Controls.Add(Text("Threshold thickness:"), 0, 1);
         threshold.Controls.Add(_thresholdThickness, 1, 1);
         rooms.Controls.Add(threshold, 0, 3);
         _roomsGroup.Controls.Add(rooms);
 
         Refresh(context);
-        return new Control[] { _heightsGroup, _finishGroup, _roomsGroup };
+        // The finish codes belong to a drawing and a project: the default settings leave them out.
+        return context.DrawingLoaded
+            ? new Control[] { _heightsGroup, _finishGroup, _roomsGroup }
+            : new Control[] { _heightsGroup, _roomsGroup };
     }
 
     /// <inheritdoc />
@@ -185,7 +188,7 @@ internal sealed class FloorSettingsSection : IImportSettingsSection
         _useRooms.Enabled = walls;
         _roomsNote.Text = walls
             ? string.Empty
-            : "Create the walls first: the rooms are bounded by them (import walls now, or before).";
+            : "Rooms are bounded by walls. Import the walls first, or together with the floors.";
         _roomsNote.Visible = !walls;
 
         _thresholds.Enabled = context.IsIncluded(ImportCategories.Doors) || context.IsIncluded(ImportCategories.EmptyOpenings);

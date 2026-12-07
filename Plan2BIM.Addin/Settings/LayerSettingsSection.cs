@@ -1,3 +1,4 @@
+using System.IO;
 using Plan2BIM.Core.Pipeline;
 using Plan2BIM.Core.Layers;
 using System.Drawing;
@@ -14,17 +15,20 @@ namespace Plan2BIM.Addin.Settings;
 internal sealed class LayerSettingsSection : IImportSettingsSection, IChecklistItem
 {
     /// <summary>The choice of a layer left out on purpose (<see cref="LayerMapRule.NotReadTarget"/>).</summary>
-    private const string NotRead = "Don't read";
+    private const string NotRead = "Ignore";
     private const int LayerColumn = 0;
     private const int CountColumn = 1;
     private const int TargetColumn = 2;
     private const int MaxVisibleRows = 12;
 
     private readonly LayerImportSettings _settings;
-    private readonly IReadOnlyList<LayerCount> _layers;
+    private IReadOnlyList<LayerCount> _layers;
     private readonly bool _drawingLoaded;
     private readonly string? _reloadText;
     private LayerMap _base;
+
+    /// <summary>The rules as the user layer map file holds them: the default settings write the file when they differ.</summary>
+    private LayerMap _fileMap;
 
     private readonly DataGridView _grid = new()
     {
@@ -39,7 +43,19 @@ internal sealed class LayerSettingsSection : IImportSettingsSection, IChecklistI
         ScrollBars = ScrollBars.Vertical
     };
     private readonly ContextMenuStrip _targetMenu = new();
-    private readonly Label _intro =new() { AutoSize = true, MaximumSize = new Size(560, 0), Margin = new Padding(3, 3, 3, 6) };
+    private readonly Label _intro = new() { AutoSize = true, MaximumSize = new Size(560, 0), Margin = new Padding(3, 3, 3, 6) };
+    private readonly Label _filePath = new()
+    {
+        AutoSize = false,
+        Width = 300,
+        AutoEllipsis = true,
+        Anchor = AnchorStyles.Left,
+        Margin = new Padding(3, 7, 6, 3)
+    };
+
+    /// <summary>Where the default settings keep the user layer map when the user has not chosen a file.</summary>
+    private static string DefaultUserMapPath =>
+        Path.Combine(Path.GetDirectoryName(ImportSettings.DefaultsPath) ?? string.Empty, "UserLayerMap.txt");
 
     /// <summary>Creates the section.</summary>
     /// <param name="settings">Session layer settings: the choices shown first, and where the confirmed choices are stored.</param>
@@ -52,6 +68,7 @@ internal sealed class LayerSettingsSection : IImportSettingsSection, IChecklistI
         ArgumentNullException.ThrowIfNull(contents);
         _drawingLoaded = contents.Count > 0;
         _base = settings.Map;
+        _fileMap = settings.Map;
 
         // With a drawing: its layers that Plan2BIM does not read under their own names. Without
         // one: the layers of the session choices, so they can be changed or saved.
@@ -72,7 +89,7 @@ internal sealed class LayerSettingsSection : IImportSettingsSection, IChecklistI
         get
         {
             if (_layers.Count == 0)
-                return "Nothing to map";
+                return _drawingLoaded ? "No mapping required" : "No user layer map";
             List<string?> targets = _grid.Rows.Count == _layers.Count
                 ? _grid.Rows.Cast<DataGridViewRow>().Select(TargetOf).ToList()
                 : _layers.Select(l => CurrentTarget(_base, l.Layer)).ToList();
@@ -81,9 +98,9 @@ internal sealed class LayerSettingsSection : IImportSettingsSection, IChecklistI
             int mapped = targets.Count - notRead - undecided;
             return string.Join(" · ", new[]
             {
-                undecided > 0 && _drawingLoaded ? $"{undecided} to choose" : null,
+                undecided > 0 && _drawingLoaded ? $"{undecided} unmapped" : null,
                 mapped > 0 ? $"{mapped} mapped" : null,
-                notRead > 0 ? $"{notRead} not read" : null
+                notRead > 0 ? $"{notRead} ignored" : null
             }.Where(p => p is not null));
         }
     }
@@ -94,9 +111,9 @@ internal sealed class LayerSettingsSection : IImportSettingsSection, IChecklistI
     /// <inheritdoc />
     public IReadOnlyList<Control> CreateControls(ImportSettingsContext context)
     {
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Layer in the drawing", FillWeight = 40, ReadOnly = true });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Elements", FillWeight = 15, ReadOnly = true });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Read as", FillWeight = 45 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = _drawingLoaded ? "Drawing Layer" : "Layer Name", FillWeight = 40, ReadOnly = true });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Elements", FillWeight = 15, ReadOnly = true, Visible = _drawingLoaded });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Read As", FillWeight = 45 });
         foreach (LayerCount layer in _layers)
             _grid.Rows.Add(layer.Layer, layer.Count > 0 ? layer.Count.ToString() : string.Empty, string.Empty);
         ShowChoices(_base);
@@ -133,18 +150,17 @@ internal sealed class LayerSettingsSection : IImportSettingsSection, IChecklistI
                 OnChoicesChanged();
         };
 
-        int visibleRows = Math.Clamp(_layers.Count, 1, MaxVisibleRows);
-        _grid.Height = _grid.ColumnHeadersHeight + visibleRows * _grid.RowTemplate.Height + 2;
-        _grid.Visible = _layers.Count > 0;
-
-        var load = new Button { Text = "Load from file...", AutoSize = true };
-        var save = new Button { Text = "Save to file...", AutoSize = true };
+        ResizeGrid();
+        if (!_drawingLoaded)
+            return new Control[] { UserMapGroup() };
+        var load = new Button { Text = "Load from File...", AutoSize = true };
+        var save = new Button { Text = "Save to File...", AutoSize = true };
         load.Click += (_, _) => LoadFromFile();
         save.Click += (_, _) => SaveToFile();
         var fileButtons = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, Margin = new Padding(0, 4, 0, 0) };
         if (_drawingLoaded && _layers.Count > 0)
         {
-            var rest = new Button { Text = "Don't read the rest", AutoSize = true, Margin = new Padding(3, 3, 24, 3) };
+            var rest = new Button { Text = "Ignore Remaining", AutoSize = true, Margin = new Padding(3, 3, 24, 3) };
             rest.Click += (_, _) => NotReadTheRest();
             fileButtons.Controls.Add(rest);
         }
@@ -158,16 +174,15 @@ internal sealed class LayerSettingsSection : IImportSettingsSection, IChecklistI
         }
 
         _intro.Text = _layers.Count > 0
-            ? "These layers do not have Plan2BIM names. Right-click (or double-click) a Read as cell to choose\n" +
-              "what it is read as, or Don't read to leave the layer out on purpose; another Plan2BIM layer\n" +
-              "(for example WALL-12.5) can be typed in the cell."
+            ? "These layers do not use Plan2BIM names. Right-click or double-click a Read As cell to assign\n" +
+              "a Plan2BIM layer, or choose Ignore to exclude it. A Plan2BIM layer such as WALL-12.5 can also be typed."
             : _drawingLoaded
-                ? "Every layer of the drawing is read: nothing to map."
+                ? "All layers use Plan2BIM names. No mapping required."
                 : "Open a drawing to map its layers. Choices saved to a file can be loaded here.";
 
         var group = new GroupBox
         {
-            Text = "Your layer names",
+            Text = "Layer Mapping",
             AutoSize = true,
             AutoSizeMode = AutoSizeMode.GrowAndShrink,
             Padding = new Padding(10),
@@ -180,7 +195,7 @@ internal sealed class LayerSettingsSection : IImportSettingsSection, IChecklistI
         if (_reloadText is not null)
             layout.Controls.Add(new Label
             {
-                Text = "Changed the drawing? Save it in AutoCAD, then reload: it is read again and these settings open again.",
+                Text = "After saving changes to the drawing, click Reload to read it again.",
                 AutoSize = true,
                 MaximumSize = new Size(560, 0),
                 ForeColor = SettingsTheme.MutedText,
@@ -206,13 +221,118 @@ internal sealed class LayerSettingsSection : IImportSettingsSection, IChecklistI
         if (problems.Count == 0)
             return true;
 
-        MessageBox.Show(owner, "Some layers are read as names Plan2BIM does not know:\n" + string.Join("\n", problems.Take(10)),
+        MessageBox.Show(owner, "Unknown Plan2BIM layers:\n" + string.Join("\n", problems.Take(10)),
             ProductInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         return false;
     }
 
     /// <inheritdoc />
-    public void Save() => _settings.Map = CurrentMap();
+    /// <remarks>
+    /// The default settings also write changed rules to the user layer map file (a new file in the
+    /// settings folder when none was chosen), so the next imports read them.
+    /// </remarks>
+    public void Save()
+    {
+        LayerMap map = CurrentMap();
+        _settings.Map = map;
+        if (_drawingLoaded || map.Rules.Count == 0 || SameRules(map, _fileMap))
+            return;
+
+        string path = _settings.MapFilePath ?? DefaultUserMapPath;
+        try
+        {
+            LayerMapFile.Write(path, map);
+            _settings.MapFilePath = path;
+            _fileMap = map;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(_grid.FindForm(), $"The user layer map could not be saved to {path}:\n{ex.Message}", ProductInfo.Name,
+                MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    /// <summary>Whether two maps hold the same rules in the same order.</summary>
+    private static bool SameRules(LayerMap a, LayerMap b) =>
+        a.Rules.Select(r => r.ToString()).SequenceEqual(b.Rules.Select(r => r.ToString()));
+
+    /// <summary>
+    /// The Layers page of the default settings: the user layer map file, read for every import, and
+    /// its rules, which can be changed here.
+    /// </summary>
+    private GroupBox UserMapGroup()
+    {
+        var choose = new Button { Text = "Choose File...", AutoSize = true };
+        var saveAs = new Button { Text = "Save As...", AutoSize = true };
+        var clear = new Button { Text = "Clear", AutoSize = true };
+        choose.Click += (_, _) => LoadFromFile();
+        saveAs.Click += (_, _) => SaveToFile();
+        clear.Click += (_, _) => ClearFile();
+        var fileRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
+        fileRow.Controls.Add(new Label { Text = "Map file:", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 7, 10, 3) });
+        fileRow.Controls.Add(_filePath);
+        fileRow.Controls.Add(choose);
+        fileRow.Controls.Add(saveAs);
+        fileRow.Controls.Add(clear);
+        ShowUserMapState();
+
+        var group = new GroupBox
+        {
+            Text = "User Layer Map",
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Padding = new Padding(10),
+            Dock = DockStyle.Top
+        };
+        var layout = new TableLayoutPanel { ColumnCount = 1, RowCount = 3, AutoSize = true, Dock = DockStyle.Fill };
+        layout.Controls.Add(_intro, 0, 0);
+        layout.Controls.Add(fileRow, 0, 1);
+        layout.Controls.Add(_grid, 0, 2);
+        group.Controls.Add(layout);
+        ShowProblems();
+        return group;
+    }
+
+    /// <summary>The file row and the intro of the user layer map.</summary>
+    private void ShowUserMapState()
+    {
+        _filePath.Text = string.IsNullOrWhiteSpace(_settings.MapFilePath) ? "(none)" : _settings.MapFilePath;
+        _intro.Text = _layers.Count > 0
+            ? "Layer mapping rules applied to every import. Right-click or double-click a Read As cell to change a rule.\n" +
+              "Changes are saved to the map file."
+            : "No user layer map. Choose a map file to apply its rules to every import.\n" +
+              "A map file can be created on the Layers page of an import with Save to File.";
+    }
+
+    /// <summary>The default settings: the rows are the rules of <paramref name="map"/>.</summary>
+    private void FillRuleRows(LayerMap map)
+    {
+        _base = map;
+        _layers = map.Rules.Select(r => new LayerCount(r.Pattern, 0)).ToList();
+        _grid.Rows.Clear();
+        foreach (LayerCount layer in _layers)
+            _grid.Rows.Add(layer.Layer, string.Empty, string.Empty);
+        ShowChoices(map);
+        ResizeGrid();
+        ShowUserMapState();
+    }
+
+    /// <summary>No user layer map: nothing is mapped by default.</summary>
+    private void ClearFile()
+    {
+        _settings.MapFilePath = null;
+        _fileMap = LayerMap.Empty;
+        FillRuleRows(LayerMap.Empty);
+        OnChoicesChanged();
+    }
+
+    /// <summary>The grid shows up to <see cref="MaxVisibleRows"/> rows, and is hidden when there are none.</summary>
+    private void ResizeGrid()
+    {
+        int visibleRows = Math.Clamp(_layers.Count, 1, MaxVisibleRows);
+        _grid.Height = _grid.ColumnHeadersHeight + visibleRows * _grid.RowTemplate.Height + 2;
+        _grid.Visible = _layers.Count > 0;
+    }
 
     /// <inheritdoc />
     public string ChecklistTitle => "Layers";
@@ -236,24 +356,24 @@ internal sealed class LayerSettingsSection : IImportSettingsSection, IChecklistI
     /// <inheritdoc />
     /// <remarks>
     /// A layer read as a name Plan2BIM does not know blocks the import, and so does a layer of the
-    /// drawing nothing was chosen for: it is read as a Plan2BIM layer, or left out with Don't read.
+    /// drawing nothing was chosen for: it is read as a Plan2BIM layer, or left out with Ignore.
     /// </remarks>
     public ChecklistStatus Check(ImportSettingsContext context)
     {
         List<string> problems = Problems().Select(p => p.Layer).ToList();
         if (problems.Count > 0)
-            return ChecklistStatus.Blocking($"Read as a name Plan2BIM does not know: {List(problems)}.");
+            return ChecklistStatus.Blocking($"Unknown Plan2BIM layer: {List(problems)}.");
 
         List<string> undecided = _drawingLoaded
             ? _grid.Rows.Cast<DataGridViewRow>().Where(r => TargetOf(r) is null).Select(LayerOf).ToList()
             : new List<string>();
         if (undecided.Count > 0)
             return ChecklistStatus.Blocking(
-                $"{(undecided.Count == 1 ? "1 layer is" : $"{undecided.Count} layers are")} not mapped: {List(undecided)}. Choose what each is read as, or Don't read.",
-                undecided.Count == 1 ? "1 layer to map" : $"{undecided.Count} layers to map");
+                $"{(undecided.Count == 1 ? "1 layer is" : $"{undecided.Count} layers are")} not mapped: {List(undecided)}. Assign a Plan2BIM layer or choose Ignore.",
+                undecided.Count == 1 ? "1 unmapped layer" : $"{undecided.Count} unmapped layers");
         if (_layers.Count == 0)
-            return ChecklistStatus.Ready("Every layer read has a Plan2BIM name.");
-        return ChecklistStatus.Ready($"Plan2BIM layer names, and {_layers.Count} other: {Detail}.");
+            return ChecklistStatus.Ready("All layers use Plan2BIM names.");
+        return ChecklistStatus.Ready($"{_layers.Count} layer{(_layers.Count == 1 ? string.Empty : "s")} without Plan2BIM names: {Detail}.");
     }
 
     /// <summary>The map with the choices of the grid.</summary>
@@ -265,7 +385,7 @@ internal sealed class LayerSettingsSection : IImportSettingsSection, IChecklistI
         string.Join(", ", names.Take(5)) + (names.Count > 5 ? ", ..." : string.Empty);
 
     /// <summary>
-    /// The menu of a Read as cell: Don't read, then the usual Plan2BIM layers grouped by kind, and
+    /// The menu of a Read as cell: Ignore, then the usual Plan2BIM layers grouped by kind, and
     /// Type another... to write a name in the cell. A choice is stored in the cell at once.
     /// </summary>
     private void ShowTargetMenu(int rowIndex, Point location)
@@ -293,7 +413,7 @@ internal sealed class LayerSettingsSection : IImportSettingsSection, IChecklistI
         }
 
         _targetMenu.Items.Add(new ToolStripSeparator());
-        _targetMenu.Items.Add(new ToolStripMenuItem("Type another...", null, (_, _) =>
+        _targetMenu.Items.Add(new ToolStripMenuItem("Enter Another...", null, (_, _) =>
         {
             _grid.CurrentCell = cell;
             _grid.BeginEdit(true);
@@ -350,7 +470,7 @@ internal sealed class LayerSettingsSection : IImportSettingsSection, IChecklistI
             return;
 
         e.Paint(e.CellBounds, DataGridViewPaintParts.All & ~DataGridViewPaintParts.ContentForeground);
-        TextRenderer.DrawText(e.Graphics, "(not mapped - right-click to choose)", e.CellStyle?.Font ?? _grid.Font, e.CellBounds,
+        TextRenderer.DrawText(e.Graphics, "(not mapped: right-click to assign)", e.CellStyle?.Font ?? _grid.Font, e.CellBounds,
             _drawingLoaded ? SettingsTheme.Danger : SystemColors.GrayText,
             TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
         e.Handled = true;
@@ -364,7 +484,7 @@ internal sealed class LayerSettingsSection : IImportSettingsSection, IChecklistI
     }
 
     /// <summary>
-    /// Don't read in grey, names Plan2BIM does not know in red with the reason as tooltip; an empty
+    /// Ignore in grey, names Plan2BIM does not know in red with the reason as tooltip; an empty
     /// cell shows its hint (<see cref="OnCellPainting"/>).
     /// </summary>
     private void ShowProblems()
@@ -378,7 +498,7 @@ internal sealed class LayerSettingsSection : IImportSettingsSection, IChecklistI
             cell.Style.ForeColor = undecided || problem is not null ? SettingsTheme.Danger
                 : target == LayerMapRule.NotReadTarget ? SettingsTheme.MutedText
                 : SettingsTheme.Text;
-            cell.ToolTipText = undecided ? "Choose what this layer is read as, or Don't read." : problem ?? string.Empty;
+            cell.ToolTipText = undecided ? "Assign a Plan2BIM layer, or choose Ignore." : problem ?? string.Empty;
         }
     }
 
@@ -396,7 +516,7 @@ internal sealed class LayerSettingsSection : IImportSettingsSection, IChecklistI
     {
         using var dialog = new OpenFileDialog
         {
-            Title = "Load layer map",
+            Title = "Load Layer Map",
             Filter = "Layer map files (*.txt;*.csv)|*.txt;*.csv|All files (*.*)|*.*",
             CheckFileExists = true,
             FileName = _settings.MapFilePath ?? string.Empty
@@ -407,9 +527,18 @@ internal sealed class LayerSettingsSection : IImportSettingsSection, IChecklistI
         try
         {
             LayerMap map = LayerMapFile.Read(dialog.FileName, out IReadOnlyList<string> errors);
-            _base = map;
             _settings.MapFilePath = dialog.FileName;
-            ShowChoices(map);
+            if (_drawingLoaded)
+            {
+                _base = map;
+                ShowChoices(map);
+            }
+            else
+            {
+                _fileMap = map;
+                FillRuleRows(map);
+            }
+
             OnChoicesChanged();
 
             if (errors.Count > 0)
@@ -418,7 +547,7 @@ internal sealed class LayerSettingsSection : IImportSettingsSection, IChecklistI
         }
         catch (Exception ex)
         {
-            MessageBox.Show(_grid.FindForm(), $"Could not read the file:\n{ex.Message}", ProductInfo.Name,
+            MessageBox.Show(_grid.FindForm(), $"The file could not be read:\n{ex.Message}", ProductInfo.Name,
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
@@ -437,7 +566,7 @@ internal sealed class LayerSettingsSection : IImportSettingsSection, IChecklistI
 
         using var dialog = new SaveFileDialog
         {
-            Title = "Save layer map",
+            Title = "Save Layer Map",
             Filter = "Layer map files (*.txt)|*.txt|CSV files (*.csv)|*.csv|All files (*.*)|*.*",
             FileName = _settings.MapFilePath ?? "LayerMap.txt"
         };
@@ -446,12 +575,18 @@ internal sealed class LayerSettingsSection : IImportSettingsSection, IChecklistI
 
         try
         {
-            LayerMapFile.Write(dialog.FileName, CurrentMap());
+            LayerMap map = CurrentMap();
+            LayerMapFile.Write(dialog.FileName, map);
             _settings.MapFilePath = dialog.FileName;
+            if (!_drawingLoaded)
+            {
+                _fileMap = map;
+                ShowUserMapState();
+            }
         }
         catch (Exception ex)
         {
-            MessageBox.Show(_grid.FindForm(), $"Could not save the file:\n{ex.Message}", ProductInfo.Name,
+            MessageBox.Show(_grid.FindForm(), $"The file could not be saved:\n{ex.Message}", ProductInfo.Name,
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
@@ -463,7 +598,7 @@ internal sealed class LayerSettingsSection : IImportSettingsSection, IChecklistI
     private static string LayerOf(DataGridViewRow row) => row.Cells[LayerColumn].Value?.ToString() ?? string.Empty;
 
     /// <summary>
-    /// The Plan2BIM layer chosen for a row: <see cref="LayerMapRule.NotReadTarget"/> for Don't read,
+    /// The Plan2BIM layer chosen for a row: <see cref="LayerMapRule.NotReadTarget"/> for Ignore,
     /// <c>null</c> when nothing was chosen.
     /// </summary>
     private static string? TargetOf(DataGridViewRow row)
