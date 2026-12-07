@@ -79,19 +79,4 @@ public sealed class DrawingReader
         PlanDrawing drawing = source.Read(filePath);
         return SkipHiddenLayers ? drawing.WithoutHiddenLayers(out _) : drawing;
     }
-
-    /// <summary>Reads a drawing file on a worker thread, so a large file does not block the UI thread.</summary>
-    /// <param name="filePath">Path of the file.</param>
-    /// <param name="cancellationToken">Cancels the operation before reading starts.</param>
-    /// <returns>The drawing.</returns>
-    /// <exception cref="ArgumentException"><paramref name="filePath"/> is empty.</exception>
-    /// <exception cref="FileNotFoundException">The file does not exist.</exception>
-    /// <exception cref="InvalidDataException">No source reads the file, or it could not be read.</exception>
-    /// <exception cref="OperationCanceledException">The operation was cancelled before reading started.</exception>
-    public Task<PlanDrawing> ReadAsync(string filePath, CancellationToken cancellationToken = default) =>
-        Task.Run(() =>
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            return Read(filePath);
-        }, cancellationToken);
 }

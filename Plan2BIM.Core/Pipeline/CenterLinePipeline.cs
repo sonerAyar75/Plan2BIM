@@ -147,7 +147,7 @@ public sealed class CenterLinePipeline
                 new PlanGeometryReader(),
                 new LineClassificationService(new LineClassifier((layerRules ?? LayerRules.Default).Walls))),
             new WallFacePairFinder(),
-            new WallModelManager((layerRules ?? LayerRules.Default).Walls),
+            new WallModelManager(),
             new OpenSideCenterLineBridger(),
             new WallCenterLineJunctionProcessor(),
             new CollinearCenterLineMerger(maxGapMm: 5.0),

@@ -256,11 +256,6 @@ internal sealed class OpeningTypeMapEditor
     /// <summary>Owner of the message and file dialogs.</summary>
     private IWin32Window? OwnerWindow => _grid.FindForm();
 
-    /// <summary>One line per usage, for example <c>Door 2 (3 pcs)</c>.</summary>
-    internal static string DescribeUsages(IEnumerable<OpeningCodeUsage> usages) =>
-        string.Join("\n", usages.Select(u =>
-            $"  {u.Category} {(u.Code.Length == 0 ? NoCodeText : u.Code)} ({u.Count} pcs)"));
-
     /// <summary>Replaces the grid rows: one row per door and window code of the drawing, typed from <paramref name="map"/>.</summary>
     private void FillRows(OpeningTypeMap map)
     {

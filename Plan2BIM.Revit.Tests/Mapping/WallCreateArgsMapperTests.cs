@@ -97,25 +97,6 @@ public sealed class WallCreateArgsMapperTests
         Assert.Throws<ArgumentException>(() => _mapper.Map(request));
     }
 
-    /// <summary>MapMany: iki istek → iki args, id korunur.</summary>
-    [Fact]
-    public void MapMany_PreservesOrderAndIds()
-    {
-        var requests = new[]
-        {
-            new WallCreationRequest("A", new Vector2(0, 0), new Vector2(100, 0), 200),
-            new WallCreationRequest("B", new Vector2(0, 0), new Vector2(0, 100), 150)
-        };
-
-        IReadOnlyList<WallCreateArgs> list = _mapper.MapMany(requests);
-
-        Assert.Equal(2, list.Count);
-        Assert.Equal("A", list[0].RequestId);
-        Assert.Equal("B", list[1].RequestId);
-        Assert.Equal(150, list[1].ThicknessMm);
-    }
-
-
     [Fact]
     public void Map_WithTopLevel_CopiesTopLevelName()
     {

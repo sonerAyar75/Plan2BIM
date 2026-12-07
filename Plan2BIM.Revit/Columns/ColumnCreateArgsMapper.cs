@@ -71,13 +71,4 @@ public sealed class ColumnCreateArgsMapper
             diameterMm: request.Type.DiameterMm,
             rotationRadians: request.RotationRadians);
     }
-
-    /// <summary>Converts several requests.</summary>
-    /// <param name="requests">Column requests.</param>
-    /// <returns>Create arguments in the same order.</returns>
-    public IReadOnlyList<ColumnCreateArgs> MapMany(IEnumerable<ColumnCreationRequest> requests)
-    {
-        ArgumentNullException.ThrowIfNull(requests);
-        return requests.Select(Map).ToList();
-    }
 }

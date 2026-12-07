@@ -58,6 +58,7 @@ Plan2BIM builds the Revit model from it.
 | 38 | `FloorImportModule` had grown to a thousand lines doing every kind of floor | One creator class per kind of floor worked out while creating; the module plans and runs the steps | `RoomFinishCreator`, `FloorZoneCreator`, `RaisedFloorCreator`, `FloorSlopeCreator`, `FloorRampCreator`, `ThresholdCreator`, `FloorPartCreator` |
 | 39 | Each import copied the floor types of the one before, stacking template names | The template of a type the import made is followed down to the type it was made from | `FloorTypeNaming.TemplateChain`, `RevitFloorTypeResolver` |
 | 40 | A class from before the import modules was still in the core, used only by its own test | `BuildingExportFromDrawing` removed; the import modules do its work | `ImportCoordinator`, the import modules |
+| 41 | Methods nothing called, or only their own tests, were left from earlier stages | Removed; the tests of the old paths moved to the paths in use | `WallCreationRequestFactory.FromWallSolids`, `WallModelManager.CreateFromFacePair` |
 
 ## Classes by need (short)
 
@@ -1062,6 +1063,27 @@ outside its own file found one class that nothing in the program used.
   loaded by Revit from its manifest, and the `Program` classes) and helper types nested in the
   class that uses them.
 
+## Stage 41 - Unused methods removed
+
+**Requirement.** After the unused class, the methods: the private members were checked with the
+compiler's analysis of unused members, and every public and internal method was looked up in the
+program code.
+
+**Decision.**
+
+- Removed, as nothing called them: `OpeningTypeMapEditor.DescribeUsages`,
+  `RevitElementCreatePlanner.PlanWalls` and `PlanColumns` with the `MapMany` of the wall and
+  column mappers, `DrawingReader.ReadAsync` and `OpeningDefinition.WithDefaults`.
+- Removed, as only their own tests called them: `WallCreationRequestFactory.FromCenterLines` and
+  `WallModelManager.CreateFromCenterLine`, from before walls were built from face pairs, and
+  `LayerReport.ByRule`. The tests of the session options on walls now go through
+  `FromWallSolids`, the path the import uses. `WallModelManager` no longer takes a layer rule,
+  which only the centre-line path needed.
+- Kept: shortcuts used by many tests (`CenterLinePipeline.Analyze`, `ImportSessionOptions.ForLevel`),
+  `PlanTransform.Inverse`, the `AddPlan2BIMImportSession` hook for hosts that use the container,
+  the column index constants of the settings tables, which name every column, and the methods
+  Revit and Windows call.
+
 ---
 
 # Part 3 - Class reference by need
@@ -1073,7 +1095,7 @@ the generated API reference.
 
 | Class | Why it exists | Important members |
 |-------|---------------|-------------------|
-| `DrawingReader` | One place that reads a drawing file with path checks and consistent errors, with the source for its extension | `Read(path)`, `ReadAsync(path)`, `Default` (set by the host) |
+| `DrawingReader` | One place that reads a drawing file with path checks and consistent errors, with the source for its extension | `Read(path)`, `Default` (set by the host) |
 | `PlanDrawing` | The drawing as the readers see it, independent of format and library | `Entities`, `Layers`, `Unit`, `InMillimetres(unit)`, `Place(placement)`, `WithoutHiddenLayers()` |
 | `DrawingUnitResolver` | The real unit of a drawing, measured from the wall thicknesses, since the declared one is often wrong | `Resolve(drawing, chosen)`, `Measure(drawing)` |
 | `DxfDrawingSource`, `DwgDrawingSource` | Turn a DXF (netDxf) or DWG (ACadSharp) into the model | `Read(path)`, `FromDocument(document)` |
@@ -1099,7 +1121,7 @@ the generated API reference.
 | `LocalCoordinateSystem2D` | Measure along and across a wall | `ToLocal`, `ToWorld` |
 | `SegmentOverlapCalculator`, `SegmentOverlapGeometry` | The common stretch of two faces | `TryGetOverlapInterval`, `TryCreate` |
 | `WallFacePairFinder` | Turn loose lines into wall face pairs safely | `FindPairs(lines)`: same layer, parallel, overlapping, one thickness apart; ambiguities rejected |
-| `WallModelManager` | Wall models from pairs or ready centre lines | `CreateFromFacePair`, `CreateFromCenterLine` |
+| `WallModelManager` | Wall models from face pairs | `CreateFromFacePair` |
 | `OpenSideCenterLineBridger` | Keep a wall continuous across one-sided gaps and marked openings | `Bridge(walls, pairs)`, `Bridge(walls, pairs, openingOutlines, out openGaps)` |
 | `LineIntersectionCalculator`, `LineSegmentEndpointAdjuster` | Corner geometry | `TryFindIntersection`, `TryJoinAtIntersection` (L), `TryExtendBranchToMainLine` (T) |
 | `JunctionExtensionLimit` | Do not join unrelated walls | `ForPair`, `ForCrossingWall`: `(T_other / 2) / tan(α / 2) + 5 mm` |
@@ -1135,7 +1157,7 @@ the generated API reference.
 |-------|---------------|-------------------|
 | `ImportSessionOptions` | The import policy in one object | levels, default height, wall type per thickness, default column type |
 | `ElementPlacement` | Base level, offset, top level or height, shared by all elements | |
-| `WallCreationRequestFactory` | Footprints → wall requests | `FromWallSolids`, `FromCenterLines`, `WallIdForIndex` |
+| `WallCreationRequestFactory` | Footprints → wall requests | `FromWallSolids`, `WallIdForIndex` |
 | `ColumnCreationRequestFactory` | Column sections → requests, classified | `FromColumnModels`: circular / rectangular (also rotated) / freeform |
 | `OpeningCreationRequestFactory` | Openings → requests with Revit type and host wall | `FromOpeningModels` |
 | `FloorCreationRequestFactory` | Checked slabs and finishes → requests with heights and layers | `FromInterpretation` |

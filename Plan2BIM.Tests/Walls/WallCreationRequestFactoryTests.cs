@@ -25,18 +25,18 @@ public sealed class WallCreationRequestFactoryTests
     }
 
     [Fact]
-    public void FromCenterLines_SessionLevelAndHeight()
+    public void FromWallSolids_SessionLevelAndHeight()
     {
-        var lines = new[]
+        var builder = new WallFootprintBuilder();
+        var solids = new[]
         {
-            new LineSegment2D(new Vector2(0, 0), new Vector2(100, 0)),
-            new LineSegment2D(new Vector2(0, 0), new Vector2(0, 100))
+            builder.Build(new LineSegment2D(new Vector2(0, 0), new Vector2(100, 0)), 200),
+            builder.Build(new LineSegment2D(new Vector2(0, 0), new Vector2(0, 100)), 150)
         };
-        var thicknesses = new[] { 200.0, 150.0 };
         var session = ImportSessionOptions.ForLevel("Level 1", heightMm: 3000);
         var factory = new WallCreationRequestFactory(session);
 
-        IReadOnlyList<WallCreationRequest> requests = factory.FromCenterLines(lines, thicknesses);
+        IReadOnlyList<WallCreationRequest> requests = factory.FromWallSolids(solids);
 
         Assert.Equal(2, requests.Count);
         Assert.Equal("Level 1", requests[0].LevelName);
@@ -47,13 +47,12 @@ public sealed class WallCreationRequestFactoryTests
     [Fact]
     public void SlabAbove_TopLevelWallsEndUnderIt_UnconnectedWallsKeepTheirHeight()
     {
-        var line = new[] { new LineSegment2D(new Vector2(0, 0), new Vector2(1000, 0)) };
-        var thickness = new[] { 200.0 };
+        var wall = new[] { new WallFootprintBuilder().Build(new LineSegment2D(new Vector2(0, 0), new Vector2(1000, 0)), 200) };
         var bound = new ImportSessionOptions(baseLevelName: "Level 1", topLevelName: "Level 2");
         var unconnected = ImportSessionOptions.ForLevel("Level 1", heightMm: 3000);
 
-        WallCreationRequest toLevel = new WallCreationRequestFactory(bound, slabAboveMm: 150).FromCenterLines(line, thickness)[0];
-        WallCreationRequest free = new WallCreationRequestFactory(unconnected, slabAboveMm: 150).FromCenterLines(line, thickness)[0];
+        WallCreationRequest toLevel = new WallCreationRequestFactory(bound, slabAboveMm: 150).FromWallSolids(wall)[0];
+        WallCreationRequest free = new WallCreationRequestFactory(unconnected, slabAboveMm: 150).FromWallSolids(wall)[0];
 
         Assert.Equal("Level 2", toLevel.Placement.TopLevelName);
         Assert.Equal(-150, toLevel.Placement.TopOffsetMm, 6);

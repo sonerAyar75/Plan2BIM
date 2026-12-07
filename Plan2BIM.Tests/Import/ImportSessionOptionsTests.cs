@@ -33,7 +33,7 @@ public sealed class ImportSessionOptionsTests
         var factory = new WallCreationRequestFactory(session);
         var cl = new LineSegment2D(new Vector2(0, 0), new Vector2(1000, 0));
 
-        var requests = factory.FromCenterLines(new[] { cl }, new[] { 200.0 });
+        var requests = factory.FromWallSolids(new[] { new WallFootprintBuilder().Build(cl, 200) });
 
         Assert.Single(requests);
         Assert.Equal("Level 1", requests[0].LevelName);

@@ -88,13 +88,6 @@ public sealed class OpeningDefinition
             throw new ArgumentException("At least one block name is required.", nameof(blockNames));
     }
 
-    /// <summary>Returns a copy with other default heights (e.g. values from the settings dialog).</summary>
-    /// <param name="defaultHeightCm">Default height in centimetres.</param>
-    /// <param name="defaultSillHeightCm">Default sill height in centimetres.</param>
-    public OpeningDefinition WithDefaults(double defaultHeightCm, double defaultSillHeightCm) =>
-        new(Name, Category, CreationMode, HandingMode, BlockNames, Layers,
-            defaultHeightCm, defaultSillHeightCm, UsesSillHeight, IdPrefix);
-
     /// <summary>Whether <paramref name="blockName"/> identifies this kind.</summary>
     /// <param name="blockName">Block name (true name of a dynamic block).</param>
     public bool MatchesBlock(string? blockName) => Matches(BlockNames, blockName);

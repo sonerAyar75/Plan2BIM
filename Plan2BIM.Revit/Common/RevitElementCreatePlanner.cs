@@ -39,17 +39,7 @@ public sealed class RevitElementCreatePlanner
     /// <param name="request">Wall request.</param>
     public WallCreateArgs PlanWall(WallCreationRequest request) => _wallMapper.Map(request);
 
-    /// <summary>Creates the arguments for several walls.</summary>
-    /// <param name="requests">Wall requests.</param>
-    public IReadOnlyList<WallCreateArgs> PlanWalls(IEnumerable<WallCreationRequest> requests) =>
-        _wallMapper.MapMany(requests);
-
     /// <summary>Creates the arguments for one column.</summary>
     /// <param name="request">Column request.</param>
     public ColumnCreateArgs PlanColumn(ColumnCreationRequest request) => _columnMapper.Map(request);
-
-    /// <summary>Creates the arguments for several columns.</summary>
-    /// <param name="requests">Column requests.</param>
-    public IReadOnlyList<ColumnCreateArgs> PlanColumns(IEnumerable<ColumnCreationRequest> requests) =>
-        _columnMapper.MapMany(requests);
 }

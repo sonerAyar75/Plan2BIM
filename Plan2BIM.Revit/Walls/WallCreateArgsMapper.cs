@@ -72,13 +72,4 @@ public sealed class WallCreateArgsMapper
                 : null
         };
     }
-
-    /// <summary>Converts several requests.</summary>
-    /// <param name="requests">Wall requests.</param>
-    /// <returns>Create arguments in the same order.</returns>
-    public IReadOnlyList<WallCreateArgs> MapMany(IEnumerable<WallCreationRequest> requests)
-    {
-        ArgumentNullException.ThrowIfNull(requests);
-        return requests.Select(Map).ToList();
-    }
 }
