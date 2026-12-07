@@ -9,13 +9,13 @@ using Plan2BIM.Core.Walls;
 namespace Plan2BIM.Sources.Dxf;
 
 /// <summary>
-/// Writes the pre-Revit DXF simulation: the drawing plus the computed centerlines, closed wall
+/// Writes the pre-Revit DXF simulation: the drawing plus the computed centre lines, closed wall
 /// footprints, column sections and recognised openings on their own layers, so the result can be
 /// checked in any CAD viewer before importing into Revit.
 /// </summary>
 public sealed class DxfSimulationWriter
 {
-    /// <summary>Layer that receives the wall centerlines.</summary>
+    /// <summary>Layer that receives the wall centre lines.</summary>
     public const string CenterLineLayer = "WALL-CENTERLINE";
 
     /// <summary>Layer that receives the closed wall footprints.</summary>
@@ -53,7 +53,7 @@ public sealed class DxfSimulationWriter
     /// </summary>
     /// <param name="document">Document to extend (modified in place).</param>
     /// <param name="outputPath">Output DXF path; missing directories are created.</param>
-    /// <param name="centerLines">Wall centerlines; degenerate segments are skipped.</param>
+    /// <param name="centerLines">Wall centre lines; degenerate segments are skipped.</param>
     /// <param name="wallSolids">Wall footprints.</param>
     /// <param name="columns">Column sections.</param>
     /// <param name="openingOutlines">Recognised opening rectangles; none when <c>null</c>.</param>

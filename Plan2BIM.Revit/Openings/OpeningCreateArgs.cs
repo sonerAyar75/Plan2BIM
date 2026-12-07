@@ -20,10 +20,10 @@ public sealed class OpeningCreateArgs
     /// <summary>Revit type key for hosted families; <c>null</c> for wall openings.</summary>
     public string? TypeKey { get; }
 
-    /// <summary>Opening centre X on the wall centerline, in feet.</summary>
+    /// <summary>Opening centre X on the wall centre line, in feet.</summary>
     public double LocationXFeet { get; }
 
-    /// <summary>Opening centre Y on the wall centerline, in feet.</summary>
+    /// <summary>Opening centre Y on the wall centre line, in feet.</summary>
     public double LocationYFeet { get; }
 
     /// <summary>Wall direction (unit vector) X component.</summary>

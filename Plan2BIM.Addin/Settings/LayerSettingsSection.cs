@@ -10,7 +10,8 @@ namespace Plan2BIM.Addin.Settings;
 /// The Layers page: every layer of the drawing that Plan2BIM does not read under its own name,
 /// with how many elements it holds and what it is read as (<see cref="LayerMap"/>). A drawing on
 /// Plan2BIM layer names has nothing here. The choices are kept for the session and can be loaded
-/// from and saved to a file.
+/// from and saved to a file. In the default settings the page shows the user layer map instead:
+/// its file, read for every import, and its rules, which are written back to the file when changed.
 /// </summary>
 internal sealed class LayerSettingsSection : IImportSettingsSection, IChecklistItem
 {

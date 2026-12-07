@@ -2,15 +2,15 @@ namespace Plan2BIM.Core.Walls;
 
 /// <summary>
 /// Business rules a wall request must satisfy before it is sent to a host:
-/// positive thickness, a minimum centerline length and a positive height when one is given.
+/// positive thickness, a minimum centre line length and a positive height when one is given.
 /// </summary>
 public sealed class WallCreationValidator
 {
-    /// <summary>Minimum centerline length in millimetres.</summary>
+    /// <summary>Minimum centre line length in millimetres.</summary>
     public double MinLengthMm { get; }
 
     /// <summary>Creates the validator.</summary>
-    /// <param name="minLengthMm">Minimum centerline length in millimetres.</param>
+    /// <param name="minLengthMm">Minimum centre line length in millimetres.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="minLengthMm"/> is negative.</exception>
     public WallCreationValidator(double minLengthMm = 1.0)
     {

@@ -107,7 +107,8 @@ GENERATE_LATEX         = NO
 # HAVE_DOT = YES for richer collaboration, call and dependency graphs.
 #---------------------------------------------------------------------------
 CLASS_GRAPH            = YES
-HAVE_DOT               = NO
+HAVE_DOT               = YES
+DOT_NUM_THREADS        = 0
 UML_LOOK               = YES
 UML_LIMIT_NUM_FIELDS   = 12
 CALL_GRAPH             = YES

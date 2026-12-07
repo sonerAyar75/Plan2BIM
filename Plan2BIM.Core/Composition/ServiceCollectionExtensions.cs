@@ -18,7 +18,7 @@ namespace Plan2BIM.Core.Composition;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers the drawing readers, geometry services, the centerline pipeline
+    /// Registers the drawing readers, geometry services, the centre line pipeline
     /// and the request factories/validators. The <see cref="DrawingReader"/> is <see cref="DrawingReader.Default"/> unless the host registered one first. A default <see cref="ImportSessionOptions"/>
     /// is registered as well; call <see cref="AddPlan2BIMImportSession"/> afterwards to override it.
     /// </summary>

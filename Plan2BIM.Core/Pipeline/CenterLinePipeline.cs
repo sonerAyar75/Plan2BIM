@@ -9,7 +9,7 @@ using Plan2BIM.Core.Drawings;
 namespace Plan2BIM.Core.Pipeline;
 
 /// <summary>
-/// End-to-end drawing workflow: wall lines → face pairs → centerlines → junctions → collinear merge
+/// End-to-end drawing workflow: wall lines → face pairs → centre lines → junctions → collinear merge
 /// → closed wall footprints, plus columns and openings.
 /// </summary>
 /// <remarks>
@@ -17,11 +17,11 @@ namespace Plan2BIM.Core.Pipeline;
 /// <list type="number">
 /// <item><description>Read the drawing once (<see cref="DrawingReader"/>), place it, read the user's layers as Plan2BIM layers, and classify its lines by layer (<see cref="LineImportService"/>).</description></item>
 /// <item><description>Find parallel face pairs at wall-thickness distance (<see cref="WallFacePairFinder"/>).</description></item>
-/// <item><description>Build wall models with centerlines between the overlapping faces (<see cref="WallModelManager"/>).</description></item>
-/// <item><description>Bridge centerline gaps that are open on one side only (<see cref="OpenSideCenterLineBridger"/>).</description></item>
-/// <item><description>Extend centerlines to form L and T junctions (<see cref="WallCenterLineJunctionProcessor"/>).</description></item>
+/// <item><description>Build wall models with centre lines between the overlapping faces (<see cref="WallModelManager"/>).</description></item>
+/// <item><description>Bridge centre line gaps that are open on one side only (<see cref="OpenSideCenterLineBridger"/>).</description></item>
+/// <item><description>Extend centre lines to form L and T junctions (<see cref="WallCenterLineJunctionProcessor"/>).</description></item>
 /// <item><description>Merge collinear pieces of equal thickness (<see cref="CollinearCenterLineMerger"/>).</description></item>
-/// <item><description>Offset each centerline into a closed footprint (<see cref="WallFootprintBuilder"/>).</description></item>
+/// <item><description>Offset each centre line into a closed footprint (<see cref="WallFootprintBuilder"/>).</description></item>
 /// <item><description>Read columns from COLUMN* layers (<see cref="ColumnReader"/>).</description></item>
 /// </list>
 /// <para>Dependencies are injected through the primary constructor; the parameterless constructor uses default instances.</para>
@@ -29,7 +29,7 @@ namespace Plan2BIM.Core.Pipeline;
 public sealed class CenterLinePipeline
 {
     /// <summary>
-    /// Thickness (mm) assigned to a centerline that cannot be matched to any wall model.
+    /// Thickness (mm) assigned to a centre line that cannot be matched to any wall model.
     /// </summary>
     public const double DefaultThicknessMm = 200.0;
 
@@ -54,7 +54,7 @@ public sealed class CenterLinePipeline
     /// <summary>Summary and products of one pipeline run.</summary>
     public sealed class Result
     {
-        /// <summary>Wall centerlines after the collinear merge (of the straight walls).</summary>
+        /// <summary>Wall centre lines after the collinear merge (of the straight walls).</summary>
         public IReadOnlyList<LineSegment2D> CenterLines { get; init; } = Array.Empty<LineSegment2D>();
 
         /// <summary>Number of LINE entities read from the drawing.</summary>
@@ -69,10 +69,10 @@ public sealed class CenterLinePipeline
         /// <summary>Number of ambiguity messages (rejected candidate pairs).</summary>
         public int AmbiguityCount { get; init; }
 
-        /// <summary>Number of centerlines after junction processing, before the collinear merge.</summary>
+        /// <summary>Number of centre lines after junction processing, before the collinear merge.</summary>
         public int CenterLineCountBeforeMerge { get; init; }
 
-        /// <summary>Number of centerlines after the collinear merge.</summary>
+        /// <summary>Number of centre lines after the collinear merge.</summary>
         public int CenterLineCountAfterMerge { get; init; }
 
         /// <summary>Number of closed wall footprints.</summary>
@@ -84,7 +84,7 @@ public sealed class CenterLinePipeline
         /// <summary>Ambiguity messages from the face pair search.</summary>
         public IReadOnlyList<string> Ambiguities { get; init; } = Array.Empty<string>();
 
-        /// <summary>Wall footprints (centerline + thickness) to create in the host.</summary>
+        /// <summary>Wall footprints (centre line + thickness) to create in the host.</summary>
         public IReadOnlyList<WallSolid2D> WallSolids { get; init; } = Array.Empty<WallSolid2D>();
 
         /// <summary>Columns read from the drawing.</summary>
@@ -401,8 +401,8 @@ public sealed class CenterLinePipeline
     }
 
     /// <summary>
-    /// Assigns a thickness to every centerline by finding the closest parallel wall centerline
-    /// (within 1 mm) that overlaps it. Ties prefer the thicker wall; centerlines without a match
+    /// Assigns a thickness to every centre line by finding the closest parallel wall centre line
+    /// (within 1 mm) that overlaps it. Ties prefer the thicker wall; centre lines without a match
     /// get <see cref="DefaultThicknessMm"/>.
     /// </summary>
     private static IReadOnlyList<double> AssignThicknesses(

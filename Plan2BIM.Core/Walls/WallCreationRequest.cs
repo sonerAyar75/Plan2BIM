@@ -4,7 +4,7 @@ using Plan2BIM.Core.Import;
 namespace Plan2BIM.Core.Walls;
 
 /// <summary>
-/// Request to create one straight wall: the centerline in millimetres plus the wall type and
+/// Request to create one straight wall: the centre line in millimetres plus the wall type and
 /// vertical placement.
 /// </summary>
 public sealed class WallCreationRequest

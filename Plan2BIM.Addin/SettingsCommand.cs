@@ -9,8 +9,8 @@ namespace Plan2BIM.Addin;
 
 /// <summary>
 /// Ribbon command "Settings": the default settings of every import (<c>ImportSettings.LoadDefaults</c>),
-/// kept on this computer. Saved, they are written to <c>%APPDATA%\Plan2BIM\UserDefaults.json</c> and the
-/// next imports of the session start from them. Choices of a drawing or a project (levels, the
+/// kept on this computer. Saved, they are written to <c>UserDefaults.json</c> in the
+/// <c>Plan2BIM</c> folder of the application data (<c>%APPDATA%</c>), and the next imports of the session start from them. Choices of a drawing or a project (levels, the
 /// layers of a drawing, the TYPE codes) are made in the import.
 /// </summary>
 [Transaction(TransactionMode.Manual)]

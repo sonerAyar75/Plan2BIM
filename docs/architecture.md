@@ -6,19 +6,32 @@ The solution separates *what* is imported (host-independent core) from *how* it 
 host application (adapter), and both from *where* the drawing comes from (drawing sources).
 Revit is only referenced by the add-in; netDxf and ACadSharp only by their sources.
 
-```
-Plan2BIM.App / Plan2BIM.Console        Plan2BIM.Addin (Revit 2025)
-              │                                   │  compiles Plan2BIM.Revit sources
-              ▼                                   ▼  with REVIT_API_AVAILABLE
-        Plan2BIM.Core  ◄─────────────────  Plan2BIM.Revit
-   Drawings · Walls · Columns              Walls · Columns · Openings · Import · Common
-   Openings · Floors · Import              planners (API-free) · writers · type resolvers
-   Pipeline · Geometry · InMemory
-              ▲
-              │  PlanDrawing
-   Plan2BIM.Sources.Dxf (netDxf) · Plan2BIM.Sources.Dwg (ACadSharp)
-   referenced by the App, the Console and the Addin, which give them to DrawingReader
-```
+\dot
+digraph projects {
+  rankdir=BT;
+  node [shape=box, style="rounded,filled", fillcolor="#f4f6f8", color="#8a96a3", fontname="Helvetica", fontsize=10];
+  edge [color="#5f6b78", fontname="Helvetica", fontsize=9];
+  core  [label="Plan2BIM.Core\nDrawings · Walls · Columns · Openings\nFloors · Import · Pipeline · Geometry · InMemory", fillcolor="#e3eefb"];
+  revit [label="Plan2BIM.Revit\nplanners (API-free) · writers · type resolvers"];
+  addin [label="Plan2BIM.Addin (Revit 2025)\ncompiles the Plan2BIM.Revit sources\nwith REVIT_API_AVAILABLE"];
+  tools [label="Plan2BIM.App · Plan2BIM.Console"];
+  dxf   [label="Plan2BIM.Sources.Dxf\n(netDxf)"];
+  dwg   [label="Plan2BIM.Sources.Dwg\n(ACadSharp)"];
+  revit -> core;
+  addin -> revit;
+  addin -> core;
+  tools -> core;
+  dxf -> core [label=" PlanDrawing"];
+  dwg -> core [label=" PlanDrawing"];
+  addin -> dxf [style=dashed, label=" gives to\n DrawingReader"];
+  addin -> dwg [style=dashed];
+  tools -> dxf [style=dashed];
+  tools -> dwg [style=dashed];
+}
+\enddot
+
+An arrow points to the assembly that is referenced; a dashed arrow means the host gives the
+sources to `DrawingReader`.
 
 ## Drawing sources
 
@@ -52,7 +65,7 @@ own folders. Folders and namespaces match, and every file holds one type.
 
 | Namespace | Responsibility |
 |-----------|----------------|
-| `Plan2BIM.Core.Walls` | Wall layer rule, line classification, face pairing, centerlines, junctions, bridging, footprints, wall requests and validation, `IWallCreator`, `WallImportModule` |
+| `Plan2BIM.Core.Walls` | Wall layer rule, line classification, face pairing, centre lines, junctions, bridging, footprints, wall requests and validation, `IWallCreator`, `WallImportModule` |
 | `Plan2BIM.Core.Columns` | Column layer rule, `ColumnReader`, column models, requests and validation, `IColumnCreator`, `ColumnImportModule` |
 | `Plan2BIM.Core.Openings` | Door, window and opening definitions (block rules), marker reading, wall matching, hinge interpretation, type map, requests and validation, `IOpeningCreator`, `OpeningImportModule` |
 | `Plan2BIM.Core.Import` | The modular import (`IImportModule`, `ImportCoordinator`), session options, placement, elements already in the model, `BuildingModelService` |
@@ -89,33 +102,60 @@ A new kind of element (for example floors) is a new feature folder; see @ref imp
 
 ## Key types and relationships
 
-```
-«interface» IWallCreator                   «interface» IColumnCreator
-    ├── InMemoryWallCreator                    ├── InMemoryColumnCreator
-    └── RevitWallCreator ─┐                    └── RevitColumnCreator ─┐
-                          └──► IRevitDocumentContext ◄─────────────────┘
-                                   ├── RevitApiDocumentContext (real document, a facade)
-                                   │      ├── RevitWallWriter    ── RevitWallTypeResolver
-                                   │      ├── RevitColumnWriter  ── RevitColumnTypeResolver, RevitColumnSolidWriter
-                                   │      ├── RevitOpeningWriter ── RevitOpeningTypeResolver (batch participant)
-                                   │      └── RevitLevelResolver (shared)
-                                   └── NullRevitDocumentContext (no document)
+\dot
+digraph keytypes {
+  rankdir=LR;
+  node [shape=box, style="rounded,filled", fillcolor="#f4f6f8", color="#8a96a3", fontname="Helvetica", fontsize=10];
+  edge [color="#5f6b78", fontname="Helvetica", fontsize=9];
+  iwall [label="«interface»\nIWallCreator", fillcolor="#e3eefb"];
+  icol  [label="«interface»\nIColumnCreator", fillcolor="#e3eefb"];
+  ictx  [label="«interface»\nIRevitDocumentContext", fillcolor="#e3eefb"];
+  memw [label="InMemoryWallCreator"]; memc [label="InMemoryColumnCreator"];
+  rw [label="RevitWallCreator"]; rc [label="RevitColumnCreator"];
+  api [label="RevitApiDocumentContext\n(real document, a facade)"];
+  nul [label="NullRevitDocumentContext\n(no document)"];
+  ww [label="RevitWallWriter\n+ RevitWallTypeResolver"];
+  cw [label="RevitColumnWriter\n+ RevitColumnTypeResolver, RevitColumnSolidWriter"];
+  ow [label="RevitOpeningWriter\n+ RevitOpeningTypeResolver (batch participant)"];
+  fw [label="RevitFloorWriter\n+ RevitFloorTypeResolver"];
+  lv [label="RevitLevelResolver (shared)"];
+  svc [label="BuildingModelService"];
+  memw -> iwall [arrowhead=empty]; rw -> iwall [arrowhead=empty];
+  memc -> icol [arrowhead=empty]; rc -> icol [arrowhead=empty];
+  rw -> ictx; rc -> ictx;
+  api -> ictx [arrowhead=empty]; nul -> ictx [arrowhead=empty];
+  api -> ww; api -> cw; api -> ow; api -> fw; api -> lv;
+  svc -> iwall [label=" uses"]; svc -> icol [label=" uses"];
+}
+\enddot
 
-BuildingModelService  uses → IWallCreator, IColumnCreator, WallCreationValidator, ColumnCreationValidator
-BuildingExportFromDrawing uses → BuildingModelService, WallCreationRequestFactory,
-                             ColumnCreationRequestFactory, ColumnReader
-WallCreationRequest   has  → WallTypeProperties, ElementPlacement
-ColumnCreationRequest has  → ColumnTypeProperties, ElementPlacement, plan rotation
-```
+| Type | Uses or holds |
+|------|---------------|
+| `BuildingModelService` | `IWallCreator`, `IColumnCreator`, `WallCreationValidator`, `ColumnCreationValidator` |
+| `BuildingExportFromDrawing` | `BuildingModelService`, `WallCreationRequestFactory`, `ColumnCreationRequestFactory`, `ColumnReader` |
+| `WallCreationRequest` | `WallTypeProperties`, `ElementPlacement` |
+| `ColumnCreationRequest` | `ColumnTypeProperties`, `ElementPlacement`, plan rotation |
+
+A hollow arrow means *implements*; a plain arrow means *uses*.
 
 ## Data flow
 
-```
-PlanDrawing (from a drawing source)
-  → PlanLineModel → ClassifiedLine → WallFacePair → WallModel
-  → LineSegment2D (centerlines) → WallSolid2D → WallCreationRequest → WallCreateArgs → Revit Wall
-  → ColumnModel → ColumnCreationRequest → ColumnCreateArgs → Revit column / DirectShape
-  → WallCreationResult / ColumnCreationResult
-```
+\dot
+digraph dataflow {
+  rankdir=LR;
+  node [shape=box, style="rounded,filled", fillcolor="#f4f6f8", color="#8a96a3", fontname="Helvetica", fontsize=10];
+  edge [color="#5f6b78"];
+  drawing [label="PlanDrawing\n(from a drawing source)", fillcolor="#e3eefb"];
+  lines [label="PlanLineModel"]; cls [label="ClassifiedLine"]; pair [label="WallFacePair"]; model [label="WallModel"];
+  center [label="LineSegment2D\n(centre lines)"]; solid [label="WallSolid2D"]; wreq [label="WallCreationRequest"];
+  wargs [label="WallCreateArgs"]; wall [label="Revit Wall", fillcolor="#e6f4ea"];
+  cmod [label="ColumnModel"]; creq [label="ColumnCreationRequest"]; cargs [label="ColumnCreateArgs"];
+  col [label="Revit column\nor DirectShape", fillcolor="#e6f4ea"];
+  res [label="WallCreationResult\nColumnCreationResult"];
+  drawing -> lines -> cls -> pair -> model -> center -> solid -> wreq -> wargs -> wall;
+  drawing -> cmod -> creq -> cargs -> col;
+  wall -> res; col -> res;
+}
+\enddot
 
 See @ref pipeline for the geometry stages and @ref columns for column creation.

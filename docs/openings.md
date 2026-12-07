@@ -83,7 +83,7 @@ Openings with an error are not created. Warnings are listed in the import summar
 The block only says what the Revit family cannot know: which face the leaf swings to and at
 which end the hinge is. Single, double, sliding or multi-panel comes from the family mapped to
 the `TYPE` code, so a block needs **exactly one visible circle**. With the wall direction defined
-by its centerline (start → end):
+by its centre line (start → end):
 
 | Circle | Result |
 |--------|--------|
@@ -143,11 +143,13 @@ Revit type is chosen (deleting a row clears its type). Blocks without a `TYPE` a
 *(no TYPE)* row, stored as the `*` entry, which is also the fallback of codes without a type (shown
 as *default* in grey); otherwise *not mapped* is shown in red. Saved entries of codes that are not
 in this DXF are kept for other drawings but not listed. Right-clicking
-(or double-clicking) a *Revit type* cell offers the loaded door or window types grouped by family,
-and types that are not loaded in the project are shown in red. *Load from file* and *Save to file*
-read and write the format above. The *Default heights* group of the page sets the heights (cm) used when a block
-has no `HEIGHT` or `SILL_HEIGHT` attribute. Clicking *Import* with unmapped codes asks whether to
-continue; those openings are then not created. The choices are kept for the Revit session.
+(or double-clicking) a *Revit Type* cell offers the loaded door or window types grouped by family,
+and types that are not loaded in the project are shown in red. *Load from File* and *Save to File*
+read and write the format above. The *Default Heights* group of the page sets the heights (cm) used
+when a block has no `HEIGHT` or `SILL_HEIGHT` attribute. Unmapped codes appear as a warning in the
+error list of the dialog; those openings are not created. The choices are kept until Revit is
+closed. The default heights, a standard type map file and the default door and window types can
+also be stored in the default settings (*Standard Door and Window Types*, see @ref revit_addin).
 
 ## Revit creation
 

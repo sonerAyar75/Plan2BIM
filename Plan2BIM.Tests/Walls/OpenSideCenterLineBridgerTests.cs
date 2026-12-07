@@ -4,12 +4,12 @@ using Plan2BIM.Core.Walls;
 namespace Plan2BIM.Tests.Walls;
 
 /// <summary>
-/// Tests that centerline gaps of walls open on one side are bridged while real openings are preserved.
+/// Tests that centre line gaps of walls open on one side are bridged while real openings are preserved.
 /// </summary>
 public sealed class OpenSideCenterLineBridgerTests
 {
     /// <summary>
-    /// Lower face continuous 0→1000, upper face broken at 400|600 → the centerline is joined 0→1000.
+    /// Lower face continuous 0→1000, upper face broken at 400|600 → the centre line is joined 0→1000.
     /// </summary>
     [Fact]
     public void Bridge_OneFaceContinuousAcrossGap_MergesCenterLines()
@@ -37,7 +37,7 @@ public sealed class OpenSideCenterLineBridgerTests
     }
 
     /// <summary>
-    /// Both faces broken → real opening → 2 centerlines remain.
+    /// Both faces broken → real opening → 2 centre lines remain.
     /// </summary>
     [Fact]
     public void Bridge_BothSidesOpen_PreservesGap()

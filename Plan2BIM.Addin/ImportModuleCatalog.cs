@@ -44,7 +44,7 @@ internal static class ImportModuleCatalog
     /// The settings sections of the modules, in display order (the level section is added by the
     /// dialog itself). A module with options adds its section here.
     /// </summary>
-    /// <param name="settings">Session settings the sections read and write.</param>
+    /// <param name="settings">Settings the sections read and write.</param>
     /// <param name="drawing">Analysed drawing; <c>null</c> when the dialog is opened without a drawing.</param>
     /// <param name="reloadText">Text of the button of the Layers group that reads the drawing again; <c>null</c> for no button.</param>
     /// <param name="linkImportUnits">Import Units of the link being imported, as Revit shows them; <c>null</c> for a file or when unknown.</param>
@@ -62,8 +62,8 @@ internal static class ImportModuleCatalog
                 drawing is null ? Array.Empty<LayerCount>() : drawing.Analysis.LayerContents, reloadText)
         };
 
-    /// <summary>The options of the modules for the session settings (<see cref="ImportPlanContext.Options"/>).</summary>
-    /// <param name="settings">Session settings.</param>
+    /// <summary>The options of the modules for the import settings (<see cref="ImportPlanContext.Options"/>).</summary>
+    /// <param name="settings">Import settings.</param>
     public static ImportBag CreateModuleOptions(ImportSettings settings)
     {
         var options = new ImportBag();

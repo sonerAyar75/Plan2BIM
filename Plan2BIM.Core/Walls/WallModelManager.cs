@@ -3,8 +3,8 @@ using Plan2BIM.Core.Geometry;
 namespace Plan2BIM.Core.Walls;
 
 /// <summary>
-/// Creates <see cref="WallModel"/>s from face pairs or from ready centerlines. For face pairs the
-/// centerline runs midway between the overlapping parts of the two faces.
+/// Creates <see cref="WallModel"/>s from face pairs or from ready centre lines. For face pairs the
+/// centre line runs midway between the overlapping parts of the two faces.
 /// </summary>
 public sealed class WallModelManager
 {
@@ -18,12 +18,12 @@ public sealed class WallModelManager
     }
 
     /// <summary>
-    /// Creates a wall from an existing centerline. The thickness comes from the layer name; when the
+    /// Creates a wall from an existing centre line. The thickness comes from the layer name; when the
     /// layer has no thickness code, <paramref name="userThicknessMm"/> is used.
     /// </summary>
     /// <param name="id">Wall identifier.</param>
     /// <param name="sourceLayer">Layer name.</param>
-    /// <param name="centerLine">Wall centerline.</param>
+    /// <param name="centerLine">Wall centre line.</param>
     /// <param name="userThicknessMm">Thickness to use when the layer does not define one.</param>
     /// <returns>The wall model.</returns>
     /// <exception cref="InvalidOperationException">Neither the layer nor the caller provides a thickness.</exception>
@@ -51,11 +51,11 @@ public sealed class WallModelManager
 
     /// <summary>
     /// Creates a wall from a face pair. The faces are trimmed to their overlapping stretch and the
-    /// centerline is placed midway between them.
+    /// centre line is placed midway between them.
     /// </summary>
     /// <param name="id">Wall identifier.</param>
     /// <param name="facePair">Parallel face pair.</param>
-    /// <returns>The wall model with centerline and trimmed faces.</returns>
+    /// <returns>The wall model with centre line and trimmed faces.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="facePair"/> is <c>null</c>.</exception>
     /// <exception cref="InvalidOperationException">The faces do not overlap.</exception>
     public WallModel CreateFromFacePair(string id, WallFacePair facePair)

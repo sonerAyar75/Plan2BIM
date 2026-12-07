@@ -4,7 +4,7 @@ Builds walls, columns, floors, doors, windows and openings in Autodesk Revit fro
 
 Plan2BIM (the successor of the deprecated DxfToRevit) reads wall face lines, column outlines and door, window and opening blocks from
 layer-coded DXF and DWG drawings, computes wall
-centerlines with correct L/T junctions, and creates native Revit walls and columns bound to levels,
+centre lines with correct L/T junctions, and creates native Revit walls and columns bound to levels,
 with the doors, windows and openings hosted in the walls.
 The geometry core is host-independent and fully unit-tested; the Revit add-in is a thin adapter.
 

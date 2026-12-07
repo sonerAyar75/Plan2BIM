@@ -33,7 +33,7 @@ public sealed class WallCreateArgsMapper
     /// <param name="request">Wall request.</param>
     /// <returns>Create arguments in feet.</returns>
     /// <exception cref="System.ArgumentNullException"><paramref name="request"/> is <c>null</c>.</exception>
-    /// <exception cref="System.ArgumentException">The centerline is degenerate.</exception>
+    /// <exception cref="System.ArgumentException">The centre line is degenerate.</exception>
     public WallCreateArgs Map(WallCreationRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);

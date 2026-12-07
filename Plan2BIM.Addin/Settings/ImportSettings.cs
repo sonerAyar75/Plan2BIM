@@ -20,7 +20,7 @@ internal sealed class ImportSettings
     /// <summary>The choices kept for the current Revit session, starting from the user's defaults.</summary>
     public static ImportSettings Session => SessionInstance.Value;
 
-    /// <summary>The file of the user's defaults: <c>%APPDATA%\Plan2BIM\UserDefaults.json</c>.</summary>
+    /// <summary>The file of the default settings: <c>UserDefaults.json</c> in the <c>Plan2BIM</c> folder of the application data (<c>%APPDATA%</c>).</summary>
     public static string DefaultsPath { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ProductInfo.Name, "UserDefaults.json");
 

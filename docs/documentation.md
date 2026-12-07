@@ -28,8 +28,9 @@ The output is written to `doxygen_out/html/index.html`; warnings go to
 - `Doxyfile` — project settings. The Revit adapter is documented with `REVIT_API_AVAILABLE`
   defined, i.e. the variant that runs inside the add-in.
 - `docs/*.md` — the guide pages; `docs/mainpage.md` is the start page.
-- Diagrams: built-in class diagrams are always generated. Install
-  [Graphviz](https://graphviz.org) and set `HAVE_DOT = YES` for collaboration, call and caller graphs.
+- Diagrams: [Graphviz](https://graphviz.org) draws the inheritance, collaboration, call and
+  caller graphs as interactive SVG (`HAVE_DOT = YES`). Its `dot` must be on the `PATH`; without
+  Graphviz, set `HAVE_DOT = NO` to fall back to the built-in class diagrams.
 
 ## Documentation completeness
 

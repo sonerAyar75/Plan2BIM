@@ -2,7 +2,7 @@
 
 **Plan2BIM** (the successor of the deprecated DxfToRevit) turns 2D architectural DXF and DWG plans into Autodesk Revit walls, columns, floors, doors, windows and openings.
 It reads wall face lines and column outlines from layer-coded DXF and DWG drawings, computes wall
-centerlines with correct L/T junctions, and creates native Revit elements bound to levels.
+centre lines with correct L/T junctions, and creates native Revit elements bound to levels.
 
 Each drawing format is read by its own source (DXF with netDxf, DWG with ACadSharp) into the
 core's own drawing model, so the core references no CAD library. Other formats, IFC for example,
@@ -14,7 +14,7 @@ can be added later in the same way, without changing the existing readers or the
 |------|----------|
 | @subpage user_guide | For users: preparing the drawing in AutoCAD, importing into Revit, the type map file, the summary |
 | @subpage architecture | Projects, layers, dependencies and the main types |
-| @subpage pipeline | The DXF → centerline → footprint algorithm, stage by stage |
+| @subpage pipeline | The DXF → centre line → footprint algorithm, stage by stage |
 | @subpage columns | How column sections are classified and created in Revit |
 | @subpage openings | Doors, windows and empty openings: DXF markers, wall matching, type mapping |
 | @subpage floors | Slabs and floor finishes: layer names, storey build-up, screed, checks |

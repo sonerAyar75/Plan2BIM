@@ -26,6 +26,6 @@ internal interface IImportSettingsSection
     /// <returns><c>false</c> to keep the dialog open.</returns>
     bool Confirm(IWin32Window owner, ImportSettingsContext context);
 
-    /// <summary>Stores the choices in the session settings after the dialog was confirmed.</summary>
+    /// <summary>Stores the choices in the settings of the dialog after it was confirmed.</summary>
     void Save();
 }

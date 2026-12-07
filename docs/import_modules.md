@@ -26,13 +26,25 @@ interfaces, so the whole flow runs in tests with the in-memory creators (`Import
 
 ## The flow
 
-```
-ImportModuleCatalog.Create(context) ─► ImportCoordinator (modules ordered by Order)
-settings dialog  ◄── categories and counts (IImportModule.Categories, CountInDrawing)
-Plan:   every module, in order ── requests, elements already in the model, ImportBag values
-Create: every module, in order, inside RevitImportBatch ── Regenerate after RegenerateAfter modules
-commit ─► ImportModuleResult.WithCommitOutcome (removed elements, notes) ─► summary
-```
+\dot
+digraph modules {
+  rankdir=TB;
+  node [shape=box, style="rounded,filled", fillcolor="#f4f6f8", color="#8a96a3", fontname="Helvetica", fontsize=10];
+  edge [color="#5f6b78", fontname="Helvetica", fontsize=9];
+  catalog [label="ImportModuleCatalog.Create(context)"];
+  coord [label="ImportCoordinator\n(modules ordered by Order)", fillcolor="#e3eefb"];
+  dialog [label="Settings dialog"];
+  plan [label="Plan: every module, in order\nrequests · elements already in the model · ImportBag values"];
+  create [label="Create: every module, in order, inside RevitImportBatch\nRegenerate after the RegenerateAfter modules"];
+  commit [label="Commit"];
+  result [label="ImportModuleResult.WithCommitOutcome\n(removed elements, notes)"];
+  summary [label="Summary"];
+  catalog -> coord;
+  coord -> dialog [label=" categories and counts\n (Categories, CountInDrawing)"];
+  dialog -> plan [label=" chosen categories\n and options"];
+  plan -> create -> commit -> result -> summary;
+}
+\enddot
 
 | Module | Order | Categories | Provides | Uses |
 |--------|-------|------------|----------|------|

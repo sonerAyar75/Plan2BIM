@@ -3,12 +3,12 @@ using Plan2BIM.Core.Geometry;
 namespace Plan2BIM.Core.Walls;
 
 /// <summary>
-/// 2D wall footprint: the closed rectangle obtained by offsetting a centerline by half the wall
+/// 2D wall footprint: the closed rectangle obtained by offsetting a centre line by half the wall
 /// thickness on each side. Used for the pre-Revit DXF simulation and as input for wall creation.
 /// </summary>
 public sealed class WallSolid2D
 {
-    /// <summary>Source centerline in millimetres.</summary>
+    /// <summary>Source centre line in millimetres.</summary>
     public LineSegment2D CenterLine { get; }
 
     /// <summary>Wall thickness in millimetres.</summary>
@@ -21,7 +21,7 @@ public sealed class WallSolid2D
     public IReadOnlyList<Vector2> Outline { get; }
 
     /// <summary>Creates a footprint.</summary>
-    /// <param name="centerLine">Source centerline.</param>
+    /// <param name="centerLine">Source centre line.</param>
     /// <param name="thicknessMm">Wall thickness in millimetres; must be positive.</param>
     /// <param name="outline">Footprint vertices (at least three).</param>
     /// <exception cref="ArgumentNullException">An argument is <c>null</c>.</exception>

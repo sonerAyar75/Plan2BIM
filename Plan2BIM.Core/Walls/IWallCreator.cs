@@ -12,7 +12,7 @@ namespace Plan2BIM.Core.Walls;
 /// <item><description><c>Plan2BIM.Revit.RevitWallCreator</c> — Revit <c>Wall.Create</c> (Basic Wall) on an open document.</description></item>
 /// </list>
 /// <para>
-/// Request model: <see cref="WallCreationRequest"/> (centerline in millimetres, <see cref="WallTypeProperties"/>
+/// Request model: <see cref="WallCreationRequest"/> (centre line in millimetres, <see cref="WallTypeProperties"/>
 /// and <see cref="ElementPlacement"/>). Result: <see cref="WallCreationResult"/>.
 /// </para>
 /// </remarks>

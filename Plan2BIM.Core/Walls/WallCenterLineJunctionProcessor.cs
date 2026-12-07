@@ -3,11 +3,11 @@ using Plan2BIM.Core.Geometry;
 namespace Plan2BIM.Core.Walls;
 
 /// <summary>
-/// Forms L and T junctions between wall centerlines by extending segment ends to the
+/// Forms L and T junctions between wall centre lines by extending segment ends to the
 /// intersections of their supporting lines.
 /// </summary>
 /// <remarks>
-/// Every pair of centerlines is examined once, in order; the list keeps its order and count.
+/// Every pair of centre lines is examined once, in order; the list keeps its order and count.
 /// When thicknesses are supplied, each intersection gets its own extension limit from
 /// <see cref="JunctionExtensionLimit"/> (angle and crossing wall thickness), so distant walls whose
 /// extensions happen to cross are not joined.
@@ -33,9 +33,9 @@ public sealed class WallCenterLineJunctionProcessor
     /// Legacy entry point with a single global extension cap for every junction.
     /// Prefer the thickness-aware overload for production use.
     /// </summary>
-    /// <param name="centerLines">Wall centerlines.</param>
+    /// <param name="centerLines">Wall centre lines.</param>
     /// <param name="maxExtensionDistanceMm">Maximum extension (mm) for every segment end.</param>
-    /// <returns>Adjusted centerlines in the same order and count.</returns>
+    /// <returns>Adjusted centre lines in the same order and count.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The limit is negative.</exception>
     public IReadOnlyList<LineSegment2D> Process(
         IEnumerable<LineSegment2D> centerLines,
@@ -68,9 +68,9 @@ public sealed class WallCenterLineJunctionProcessor
     /// Processes junctions using per-wall thicknesses so each intersection gets
     /// its own extension limit from the angle and the crossing wall's thickness.
     /// </summary>
-    /// <param name="centerLines">Wall centerlines.</param>
-    /// <param name="thicknessMm">Thickness of each centerline (same order and count).</param>
-    /// <returns>Adjusted centerlines in the same order and count.</returns>
+    /// <param name="centerLines">Wall centre lines.</param>
+    /// <param name="thicknessMm">Thickness of each centre line (same order and count).</param>
+    /// <returns>Adjusted centre lines in the same order and count.</returns>
     /// <exception cref="ArgumentException">The two lists have different lengths.</exception>
     public IReadOnlyList<LineSegment2D> Process(
         IReadOnlyList<LineSegment2D> centerLines,
@@ -106,7 +106,7 @@ public sealed class WallCenterLineJunctionProcessor
     }
 
     /// <summary>
-    /// Classifies the junction between centerlines <paramref name="i"/> and <paramref name="j"/>
+    /// Classifies the junction between centre lines <paramref name="i"/> and <paramref name="j"/>
     /// (L, T or none) and writes the adjusted segments back into <paramref name="result"/>.
     /// </summary>
     private void TryProcessPair(

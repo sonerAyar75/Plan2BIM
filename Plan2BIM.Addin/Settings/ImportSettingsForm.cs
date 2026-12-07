@@ -6,12 +6,18 @@ namespace Plan2BIM.Addin.Settings;
 
 /// <summary>
 /// Import settings dialog, with one page per kind of element (<see cref="ImportSettingsPage"/>):
-/// <i>General</i> (levels, units, existing elements), <i>Layers</i>, <i>Walls and columns</i>,
+/// <i>General</i> (levels, units, existing elements), <i>Layers</i>, <i>Walls and Columns</i>,
 /// <i>Openings</i> and <i>Floors</i>. Every page shows the check boxes of its import categories,
 /// then the controls of the settings sections that name it; the dialog only arranges the sections
 /// (Composite). On confirmation every section checks its choices (the page of a section that
-/// refuses is shown), then the choices are stored in the session <see cref="ImportSettings"/>.
+/// refuses is shown), then the choices are stored in the given <see cref="ImportSettings"/>.
 /// </summary>
+/// <remarks>
+/// Opened without a drawing (the Settings command), the dialog edits the default settings: the
+/// sections leave out what belongs to a drawing or a project (levels, the layers of a drawing, the
+/// TYPE codes and finish codes). Opened for a drawing, it starts from the session settings, and
+/// <i>Save as defaults</i> also writes the choices as the default settings.
+/// </remarks>
 /// <remarks>
 /// Opened for a drawing, the dialog also checks the choices while they are made, like a pilot's
 /// checklist: a bar at the top shows the drawing (another link or file can be chosen there, or the
@@ -53,7 +59,7 @@ internal sealed class ImportSettingsForm : PagedSettingsForm
     };
 
     /// <summary>Builds the dialog.</summary>
-    /// <param name="settings">Session settings: initial state, and where the confirmed choices are stored.</param>
+    /// <param name="settings">Settings the dialog starts from and stores the confirmed choices in: the session settings for an import, the default settings otherwise.</param>
     /// <param name="document">Project document.</param>
     /// <param name="categories">The import categories of the modules, with their counts in the drawing; one check box each.</param>
     /// <param name="moduleSections">The settings sections of the modules, in display order.</param>
@@ -510,7 +516,10 @@ internal sealed class ImportSettingsForm : PagedSettingsForm
         return parts.Count == 0 ? "Not imported" : string.Join(" · ", parts);
     }
 
-    /// <summary>On confirmation: every section checks its choices, then they are stored in the session settings.</summary>
+    /// <summary>
+    /// On confirmation: every section checks its choices, then they are stored in the settings of the
+    /// dialog, and with <i>Save as defaults</i> also written as the default settings.
+    /// </summary>
     private void OnFormClosing(object? sender, FormClosingEventArgs e)
     {
         LastPage = CurrentPage;

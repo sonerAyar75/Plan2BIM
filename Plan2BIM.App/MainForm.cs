@@ -5,7 +5,7 @@ using Plan2BIM.Sources.Dxf;
 namespace Plan2BIM.App;
 
 /// <summary>
-/// Simple Windows form for running the centerline pipeline on a DXF or DWG file without Revit.
+/// Simple Windows form for running the centre line pipeline on a DXF or DWG file without Revit.
 /// The result is written next to the input as <c>&lt;name&gt;_centerline.dxf</c> (see
 /// <see cref="DxfSimulationWriter"/>). Files can be chosen with the button or dropped on the form.
 /// </summary>

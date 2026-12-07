@@ -2,7 +2,7 @@
 namespace Plan2BIM.Core.Geometry;
 
 /// <summary>
-/// The overlapping part of two parallel wall faces and the centerline over that stretch.
+/// The overlapping part of two parallel wall faces and the centre line over that stretch.
 /// </summary>
 public sealed class SegmentOverlapGeometry
 {
