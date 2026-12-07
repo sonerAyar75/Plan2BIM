@@ -15,6 +15,7 @@ fixes. The version is set in one place, `<Version>` in `Directory.Build.props` (
   *Purge Unused*.
 - The Load and Save dialogs of the layer map and the opening type map open in the Plan2BIM
   settings folder; saving the layer map suggests `LayerMap.txt`.
+- The floor type lists of the floor settings no longer offer the floor types earlier imports made.
 
 ## 3.0.0 - Plan2BIM
 

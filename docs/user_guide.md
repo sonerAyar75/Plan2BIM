@@ -314,9 +314,10 @@ If you switch the circle position with **visibility states** of a dynamic block 
      thickness, the slab type, and for every finish code of the drawing the floor type its finish
      type is based on (its materials; the `*` row applies to codes without their own row). Floors
      are placed on the base level; the types (for example *CARPET 20 mm + screed 50 mm (Carpet)*)
-     are created. **Rooms and Thresholds**: whether room finish labels apply to whole rooms
-     (available once there are walls), and the thresholds under doors with their finish (the
-     finish of the room the door opens into, or one code such as `MARBLE`).
+     are created. The floor types made by earlier imports are not offered in these lists: each is
+     based on another type, which is used instead. **Rooms and Thresholds**: whether room finish
+     labels apply to whole rooms (available once there are walls), and the thresholds under doors
+     with their finish (the finish of the room the door opens into, or one code such as `MARBLE`).
 
    The dialog opens just wide enough for its groups, which all end on the same line, and as high
    as its highest page; it can be resized or maximised, and a page scrolls when it does not fit.
