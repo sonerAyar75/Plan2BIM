@@ -415,7 +415,10 @@ what `Plan` prepared (`RoomFinishWork`) and leave out the floors already in the 
 by hand are kept), otherwise it duplicates the template and replaces its layers: a slab takes the
 structural material of the template; a finish takes the material of its top layer for the finish
 and of its second layer for the screed. The bottom layer is the core of the type. The template
-name in brackets keeps types of different templates apart.
+name in brackets keeps types of different templates apart. A template the import made itself is not copied:
+the resolver follows its name (`FloorTypeNaming.TemplateChain`) down to the type it was made from.
+Revit makes the type used last the default floor type, so otherwise each import would copy the
+types of the one before and stack the names (`CARPET 20 mm (LAMINATE 10 mm (Generic 150mm))`).
 
 `RevitFloorWriter` builds the outline and the holes as curve loops (a bulge becomes an arc through
 its middle point, `FloorCreateArgsMapper`), creates the floor on the level and sets its height

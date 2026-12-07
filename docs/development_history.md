@@ -56,6 +56,7 @@ Plan2BIM builds the Revit model from it.
 | 36 | Problems were found only after the import; settings and defaults were mixed | Live checks with an error list, a real import that can be undone with Back, default settings stored on the computer | `ProblemList`, `ChecklistStatus`, `UserDefaults`, `ImportSettings.LoadDefaults` |
 | 37 | Comments and guides lagged behind the code; diagrams were plain text | Comments and guides reviewed and brought up to date; Graphviz graphs in the reference and in the guides | `Doxyfile`, `docs/*.md` |
 | 38 | `FloorImportModule` had grown to a thousand lines doing every kind of floor | One creator class per kind of floor worked out while creating; the module plans and runs the steps | `RoomFinishCreator`, `FloorZoneCreator`, `RaisedFloorCreator`, `FloorSlopeCreator`, `FloorRampCreator`, `ThresholdCreator`, `FloorPartCreator` |
+| 39 | Each import copied the floor types of the one before, stacking template names | The template of a type the import made is followed down to the type it was made from | `FloorTypeNaming.TemplateChain`, `RevitFloorTypeResolver` |
 
 ## Classes by need (short)
 
@@ -1022,6 +1023,25 @@ without touching the others, with no change in what the import does.
   (`FloorReportSections`, with the level report) are static helpers.
 - The code was moved, not rewritten: all tests pass unchanged, and the build and Doxygen run
   without warnings.
+
+## Stage 39 - Floor type templates no longer stack
+
+**Requirement.** A test project gathered floor types such as
+`CARPET 20 mm + screed 50 mm (LAMINATE 10 mm + screed 60 mm (Generic 150mm))`. When the finish
+type map names no template, the import copies the default floor type, and Revit makes the type
+used last the default: each import copied a type of the one before and put its name in brackets.
+Different finishes and build-ups should still give different types, but the same finish should
+keep one name from import to import.
+
+**Decision.**
+
+- `FloorTypeNaming.TemplateChain` reads the templates a type name says it was made from, nearest
+  first, and only for names the import makes (a layer part, then the template in brackets).
+- `RevitFloorTypeResolver` follows that chain from the template it found (the default floor type
+  or the one in the type map) down to a type the import did not make, or the last one still in the
+  project, and copies that one. The materials come from it too.
+- The name is enough: no data is stored in the project, and the types left by earlier imports are
+  recognised as well. Types no longer used can be removed with *Purge Unused*.
 
 ---
 

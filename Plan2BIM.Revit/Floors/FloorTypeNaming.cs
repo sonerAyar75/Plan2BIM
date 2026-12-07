@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 using Plan2BIM.Core.Floors;
 
 namespace Plan2BIM.Revit.Floors;
@@ -55,6 +56,37 @@ public static class FloorTypeNaming
             text.Append(Array.IndexOf(Invalid, c) >= 0 ? '-' : c);
         return text.ToString();
     }
+
+    /// <summary>
+    /// The templates a floor type name says it was made from, nearest first:
+    /// <c>CARPET 20 mm + screed 50 mm (LAMINATE 10 mm (Generic 150mm))</c> gives
+    /// <c>LAMINATE 10 mm (Generic 150mm)</c> and <c>Generic 150mm</c>. Empty for a name the import does not make.
+    /// </summary>
+    /// <param name="typeName">Name of a floor type.</param>
+    /// <exception cref="System.ArgumentNullException"><paramref name="typeName"/> is <c>null</c>.</exception>
+    public static IReadOnlyList<string> TemplateChain(string typeName)
+    {
+        ArgumentNullException.ThrowIfNull(typeName);
+
+        var chain = new List<string>();
+        Match match = MadeByImport.Match(typeName.Trim());
+        while (match.Success)
+        {
+            string template = match.Groups["template"].Value;
+            chain.Add(template);
+            match = MadeByImport.Match(template);
+        }
+
+        return chain;
+    }
+
+    /// <summary>A name as <see cref="Name"/> makes it: a layer part as <see cref="LayerName"/> makes it, then the template in brackets.</summary>
+    private static readonly Regex MadeByImport = new(
+        @"^(?:Slab \d+(?:\.\d)? mm" +
+        @"|Fill \S+ \d+(?:\.\d)? mm(?: sloped)?" +
+        @"|(?:Threshold )?\S+ \d+(?:\.\d)? mm(?: \+ screed \d+(?:\.\d)? mm)?(?: sloped)?)" +
+        @" \((?<template>.+)\)$",
+        RegexOptions.CultureInvariant);
 
     private static string Mm(double value) => Math.Round(value, 1).ToString("0.#", CultureInfo.InvariantCulture);
 }
