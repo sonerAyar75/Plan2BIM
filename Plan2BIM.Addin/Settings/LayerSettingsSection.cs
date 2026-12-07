@@ -6,7 +6,7 @@ using System.Windows.Forms;
 namespace Plan2BIM.Addin.Settings;
 
 /// <summary>
-/// The Layers page: every layer of the drawing that Plan2BIM does not read under its own name,
+/// The "Layers" group of the General page: every layer of the drawing that Plan2BIM does not read under its own name,
 /// with how many elements it holds and what it is read as (<see cref="LayerMap"/>). A drawing on
 /// Plan2BIM layer names has nothing here. The choices are kept for the session and can be loaded
 /// from and saved to a file.
@@ -87,7 +87,7 @@ internal sealed class LayerSettingsSection : IImportSettingsSection
     }
 
     /// <inheritdoc />
-    public ImportSettingsPage Page => ImportSettingsPage.Layers;
+    public ImportSettingsPage Page => ImportSettingsPage.General;
 
     /// <inheritdoc />
     public IReadOnlyList<Control> CreateControls(ImportSettingsContext context)
@@ -165,7 +165,7 @@ internal sealed class LayerSettingsSection : IImportSettingsSection
 
         var group = new GroupBox
         {
-            Text = "Your layer names",
+            Text = "Layers",
             AutoSize = true,
             AutoSizeMode = AutoSizeMode.GrowAndShrink,
             Padding = new Padding(10),

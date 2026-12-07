@@ -37,7 +37,8 @@ internal sealed class OpeningSettingsSection : IImportSettingsSection
             _settings,
             CollectTypeKeys(context.Document, BuiltInCategory.OST_Doors),
             CollectTypeKeys(context.Document, BuiltInCategory.OST_Windows),
-            SelectedUsages(context));
+            SelectedUsages(context),
+            context.Document.GetUnits());
         Refresh(context);
         return new Control[] { _editor.HeightsGroup, _editor.TypesGroup };
     }

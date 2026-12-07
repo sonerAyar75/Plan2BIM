@@ -207,9 +207,16 @@ internal sealed class ImportSettingsForm : PagedSettingsForm
             List<ImportCategoryChoice> choices = _choices.Where(c => ImportSettingsPage.Of(c.Category) == page).ToList();
             SetPageDetail(page, choices.Count > 0
                 ? Describe(choices)
-                : page == ImportSettingsPage.General ? "Level and existing elements"
-                : _sections.OfType<LayerSettingsSection>().FirstOrDefault(s => s.Page == page)?.Detail ?? string.Empty);
+                : page == ImportSettingsPage.General ? GeneralDetail()
+                : string.Empty);
         }
+    }
+
+    /// <summary>The detail of the General page: what it holds, and what the layer map does.</summary>
+    private string GeneralDetail()
+    {
+        string? layers = _sections.OfType<LayerSettingsSection>().FirstOrDefault()?.Detail;
+        return layers is null or "" or "Nothing to map" ? "Levels, units and layers" : $"Levels, units · layers {layers}";
     }
 
     /// <summary>The chosen categories with their counts, or "Not imported".</summary>

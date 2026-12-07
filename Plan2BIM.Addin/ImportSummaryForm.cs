@@ -103,6 +103,7 @@ internal sealed class ImportSummaryForm : Form
             ScrollBars = RichTextBoxScrollBars.Vertical
         };
         Fill(report, summary);
+        report.ContextMenuStrip = CopyMenu(report);
 
         var frame = new Panel
         {
@@ -155,6 +156,21 @@ internal sealed class ImportSummaryForm : Form
         AcceptButton = ok;
         CancelButton = ok;
         ActiveControl = ok;
+    }
+
+    /// <summary>
+    /// The right-click menu of the report: Copy (the selected text; offered only with a selection)
+    /// and Select all. Ctrl+C and Ctrl+A work as well.
+    /// </summary>
+    private static ContextMenuStrip CopyMenu(RichTextBox report)
+    {
+        var menu = new ContextMenuStrip();
+        var copy = new ToolStripMenuItem("Copy", null, (_, _) => report.Copy()) { ShortcutKeyDisplayString = "Ctrl+C" };
+        var selectAll = new ToolStripMenuItem("Select all", null, (_, _) => report.SelectAll()) { ShortcutKeyDisplayString = "Ctrl+A" };
+        menu.Items.Add(copy);
+        menu.Items.Add(selectAll);
+        menu.Opening += (_, _) => copy.Enabled = report.SelectionLength > 0;
+        return menu;
     }
 
     /// <summary>Writes the lines into the box with their colours and weights.</summary>

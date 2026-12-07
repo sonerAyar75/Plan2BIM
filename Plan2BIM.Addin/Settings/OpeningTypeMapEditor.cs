@@ -47,22 +47,23 @@ internal sealed class OpeningTypeMapEditor
 
     /// <summary>Map the rows were filled from; keeps the entries of codes not in this drawing.</summary>
     private OpeningTypeMap _baseMap = OpeningTypeMap.Empty;
-    private readonly NumericUpDown _doorHeight = CreateCmInput(1);
-    private readonly NumericUpDown _windowHeight = CreateCmInput(1);
-    private readonly NumericUpDown _windowSill = CreateCmInput(0);
-    private readonly NumericUpDown _openingHeight = CreateCmInput(1);
+    private readonly LengthBox _doorHeight = CreateHeightInput(10);
+    private readonly LengthBox _windowHeight = CreateHeightInput(10);
+    private readonly LengthBox _windowSill = CreateHeightInput(0);
+    private readonly LengthBox _openingHeight = CreateHeightInput(10);
+    private readonly Autodesk.Revit.DB.Units? _units;
 
     /// <summary>Default door height in centimetres.</summary>
-    public double DoorHeightCm => (double)_doorHeight.Value;
+    public double DoorHeightCm => _doorHeight.ValueMm / 10.0;
 
     /// <summary>Default window height in centimetres.</summary>
-    public double WindowHeightCm => (double)_windowHeight.Value;
+    public double WindowHeightCm => _windowHeight.ValueMm / 10.0;
 
     /// <summary>Default window sill height in centimetres.</summary>
-    public double WindowSillCm => (double)_windowSill.Value;
+    public double WindowSillCm => _windowSill.ValueMm / 10.0;
 
     /// <summary>Default empty opening height in centimetres.</summary>
-    public double EmptyOpeningHeightCm => (double)_openingHeight.Value;
+    public double EmptyOpeningHeightCm => _openingHeight.ValueMm / 10.0;
 
     /// <summary>The "Default heights" group.</summary>
     public GroupBox HeightsGroup { get; }
@@ -75,12 +76,21 @@ internal sealed class OpeningTypeMapEditor
     /// <param name="doorTypes">Loaded door types as <c>Family::Type</c> keys.</param>
     /// <param name="windowTypes">Loaded window types as <c>Family::Type</c> keys.</param>
     /// <param name="usages">Codes of the chosen categories found in the loaded drawing; empty when no drawing is loaded.</param>
+    /// <param name="units">Units of the project: the heights and the sizes are shown in its length units; <c>null</c> for millimetres.</param>
     public OpeningTypeMapEditor(
         OpeningImportSettings settings,
         IReadOnlyList<string> doorTypes,
         IReadOnlyList<string> windowTypes,
-        IReadOnlyList<OpeningCodeUsage> usages)
+        IReadOnlyList<OpeningCodeUsage> usages,
+        Autodesk.Revit.DB.Units? units = null)
     {
+        _units = units;
+        if (units is not null)
+        {
+            foreach (LengthBox box in new[] { _doorHeight, _windowHeight, _windowSill, _openingHeight })
+                box.UseUnits(units);
+        }
+
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _doorTypes = doorTypes ?? throw new ArgumentNullException(nameof(doorTypes));
         _windowTypes = windowTypes ?? throw new ArgumentNullException(nameof(windowTypes));
@@ -90,7 +100,7 @@ internal sealed class OpeningTypeMapEditor
         var heightLayout = new TableLayoutPanel { ColumnCount = 4, RowCount = 3, AutoSize = true, Dock = DockStyle.Fill };
         var heightNote = new Label
         {
-            Text = "Used when a block has no height attribute (cm); measured from the finished floor.",
+            Text = "Used when a block has no height attribute; measured from the finished floor.",
             AutoSize = true,
             Margin = new Padding(3, 3, 3, 6)
         };
@@ -112,7 +122,7 @@ internal sealed class OpeningTypeMapEditor
         _grid.Columns.Add(category);
         _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Code (TYPE)", FillWeight = 14 });
         _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "In drawing", FillWeight = 9, ReadOnly = true });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Sizes in drawing (mm)", FillWeight = 21, ReadOnly = true });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Sizes in drawing", FillWeight = 21, ReadOnly = true });
         _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Revit type (Family::Type)", FillWeight = 42 });
         _grid.CellMouseDown += OnCellMouseDown;
         _grid.CellDoubleClick += (_, e) =>
@@ -170,10 +180,10 @@ internal sealed class OpeningTypeMapEditor
         typesLayout.Controls.Add(fileButtons, 0, 3);
         TypesGroup.Controls.Add(typesLayout);
 
-        _doorHeight.Value = ClampCm(_doorHeight, _settings.DoorHeightCm);
-        _windowHeight.Value = ClampCm(_windowHeight, _settings.WindowHeightCm);
-        _windowSill.Value = ClampCm(_windowSill, _settings.WindowSillCm);
-        _openingHeight.Value = ClampCm(_openingHeight, _settings.EmptyOpeningHeightCm);
+        _doorHeight.ValueMm = _settings.DoorHeightCm * 10.0;
+        _windowHeight.ValueMm = _settings.WindowHeightCm * 10.0;
+        _windowSill.ValueMm = _settings.WindowSillCm * 10.0;
+        _openingHeight.ValueMm = _settings.EmptyOpeningHeightCm * 10.0;
         FillRows(_settings.TypeMap);
     }
 
@@ -215,7 +225,7 @@ internal sealed class OpeningTypeMapEditor
                 row.Category.ToString(),
                 row.Code,
                 row.FromDrawing ? row.CountInDrawing.ToString() : string.Empty,
-                row.Sizes,
+                FormatSizes(row.Sizes),
                 row.TypeKey ?? string.Empty);
 
             DataGridViewRow gridRow = _grid.Rows[index];
@@ -544,19 +554,23 @@ internal sealed class OpeningTypeMapEditor
     private static string CellText(DataGridViewRow row, int column) =>
         Convert.ToString(row.Cells[column].Value)?.Trim() ?? string.Empty;
 
-    /// <summary>A centimetre input (0.1 cm steps).</summary>
-    private static NumericUpDown CreateCmInput(decimal minimum) => new()
-    {
-        Minimum = minimum,
-        Maximum = 10000,
-        DecimalPlaces = 1,
-        Increment = 5,
-        Width = 80
-    };
+    /// <summary>A height input in the project units, from <paramref name="minimumMm"/> to 100 m.</summary>
+    private static LengthBox CreateHeightInput(double minimumMm) => new(minimumMm, 100000, 1000) { Width = 90 };
 
-    /// <summary>Clamps a value into the input range.</summary>
-    private static decimal ClampCm(NumericUpDown input, double value) =>
-        Math.Min(input.Maximum, Math.Max(input.Minimum, (decimal)value));
+    /// <summary>
+    /// The sizes of the drawing (<c>900x2100, 1000x2100</c>, in millimetres) in the project units,
+    /// for example <c>2' 11" x 6' 11"</c>; text that is not a size is kept.
+    /// </summary>
+    private string FormatSizes(string sizes) =>
+        string.Join(", ", sizes.Split(", ", StringSplitOptions.RemoveEmptyEntries).Select(size =>
+        {
+            List<double?> mm = size.Split('x')
+                .Select(p => double.TryParse(p, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double v) ? v : (double?)null)
+                .ToList();
+            return mm.Count == 2 && mm.All(v => v is not null)
+                ? $"{LengthBox.Format(_units, mm[0]!.Value)} x {LengthBox.Format(_units, mm[1]!.Value)}"
+                : size;
+        }));
 
     /// <summary>A group box of the page.</summary>
     private static GroupBox Group(string text) => new()

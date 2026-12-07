@@ -46,7 +46,7 @@ internal static class ImportModuleCatalog
     /// </summary>
     /// <param name="settings">Session settings the sections read and write.</param>
     /// <param name="drawing">Analysed drawing; <c>null</c> when the dialog is opened without a drawing.</param>
-    /// <param name="reloadText">Text of the Layers page button that reads the drawing again; <c>null</c> for no button.</param>
+    /// <param name="reloadText">Text of the button of the Layers group that reads the drawing again; <c>null</c> for no button.</param>
     /// <param name="linkImportUnits">Import Units of the link being imported, as Revit shows them; <c>null</c> for a file or when unknown.</param>
     public static IReadOnlyList<IImportSettingsSection> CreateSettingsSections(
         ImportSettings settings, AnalyzedDrawing? drawing, string? reloadText = null, string? linkImportUnits = null) =>

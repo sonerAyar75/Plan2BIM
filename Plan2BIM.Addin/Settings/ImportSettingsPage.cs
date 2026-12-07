@@ -17,10 +17,11 @@ internal sealed class ImportSettingsPage
         Categories = categories;
     }
 
-    /// <summary>Level and existing elements: shared by every kind of element.</summary>
+    /// <summary>Levels, drawing units, layers and existing elements: shared by every kind of element.</summary>
     public static ImportSettingsPage General { get; } = new(
         "General",
-        "The level the elements are placed on, and what happens to elements already in the model.");
+        "The levels the elements are placed on, the units the drawing is read in, what each layer is read as, " +
+        "and what happens to elements already in the model.");
 
     /// <summary>Walls and columns.</summary>
     public static ImportSettingsPage WallsAndColumns { get; } = new(
@@ -31,8 +32,8 @@ internal sealed class ImportSettingsPage
 
     /// <summary>Doors, windows and empty openings.</summary>
     public static ImportSettingsPage Openings { get; } = new(
-        "Doors, windows and openings",
-        "Doors, windows and openings are placed in the walls. Every TYPE code of the drawing needs a Revit type.",
+        "Openings",
+        "Doors, windows and empty openings are placed in the walls. Every TYPE code of the drawing needs a Revit type.",
         ImportCategories.Doors, ImportCategories.Windows, ImportCategories.EmptyOpenings);
 
     /// <summary>Structural slabs and floor finishes.</summary>
@@ -41,13 +42,8 @@ internal sealed class ImportSettingsPage
         "Structural slabs, and finishes with their screed, are placed on the base level of the General page.",
         ImportCategories.Slabs, ImportCategories.FloorFinishes);
 
-    /// <summary>Layers: the user's layer names read as Plan2BIM layers.</summary>
-    public static ImportSettingsPage Layers { get; } = new(
-        "Layers",
-        "Layers of the drawing without Plan2BIM names, and what each is read as. A drawing on Plan2BIM layer names needs nothing here.");
-
     /// <summary>Every page, in navigation order.</summary>
-    public static IReadOnlyList<ImportSettingsPage> All { get; } = new[] { General, WallsAndColumns, Openings, Floors, Layers };
+    public static IReadOnlyList<ImportSettingsPage> All { get; } = new[] { General, WallsAndColumns, Openings, Floors };
 
     /// <summary>Title shown in the navigation and above the page.</summary>
     public string Title { get; }

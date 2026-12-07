@@ -73,7 +73,7 @@ public sealed class ImportDrawingCommand : IExternalCommand
 
             IReadOnlyList<ImportCategoryChoice> choices = ImportModuleCatalog.Choices(coordinator.Modules, drawing);
 
-            // A drawing on the user's own layer names reads as empty until the Layers page maps them.
+            // A drawing on the user's own layer names reads as empty until the Layers group of the General page maps them.
             IReadOnlyList<LayerCount> unread = LayerReport.Unread(drawing.Analysis.LayerContents, Rules(settings));
             if (!reloaded && choices.All(c => c.Count == 0))
             {
@@ -85,7 +85,7 @@ public sealed class ImportDrawingCommand : IExternalCommand
                 }
 
                 TaskDialog.Show(ProductInfo.Name,
-                    "Nothing found on Plan2BIM layers. On the Layers page of the settings, choose what " +
+                    "Nothing found on Plan2BIM layers. In the Layers group of the General page, choose what " +
                     "each layer of the drawing is read as.\n" +
                     $"Layers not read: {string.Join(", ", unread.Take(MaxListedItems).Select(u => u.Layer))}{(unread.Count > MaxListedItems ? ", ..." : string.Empty)}");
             }
@@ -95,7 +95,7 @@ public sealed class ImportDrawingCommand : IExternalCommand
                 ImportModuleCatalog.CreateSettingsSections(settings, drawing, link is null ? "Reload drawing" : "Reload link", link?.ImportUnits),
                 System.IO.Path.GetFileName(path), WallImportModule.SlabAboveMm(drawing), baseLevelName)
             {
-                StartPage = reloaded ? ImportSettingsPage.Layers : null
+                StartPage = reloaded ? ImportSettingsPage.General : null
             };
             System.Windows.Forms.DialogResult result = settingsForm.ShowDialog();
 
