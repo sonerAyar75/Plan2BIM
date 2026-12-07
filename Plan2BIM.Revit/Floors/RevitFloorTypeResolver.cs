@@ -16,7 +16,8 @@ namespace Plan2BIM.Revit.Floors;
 /// material of its top layer for the finish and of its second layer for the screed (none when the
 /// template has one layer). The bottom layer is the core of the new type, the layers above it are
 /// the top shell. A type that already has the name is used as it is, so materials changed by the
-/// user are kept.
+/// user are kept. A template that the import made itself is not copied: the type it was made from
+/// is (see <see cref="FloorTypeNaming.TemplateChain"/>), so repeated imports give the same names.
 /// </remarks>
 internal sealed class RevitFloorTypeResolver
 {
@@ -44,9 +45,11 @@ internal sealed class RevitFloorTypeResolver
             .OrderBy(t => t.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        FloorType? template = FindTemplate(types, args.Type.TemplateTypeKey, out error);
-        if (template is null)
+        FloorType? found = FindTemplate(types, args.Type.TemplateTypeKey, out error);
+        if (found is null)
             return null;
+
+        FloorType template = RootTemplate(types, found);
 
         string name = FloorTypeNaming.Name(args.LayerName, template.Name);
         if (_cache.TryGetValue(name, out FloorType? cached) && cached.IsValidObject)
@@ -57,6 +60,25 @@ internal sealed class RevitFloorTypeResolver
         if (result is not null)
             _cache[name] = result;
         return result;
+    }
+
+    /// <summary>
+    /// The type a template made by the import was made from, followed down to a type the import did
+    /// not make (or to the last one still in the project). Revit makes the type used last the default
+    /// floor type, so without this each import would copy the types of the one before and stack the
+    /// template names: <c>CARPET 20 mm (LAMINATE 10 mm (Generic 150mm))</c>.
+    /// </summary>
+    private static FloorType RootTemplate(IReadOnlyList<FloorType> types, FloorType template)
+    {
+        foreach (string name in FloorTypeNaming.TemplateChain(template.Name))
+        {
+            FloorType? inner = types.FirstOrDefault(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase));
+            if (inner is null)
+                break;
+            template = inner;
+        }
+
+        return template;
     }
 
     /// <summary>The template type: the type with the key (<c>Type</c> or <c>Family::Type</c>), or the default floor type.</summary>

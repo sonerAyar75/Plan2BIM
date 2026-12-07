@@ -3,7 +3,7 @@ using Plan2BIM.Core.Pipeline;
 namespace Plan2BIM.Core.Import;
 
 /// <summary>
-/// One kind of building element imported from a drawing drawing (walls, columns, openings, ...). A new
+/// One kind of building element imported from a drawing (walls, columns, openings, ...). A new
 /// kind of element is a new module registered with the host; the import flow, the settings check
 /// boxes and the summary work with every module the same way.
 /// </summary>

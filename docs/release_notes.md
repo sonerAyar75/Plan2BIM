@@ -5,6 +5,17 @@ upgrade is not a drop-in replacement, the minor number for new features, the pat
 fixes. The version is set in one place, `<Version>` in `Directory.Build.props` (see
 @ref installation). Each release is tagged `v<version>` in the repository.
 
+## Unreleased
+
+### Fixed
+
+- Floor types no longer stack template names from import to import
+  (`CARPET 20 mm (LAMINATE 10 mm (Generic 150mm))`): a floor type the import made is not used
+  as a template; the type it was made from is. Types left by earlier imports can be removed with
+  *Purge Unused*.
+- The Load and Save dialogs of the layer map and the opening type map open in the Plan2BIM
+  settings folder; saving the layer map suggests `LayerMap.txt`.
+
 ## 3.0.0 - Plan2BIM
 
 The first release under the name Plan2BIM. It continues DxfToRevit 2.1.0 in the same repository,

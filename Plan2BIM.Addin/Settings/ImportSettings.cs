@@ -24,6 +24,28 @@ internal sealed class ImportSettings
     public static string DefaultsPath { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ProductInfo.Name, "UserDefaults.json");
 
+    /// <summary>
+    /// A file in the folder of the default settings, for the file dialogs: with a full path they
+    /// open in that folder rather than in the last folder Windows remembers. The folder is created
+    /// when it does not exist yet.
+    /// </summary>
+    /// <param name="fileName">File name, for example <c>UserLayerMap.txt</c>.</param>
+    /// <returns>The full path of the file; it need not exist.</returns>
+    public static string SettingsFile(string fileName)
+    {
+        string folder = Path.GetDirectoryName(DefaultsPath) ?? string.Empty;
+        try
+        {
+            Directory.CreateDirectory(folder);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The dialog then opens where Windows chooses; nothing else depends on the folder.
+        }
+
+        return Path.Combine(folder, fileName);
+    }
+
     /// <summary>Which categories are imported and whether elements already in the model are skipped.</summary>
     public ImportSelectionSettings Selection { get; } = new();
 

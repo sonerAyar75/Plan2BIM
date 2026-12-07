@@ -72,4 +72,32 @@ public sealed class FloorMappingTests
         Assert.Equal("Slab 150 mm (Generic 300mm)", FloorTypeNaming.Name("Slab 150 mm", "Generic 300mm"));
         Assert.Equal("Slab 150 mm (A-B)", FloorTypeNaming.Name("Slab 150 mm", "A:B"));
     }
+
+    [Theory]
+    [InlineData("CARPET 20 mm + screed 50 mm (Generic 150mm)", "Generic 150mm")]
+    [InlineData("CARPET 20 mm + screed 50 mm (LAMINATE 10 mm + screed 60 mm (Generic 150mm))",
+        "LAMINATE 10 mm + screed 60 mm (Generic 150mm)|Generic 150mm")]
+    [InlineData("CERAMIC 10 mm + screed 60 mm (MARBLE 30 mm + screed 40 mm (Standard Timber-Wood Finish))",
+        "MARBLE 30 mm + screed 40 mm (Standard Timber-Wood Finish)|Standard Timber-Wood Finish")]
+    [InlineData("Threshold STONE 25.5 mm sloped (Slab 150 mm (Generic 300mm))", "Slab 150 mm (Generic 300mm)|Generic 300mm")]
+    [InlineData("Fill EPS 120 mm sloped (Generic 150mm)", "Generic 150mm")]
+    [InlineData("Generic 150mm", "")]
+    [InlineData("Wood Floor (Oak)", "")]
+    [InlineData("Concrete 150 mm", "")]
+    public void TemplateChain_FollowsTheNamesTheImportMakes(string typeName, string expected)
+    {
+        string[] chain = expected.Length == 0 ? Array.Empty<string>() : expected.Split('|');
+
+        Assert.Equal(chain, FloorTypeNaming.TemplateChain(typeName));
+    }
+
+    [Fact]
+    public void TemplateChain_OfAMadeName_EndsAtItsTemplate()
+    {
+        string name = FloorTypeNaming.Name(
+            FloorTypeNaming.LayerName(FloorTypeProperties.Finish(null, "CARPET", new FloorBuildUpCalculator(70).ForFinish(20))),
+            "Generic 150mm");
+
+        Assert.Equal(new[] { "Generic 150mm" }, FloorTypeNaming.TemplateChain(name));
+    }
 }

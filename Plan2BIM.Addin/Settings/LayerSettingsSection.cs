@@ -55,8 +55,10 @@ internal sealed class LayerSettingsSection : IImportSettingsSection, IChecklistI
     };
 
     /// <summary>Where the default settings keep the user layer map when the user has not chosen a file.</summary>
-    private static string DefaultUserMapPath =>
-        Path.Combine(Path.GetDirectoryName(ImportSettings.DefaultsPath) ?? string.Empty, "UserLayerMap.txt");
+    private static string DefaultUserMapPath => ImportSettings.SettingsFile(UserMapFileName);
+
+    /// <summary>File name of the user layer map in the folder of the default settings.</summary>
+    private const string UserMapFileName = "UserLayerMap.txt";
 
     /// <summary>Creates the section.</summary>
     /// <param name="settings">Session layer settings: the choices shown first, and where the confirmed choices are stored.</param>
@@ -520,7 +522,7 @@ internal sealed class LayerSettingsSection : IImportSettingsSection, IChecklistI
             Title = "Load Layer Map",
             Filter = "Layer map files (*.txt;*.csv)|*.txt;*.csv|All files (*.*)|*.*",
             CheckFileExists = true,
-            FileName = _settings.MapFilePath ?? string.Empty
+            FileName = _settings.MapFilePath ?? ImportSettings.SettingsFile(UserMapFileName)
         };
         if (dialog.ShowDialog(_grid.FindForm()) != DialogResult.OK)
             return;
@@ -569,7 +571,7 @@ internal sealed class LayerSettingsSection : IImportSettingsSection, IChecklistI
         {
             Title = "Save Layer Map",
             Filter = "Layer map files (*.txt)|*.txt|CSV files (*.csv)|*.csv|All files (*.*)|*.*",
-            FileName = _settings.MapFilePath ?? "LayerMap.txt"
+            FileName = _settings.MapFilePath ?? ImportSettings.SettingsFile("LayerMap.txt")
         };
         if (dialog.ShowDialog(_grid.FindForm()) != DialogResult.OK)
             return;
