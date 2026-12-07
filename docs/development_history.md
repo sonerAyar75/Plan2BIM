@@ -57,6 +57,7 @@ Plan2BIM builds the Revit model from it.
 | 37 | Comments and guides lagged behind the code; diagrams were plain text | Comments and guides reviewed and brought up to date; Graphviz graphs in the reference and in the guides | `Doxyfile`, `docs/*.md` |
 | 38 | `FloorImportModule` had grown to a thousand lines doing every kind of floor | One creator class per kind of floor worked out while creating; the module plans and runs the steps | `RoomFinishCreator`, `FloorZoneCreator`, `RaisedFloorCreator`, `FloorSlopeCreator`, `FloorRampCreator`, `ThresholdCreator`, `FloorPartCreator` |
 | 39 | Each import copied the floor types of the one before, stacking template names | The template of a type the import made is followed down to the type it was made from | `FloorTypeNaming.TemplateChain`, `RevitFloorTypeResolver` |
+| 40 | A class from before the import modules was still in the core, used only by its own test | `BuildingExportFromDrawing` removed; the import modules do its work | `ImportCoordinator`, the import modules |
 
 ## Classes by need (short)
 
@@ -1042,6 +1043,24 @@ keep one name from import to import.
   project, and copies that one. The materials come from it too.
 - The name is enough: no data is stored in the project, and the types left by earlier imports are
   recognised as well. Types no longer used can be removed with *Purge Unused*.
+
+## Stage 40 - Unused class removed
+
+**Requirement.** A check of every type of the program projects (the tests left out) for uses
+outside its own file found one class that nothing in the program used.
+
+**Decision.**
+
+- `BuildingExportFromDrawing`, a facade from before the import modules that turned wall
+  footprints and columns into host elements, was only registered in the dependency injection
+  container and called by its own test. The import modules and `ImportCoordinator` do its work, so
+  it was removed with its test and its registration.
+- The in-memory host (`Plan2BIM.Core.InMemory`) is used only by the tests. It stays in the core,
+  where the tests of the modules use it in place of Revit;  architecture no longer says the
+  simulation tools use it.
+- The other types that are not used outside their file are entry points (`Plan2BIMApplication`,
+  loaded by Revit from its manifest, and the `Program` classes) and helper types nested in the
+  class that uses them.
 
 ---
 

@@ -53,7 +53,6 @@ public static class ServiceCollectionExtensions
         services.AddTransient<WallCreationValidator>();
         services.AddTransient<ColumnCreationValidator>();
         services.AddTransient<FloorCreationValidator>(_ => new FloorCreationValidator());
-        services.AddTransient<BuildingExportFromDrawing>();
 
         return services;
     }
