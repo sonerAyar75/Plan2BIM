@@ -100,6 +100,12 @@ public sealed class WallCreationRequest
     /// </summary>
     public Vector2? ArcMidMm { get; init; }
 
+    /// <summary>Whether the wall must not be joined to other walls at its start (see <see cref="WallSolid2D.UnjoinedStart"/>).</summary>
+    public bool UnjoinedStart { get; init; }
+
+    /// <summary>Whether the wall must not be joined to other walls at its end.</summary>
+    public bool UnjoinedEnd { get; init; }
+
     /// <summary>The centre line arc of a curved wall; <c>null</c> for a straight wall.</summary>
     public Arc2D? CenterArc { get; init; }
 

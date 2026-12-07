@@ -10,7 +10,7 @@ namespace Plan2BIM.Addin.Settings;
 /// <c>Unconnected</c>), the unconnected height and the slab above, under which walls bound to the
 /// top level end. Shared by every module.
 /// </summary>
-internal sealed class LevelSettingsSection : IImportSettingsSection
+internal sealed class LevelSettingsSection : IImportSettingsSection, IChecklistItem
 {
     private readonly ComboBox _baseLevels = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 390 };
     private readonly ComboBox _topLevels = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 390 };
@@ -133,6 +133,22 @@ internal sealed class LevelSettingsSection : IImportSettingsSection
     /// <remarks>The levels are chosen for each import and not remembered.</remarks>
     public void Save()
     {
+    }
+
+    /// <inheritdoc />
+    public string ChecklistTitle => "Levels";
+
+    /// <inheritdoc />
+    public int ChecklistOrder => 30;
+
+    /// <inheritdoc />
+    public ChecklistStatus Check(ImportSettingsContext context)
+    {
+        if (SelectedBaseLevelName is not string baseLevel)
+            return ChecklistStatus.Blocking("The project has no level. Create a level first.");
+        return SelectedTopLevelName is string top
+            ? ChecklistStatus.Ready($"{baseLevel} to {top}")
+            : ChecklistStatus.Ready($"{baseLevel}, unconnected height {LengthBox.Format(_document?.GetUnits(), UnconnectedHeightMm)}");
     }
 
     /// <summary>A label of the level table.</summary>

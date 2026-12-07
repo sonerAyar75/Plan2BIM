@@ -52,6 +52,15 @@ public sealed class WallSolid2D
     /// </summary>
     public Arc2D? CenterArc { get; private init; }
 
+    /// <summary>
+    /// Whether the start of the centre line must not be joined to other walls: it ends at the face of
+    /// a wall right where that wall turns into a curved one (<see cref="CurvedJoinBranchTrimmer"/>).
+    /// </summary>
+    public bool UnjoinedStart { get; init; }
+
+    /// <summary>Whether the end of the centre line must not be joined to other walls (see <see cref="UnjoinedStart"/>).</summary>
+    public bool UnjoinedEnd { get; init; }
+
     /// <summary>Whether the wall is curved.</summary>
     public bool IsCurved => CenterArc is not null;
 

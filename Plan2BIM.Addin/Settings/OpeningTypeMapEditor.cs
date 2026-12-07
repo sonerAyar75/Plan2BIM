@@ -246,9 +246,13 @@ internal sealed class OpeningTypeMapEditor
     /// <see cref="OpeningTypeMapRows.Merge"/>). Rows without a Revit type are skipped; a
     /// <c>(no TYPE)</c> row is stored as the <c>*</c> entry of its category.
     /// </summary>
-    public bool TryReadMap(out OpeningTypeMap map, out string? error)
+    /// <param name="map">The map read.</param>
+    /// <param name="error">What is wrong with the rows; <c>null</c> when they are read.</param>
+    /// <param name="commitEdit">Whether the cell being edited is committed first; <c>false</c> for the checks that run while it is edited.</param>
+    public bool TryReadMap(out OpeningTypeMap map, out string? error, bool commitEdit = true)
     {
-        _grid.EndEdit();
+        if (commitEdit)
+            _grid.EndEdit();
         var entries = new List<OpeningTypeMapEntry>();
         error = null;
         map = OpeningTypeMap.Empty;

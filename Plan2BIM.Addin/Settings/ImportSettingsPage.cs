@@ -17,11 +17,15 @@ internal sealed class ImportSettingsPage
         Categories = categories;
     }
 
-    /// <summary>Levels, drawing units, layers and existing elements: shared by every kind of element.</summary>
+    /// <summary>Levels, drawing units and existing elements: shared by every kind of element.</summary>
     public static ImportSettingsPage General { get; } = new(
         "General",
-        "The levels the elements are placed on, the units the drawing is read in, what each layer is read as, " +
-        "and what happens to elements already in the model.");
+        "The levels the elements are placed on, the units the drawing is read in, and what happens to elements already in the model.");
+
+    /// <summary>Layers: the user's layer names read as Plan2BIM layers.</summary>
+    public static ImportSettingsPage Layers { get; } = new(
+        "Layers",
+        "Layers of the drawing without Plan2BIM names, and what each is read as. A drawing on Plan2BIM layer names needs nothing here.");
 
     /// <summary>Walls and columns.</summary>
     public static ImportSettingsPage WallsAndColumns { get; } = new(
@@ -43,7 +47,7 @@ internal sealed class ImportSettingsPage
         ImportCategories.Slabs, ImportCategories.FloorFinishes);
 
     /// <summary>Every page, in navigation order.</summary>
-    public static IReadOnlyList<ImportSettingsPage> All { get; } = new[] { General, WallsAndColumns, Openings, Floors };
+    public static IReadOnlyList<ImportSettingsPage> All { get; } = new[] { General, Layers, WallsAndColumns, Openings, Floors };
 
     /// <summary>Title shown in the navigation and above the page.</summary>
     public string Title { get; }

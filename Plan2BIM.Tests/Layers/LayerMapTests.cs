@@ -223,6 +223,35 @@ public sealed class LayerMapTests
         Assert.Contains(drawing.Analysis.MappedLayers, m => m.Source == "NOTES");
     }
 
+    [Fact]
+    public void NotRead_LeavesTheLayerOut_AndIsKeptInTheFile()
+    {
+        // NOTES left out on purpose: nothing is moved, it stays unread, and the rule is saved.
+        LayerMap map = LayerMap.Empty.WithChoices(new[] { ("NOTES", (string?)LayerMapRule.NotReadTarget) });
+        var rules = LayerRules.Default with { Map = map };
+        AnalyzedDrawing drawing = new CenterLinePipeline(Core.Openings.OpeningDefinitionRegistry.CreateDefault(), rules)
+            .AnalyzeDrawing(OpeningTestFixtures.TestDataPath("Plan2BIM-Template.dxf"));
+
+        Assert.True(Assert.Single(map.Rules).IsNotRead);
+        Assert.Null(LayerTargets.Problem(LayerMapRule.NotReadTarget));
+        Assert.Empty(drawing.Analysis.MappedLayers);
+        Assert.Equal(new[] { "NOTES" }, LayerReport.Unread(drawing.Analysis.LayerContents, rules).Select(l => l.Layer));
+
+        string path = Path.Combine(Path.GetTempPath(), $"plan2bim-notread-{Guid.NewGuid():N}.txt");
+        try
+        {
+            LayerMapFile.Write(path, map);
+            LayerMap read = LayerMapFile.Read(path, out IReadOnlyList<string> errors);
+            Assert.Empty(errors);
+            Assert.True(read.TryMap("notes", out string? target, out _));
+            Assert.Equal(LayerMapRule.NotReadTarget, target);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     /// <summary>Saves the template, with its walls, columns, slabs and one finish on the user's layer names when asked.</summary>
     private static void Save(string source, string target, bool onUserLayers)
     {

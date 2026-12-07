@@ -12,7 +12,7 @@ namespace Plan2BIM.Addin.Settings;
 /// and the <c>TYPE</c> code → Revit type table (<see cref="OpeningTypeMapEditor"/>). The table
 /// lists only the codes of the chosen categories.
 /// </summary>
-internal sealed class OpeningSettingsSection : IImportSettingsSection
+internal sealed class OpeningSettingsSection : IImportSettingsSection, ICategoryChecklist
 {
     private readonly OpeningImportSettings _settings;
     private readonly IReadOnlyList<OpeningCodeUsage> _usages;
@@ -68,15 +68,36 @@ internal sealed class OpeningSettingsSection : IImportSettingsSection
             return false;
         }
 
-        if (!context.IsIncluded(ImportCategories.Doors) && !context.IsIncluded(ImportCategories.Windows))
-            return true;
+        // Codes without a type are shown on the checklist; the user imports knowingly.
+        return true;
+    }
 
-        IReadOnlyList<OpeningCodeUsage> unmapped = _editor.Unmapped(map);
-        return unmapped.Count == 0 || MessageBox.Show(owner,
-                   "These drawing codes have no Revit type and will not be created:\n" +
-                   OpeningTypeMapEditor.DescribeUsages(unmapped) +
-                   "\n\nContinue anyway? Choose No to give them a type in the table.",
-                   ProductInfo.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes;
+    /// <inheritdoc />
+    /// <remarks>Doors and windows: the TYPE codes of the drawing without a Revit type, whose elements are skipped.</remarks>
+    public ChecklistStatus? StatusOf(ImportCategory category, ImportSettingsContext context)
+    {
+        OpeningCategory? kind = category.Key == ImportCategories.Doors.Key ? OpeningCategory.Door
+            : category.Key == ImportCategories.Windows.Key ? OpeningCategory.Window
+            : null;
+        if (_editor is null || kind is null)
+            return null;
+
+        List<OpeningCodeUsage> codes = SelectedUsages(context).Where(u => u.Category == kind).ToList();
+        if (codes.Count == 0)
+            return null;
+        if (!_editor.TryReadMap(out OpeningTypeMap map, out string? error, commitEdit: false))
+            return ChecklistStatus.Blocking(error ?? "The type table has an error.");
+
+        List<OpeningCodeUsage> unmapped = _editor.Unmapped(map).Where(u => u.Category == kind).ToList();
+        if (unmapped.Count == 0)
+            return ChecklistStatus.Ready(codes.Count == 1 ? "The TYPE code has a Revit type." : $"All {codes.Count} TYPE codes have a Revit type.");
+
+        string noun = kind == OpeningCategory.Door ? "doors" : "windows";
+        int skipped = unmapped.Sum(u => u.Count);
+        string names = string.Join(", ", unmapped.Take(5).Select(u => u.Code.Length == 0 ? "(no TYPE)" : u.Code)) + (unmapped.Count > 5 ? ", ..." : string.Empty);
+        return ChecklistStatus.Warning(
+            $"{unmapped.Count} TYPE code{(unmapped.Count == 1 ? string.Empty : "s")} without a Revit type ({names}): {skipped} {noun} will be skipped.",
+            $"{skipped} {noun} will be skipped");
     }
 
     /// <inheritdoc />

@@ -65,6 +65,8 @@ public sealed class WallCreateArgsMapper
             topLevelName: placement.TopLevelName,
             topOffsetFeet: placement.TopOffsetFeet)
         {
+            UnjoinedStart = request.UnjoinedStart,
+            UnjoinedEnd = request.UnjoinedEnd,
             ArcMidFeet = request.ArcMidMm is Plan2BIM.Core.Geometry.Vector2 mid
                 ? (LengthUnitConverter.MmToFeet(mid.X), LengthUnitConverter.MmToFeet(mid.Y))
                 : null

@@ -86,7 +86,10 @@ public sealed class WallImportModule : IImportModule
 
         _toCreate = context.SkipExisting ? split.New : requests;
         int skipped = context.SkipExisting ? split.Existing.Count : 0;
-        return new ImportModulePlan(_toCreate.Count, new Dictionary<ImportCategory, int> { [ImportCategories.Walls] = skipped });
+        return new ImportModulePlan(_toCreate.Count, new Dictionary<ImportCategory, int> { [ImportCategories.Walls] = skipped })
+        {
+            ToCreateByCategory = new Dictionary<ImportCategory, int> { [ImportCategories.Walls] = _toCreate.Count }
+        };
     }
 
     /// <inheritdoc />

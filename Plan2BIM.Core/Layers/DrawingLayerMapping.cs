@@ -44,7 +44,8 @@ public static class DrawingLayerMapping
             string source = entity.Layer;
             if (!targets.TryGetValue(source, out var target))
             {
-                target = !isRead(source) && map.TryMap(source, out string? name, out int rule) && !string.Equals(name, source, StringComparison.OrdinalIgnoreCase)
+                target = !isRead(source) && map.TryMap(source, out string? name, out int rule) && name != LayerMapRule.NotReadTarget &&
+                         !string.Equals(name, source, StringComparison.OrdinalIgnoreCase)
                     ? (name!, rule)
                     : null;
                 targets[source] = target;

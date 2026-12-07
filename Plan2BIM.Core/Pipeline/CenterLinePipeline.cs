@@ -321,9 +321,22 @@ public sealed class CenterLinePipeline
         IReadOnlyList<CollinearCenterLineMerger.MergedSegment> mergedWithThickness =
             _collinearMerger.Merge(afterJunction, thicknesses);
 
-        var merged = mergedWithThickness.Select(m => m.Segment).ToList();
         var mergedThicknesses = mergedWithThickness.Select(m => m.ThicknessMm).ToList();
-        IReadOnlyList<WallSolid2D> straightSolids = _footprintBuilder.BuildMany(merged, mergedThicknesses);
+
+        // A wall running into a straight wall where that one turns into a curved wall ends at its face.
+        var merged = CurvedJoinBranchTrimmer.Trim(
+                mergedWithThickness.Select(m => m.Segment).ToList(),
+                mergedThicknesses,
+                curvedWalls.SelectMany(c => new[] { c.CenterArc.Start, c.CenterArc.End }).ToList(),
+                out IReadOnlyList<Vector2> unjoined)
+            .ToList();
+        IReadOnlyList<WallSolid2D> straightSolids = _footprintBuilder.BuildMany(merged, mergedThicknesses)
+            .Select(s => unjoined.Count == 0 ? s : new WallSolid2D(s.CenterLine, s.ThicknessMm, s.Outline)
+            {
+                UnjoinedStart = unjoined.Any(p => Vector2.Distance(p, s.CenterLine.Start) <= GeometryTolerance.PointDistanceMm),
+                UnjoinedEnd = unjoined.Any(p => Vector2.Distance(p, s.CenterLine.End) <= GeometryTolerance.PointDistanceMm)
+            })
+            .ToList();
         IReadOnlyList<WallSolid2D> wallSolids = straightSolids
             .Concat(curvedWalls.Select(c => WallSolid2D.FromArc(c.CenterArc, c.ThicknessMm)))
             .ToList();

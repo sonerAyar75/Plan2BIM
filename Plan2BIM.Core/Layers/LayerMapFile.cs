@@ -78,6 +78,7 @@ public static class LayerMapFile
         {
             "# Plan2BIM layer map: a layer of the drawing -> the Plan2BIM layer it is read as.",
             "# * stands for any text, {n} for a number the target may repeat (A-WALL-{n};WALL-{n}).",
+            $"# {LayerMapRule.NotReadTarget} as the target leaves a layer out on purpose (A-TEXT;{LayerMapRule.NotReadTarget}).",
             Header
         };
         lines.AddRange(map.Rules.Select(r => $"{r.Pattern};{r.Target}"));

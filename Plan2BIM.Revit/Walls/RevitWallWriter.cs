@@ -63,6 +63,14 @@ internal sealed class RevitWallWriter
                 _document, line, wallType.Id, level.Id,
                 args.HeightFeet, args.BaseOffsetFeet, false, args.IsStructural);
 
+            // An end at the face of a wall that turns into a curved one stays apart: a join there
+            // would reach into the join of the straight and the curved wall, and Revit reports the
+            // walls as overlapping.
+            if (args.UnjoinedStart)
+                WallUtils.DisallowWallJoinAtEnd(wall, 0);
+            if (args.UnjoinedEnd)
+                WallUtils.DisallowWallJoinAtEnd(wall, 1);
+
             if (topLevel is not null)
             {
                 Parameter? topConstraint = wall.get_Parameter(BuiltInParameter.WALL_HEIGHT_TYPE);

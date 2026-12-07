@@ -33,15 +33,16 @@ public static class RevitExistingElementReader
         var walls = new List<ExistingWall>();
         foreach (Wall wall in new FilteredElementCollector(document).OfClass(typeof(Wall)).Cast<Wall>())
         {
-            if (wall.Location is not LocationCurve { Curve: Line line })
+            if (wall.Location is not LocationCurve { Curve: Curve curve } || !curve.IsBound || curve is not (Line or Arc))
                 continue;
 
             walls.Add(new ExistingWall(
                 Id(wall),
                 LevelName(document, wall.LevelId),
-                ToMm(line.GetEndPoint(0)),
-                ToMm(line.GetEndPoint(1)),
-                LengthUnitConverter.FeetToMm(wall.Width)));
+                ToMm(curve.GetEndPoint(0)),
+                ToMm(curve.GetEndPoint(1)),
+                LengthUnitConverter.FeetToMm(wall.Width),
+                curve is Arc ? ToMm(curve.Evaluate(0.5, true)) : null));
         }
 
         return walls;

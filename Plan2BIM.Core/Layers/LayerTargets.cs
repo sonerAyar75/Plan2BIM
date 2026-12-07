@@ -31,6 +31,8 @@ public static class LayerTargets
         string name = target?.Trim() ?? string.Empty;
         if (name.Length == 0)
             return "No Plan2BIM layer is given.";
+        if (name == LayerMapRule.NotReadTarget)
+            return null;
 
         LayerRules rules = LayerRules.Default;
         if (rules.Walls.IsWallLayer(name))

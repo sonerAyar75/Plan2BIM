@@ -68,7 +68,11 @@ internal sealed class ImportSummaryForm : Form
     /// <summary>Builds the dialog.</summary>
     /// <param name="heading">Line above the report, for example "Import finished with issues".</param>
     /// <param name="summary">The report.</param>
-    public ImportSummaryForm(string heading, SummaryText summary)
+    /// <param name="offerBack">
+    /// Whether the import can still be undone: Keep (OK) keeps it, Back (Retry) undoes it and opens
+    /// the settings again. Closing the dialog keeps it.
+    /// </param>
+    public ImportSummaryForm(string heading, SummaryText summary, bool offerBack = false)
     {
         Text = ProductInfo.Name;
         Font = SettingsTheme.Body;
@@ -127,7 +131,9 @@ internal sealed class ImportSummaryForm : Form
         border.Controls.Add(inner);
         frame.Controls.Add(border);
 
-        var ok = new Button { Text = "OK", DialogResult = DialogResult.OK };
+        var ok = new Button { Text = offerBack ? "Keep" : "OK", DialogResult = DialogResult.OK };
+        var back = new Button { Text = "‹ Back", DialogResult = DialogResult.Retry };
+        SettingsTheme.StyleSecondary(back);
         var copy = new Button { Text = "Copy" };
         SettingsTheme.StylePrimary(ok);
         SettingsTheme.StyleSecondary(copy);
@@ -148,10 +154,22 @@ internal sealed class ImportSummaryForm : Form
         ok.Margin = Padding.Empty;
         copy.Margin = Scaled(0, 0, 8, 0);
         buttons.Controls.Add(ok);
+        back.Margin = Scaled(0, 0, 8, 0);
+        if (offerBack)
+            buttons.Controls.Add(back);
         buttons.Controls.Add(copy);
 
         Controls.Add(frame);
         Controls.Add(buttons);
+        if (offerBack)
+            Controls.Add(new Label
+            {
+                Text = "The elements are in the model. Keep them, or go Back: the import is undone and the settings open again.",
+                ForeColor = SettingsTheme.MutedText,
+                AutoSize = true,
+                Dock = DockStyle.Top,
+                Padding = Scaled(18, 0, 18, 10)
+            });
         Controls.Add(title);
         AcceptButton = ok;
         CancelButton = ok;

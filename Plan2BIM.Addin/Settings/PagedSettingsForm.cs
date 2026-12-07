@@ -25,6 +25,14 @@ internal class PagedSettingsForm : Form
     private readonly int _sidebarWidth;
     private readonly List<PageView> _pages = new();
     private PageView? _current;
+    private readonly Label _footerMessage;
+    private readonly Panel _header;
+    private readonly Panel _headerLine;
+    private readonly ProblemList _problems;
+    private readonly TableLayoutPanel _root;
+
+    /// <summary>Root row of the line above the problem list; the list is in the next row.</summary>
+    private const int ProblemsRow = 3;
 
     /// <summary>Builds the frame.</summary>
     /// <param name="title">Dialog title, at the top of the sidebar.</param>
@@ -148,7 +156,7 @@ internal class PagedSettingsForm : Form
         };
         footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        footer.Controls.Add(new Label
+        _footerMessage = new Label
         {
             Text = "Ctrl+Tab: next page",
             ForeColor = SettingsTheme.MutedText,
@@ -156,28 +164,57 @@ internal class PagedSettingsForm : Form
             AutoSize = true,
             Anchor = AnchorStyles.Left,
             Margin = Padding.Empty
-        }, 0, 0);
+        };
+        footer.Controls.Add(_footerMessage, 0, 0);
         footer.Controls.Add(buttons, 1, 0);
+
+        _header = new Panel
+        {
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Dock = DockStyle.Fill,
+            BackColor = SettingsTheme.Surface,
+            Padding = Scaled(20, 10, 20, 10),
+            Margin = Padding.Empty,
+            Visible = false
+        };
+        _headerLine = Line();
+        _headerLine.Visible = false;
+
+        _problems = new ProblemList();
+        _problems.PageRequested += (_, page) => ShowPage(page);
 
         var root = new TableLayoutPanel
         {
             ColumnCount = 1,
-            RowCount = 3,
+            RowCount = 7,
             Dock = DockStyle.Fill,
             Margin = Padding.Empty,
             Padding = Padding.Empty
         };
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 0));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 0));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 1));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        root.Controls.Add(body, 0, 0);
-        root.Controls.Add(Line(), 0, 1);
-        root.Controls.Add(footer, 0, 2);
+        root.Controls.Add(_header, 0, 0);
+        root.Controls.Add(_headerLine, 0, 1);
+        root.Controls.Add(body, 0, 2);
+        root.Controls.Add(Line(), 0, ProblemsRow);
+        root.Controls.Add(_problems, 0, ProblemsRow + 1);
+        root.Controls.Add(Line(), 0, 5);
+        root.Controls.Add(footer, 0, 6);
+        _root = root;
         Controls.Add(root);
 
         AcceptButton = AcceptButtonControl;
         CancelButton = cancel;
     }
+
+    /// <summary>The page shown; <c>null</c> before the first page is added.</summary>
+    protected ImportSettingsPage? CurrentPage => _current?.Page;
 
     /// <summary>The button that confirms the dialog.</summary>
     protected Button AcceptButtonControl { get; }
@@ -230,6 +267,56 @@ internal class PagedSettingsForm : Form
     /// <param name="detail">Short text, for example what the page imports.</param>
     protected void SetPageDetail(ImportSettingsPage page, string detail) => Find(page).Button.Detail = detail;
 
+    /// <summary>Colours a page in the navigation: amber for a warning, red for a problem that blocks.</summary>
+    /// <param name="page">Page added with <see cref="AddPage"/>.</param>
+    /// <param name="state">Worst state of the page.</param>
+    protected void SetPageState(ImportSettingsPage page, ChecklistState state) => Find(page).Button.State = state;
+
+    /// <summary>Puts a bar above the pages and the navigation, for example the drawing being imported.</summary>
+    /// <param name="control">Content of the bar.</param>
+    protected void SetHeader(Control control)
+    {
+        control.Dock = DockStyle.Fill;
+        _header.Controls.Add(control);
+        _header.Visible = true;
+        _headerLine.Visible = true;
+        _root.RowStyles[1] = new RowStyle(SizeType.Absolute, 1);
+    }
+
+    /// <summary>Shows a line in the button bar, left of the buttons.</summary>
+    /// <param name="text">Text; empty for none.</param>
+    /// <param name="color">Text colour.</param>
+    protected void SetFooterMessage(string text, Color color)
+    {
+        _footerMessage.Text = text;
+        _footerMessage.ForeColor = color;
+        _footerMessage.Font = SettingsTheme.Body;
+    }
+
+    /// <summary>
+    /// Shows the problem list under the pages, at a fixed height that fits a few rows and scrolls
+    /// beyond them. Call before the form is sized.
+    /// </summary>
+    protected void ShowProblemList()
+    {
+        _root.RowStyles[ProblemsRow] = new RowStyle(SizeType.Absolute, 1);
+        _root.RowStyles[ProblemsRow + 1] = new RowStyle(SizeType.Absolute, _problems.PreferredListHeight);
+    }
+
+    /// <summary>
+    /// Lists errors and warnings in the problem list, each row opening the page that fixes it; the
+    /// list stays while a page is open, so a fix shows at once.
+    /// </summary>
+    /// <param name="items">State, text and page of each line, worst first.</param>
+    protected void SetWarnings(IReadOnlyList<(ChecklistState State, string Text, ImportSettingsPage Page)> items) =>
+        _problems.SetItems(items);
+
+    /// <summary>Called after a page was shown.</summary>
+    /// <param name="page">The page shown.</param>
+    protected virtual void OnPageShown(ImportSettingsPage page)
+    {
+    }
+
     /// <summary>Shows a page; ignored for a page that was not added.</summary>
     /// <param name="page">Page to show.</param>
     protected void ShowPage(ImportSettingsPage page)
@@ -249,6 +336,7 @@ internal class PagedSettingsForm : Form
         view.Root.Visible = true;
         view.Button.Selected = true;
         _content.ResumeLayout();
+        OnPageShown(page);
     }
 
     /// <inheritdoc />

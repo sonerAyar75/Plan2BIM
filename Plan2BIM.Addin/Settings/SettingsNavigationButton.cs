@@ -13,6 +13,7 @@ internal sealed class SettingsNavigationButton : Button
     private string _detail = string.Empty;
     private bool _selected;
     private bool _hover;
+    private ChecklistState _state;
 
     /// <summary>Creates the item.</summary>
     /// <param name="title">Page title.</param>
@@ -34,6 +35,19 @@ internal sealed class SettingsNavigationButton : Button
         set
         {
             _detail = value ?? string.Empty;
+            Invalidate();
+        }
+    }
+
+    /// <summary>Worst state of the page: amber or red background and detail line for a warning or a problem.</summary>
+    public ChecklistState State
+    {
+        get => _state;
+        set
+        {
+            if (_state == value)
+                return;
+            _state = value;
             Invalidate();
         }
     }
@@ -87,7 +101,10 @@ internal sealed class SettingsNavigationButton : Button
     protected override void OnPaint(PaintEventArgs e)
     {
         Graphics g = e.Graphics;
-        g.Clear(_selected ? SettingsTheme.Surface : _hover ? SettingsTheme.SidebarHover : SettingsTheme.Sidebar);
+        g.Clear(_selected ? SettingsTheme.Surface
+            : _state == ChecklistState.Blocking ? SettingsTheme.DangerBack
+            : _state == ChecklistState.Warning ? SettingsTheme.WarningBack
+            : _hover ? SettingsTheme.SidebarHover : SettingsTheme.Sidebar);
 
         int bar = LogicalToDeviceUnits(3);
         int inset = LogicalToDeviceUnits(8);
@@ -95,6 +112,11 @@ internal sealed class SettingsNavigationButton : Button
         {
             using var accent = new SolidBrush(SettingsTheme.Accent);
             g.FillRectangle(accent, 0, inset, bar, Height - 2 * inset);
+        }
+        else if (_state != ChecklistState.Ready)
+        {
+            using var edge = new SolidBrush(_state == ChecklistState.Blocking ? SettingsTheme.Danger : SettingsTheme.Warning);
+            g.FillRectangle(edge, 0, inset, bar, Height - 2 * inset);
         }
 
         int left = LogicalToDeviceUnits(16);
@@ -112,7 +134,7 @@ internal sealed class SettingsNavigationButton : Button
         {
             TextRenderer.DrawText(g, _detail, SettingsTheme.Small,
                 new Rectangle(left, top + titleHeight, width, detailHeight),
-                SettingsTheme.MutedText,
+                _state == ChecklistState.Blocking ? SettingsTheme.Danger : _state == ChecklistState.Warning ? SettingsTheme.Warning : SettingsTheme.MutedText,
                 TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         }
 

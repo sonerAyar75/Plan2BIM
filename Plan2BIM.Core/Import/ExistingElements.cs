@@ -7,7 +7,7 @@ public sealed class ExistingElements
     public static ExistingElements Empty { get; } = new(
         Array.Empty<ExistingWall>(), Array.Empty<ExistingColumn>(), Array.Empty<ExistingOpening>());
 
-    /// <summary>Straight walls.</summary>
+    /// <summary>Straight and curved walls.</summary>
     public IReadOnlyList<ExistingWall> Walls { get; }
 
     /// <summary>Columns.</summary>
@@ -20,7 +20,7 @@ public sealed class ExistingElements
     public IReadOnlyList<ExistingFloor> Floors { get; }
 
     /// <summary>Creates the snapshot.</summary>
-    /// <param name="walls">Straight walls.</param>
+    /// <param name="walls">Straight and curved walls.</param>
     /// <param name="columns">Columns.</param>
     /// <param name="openings">Doors, windows and wall openings.</param>
     /// <param name="floors">Floors; none when <c>null</c>.</param>
