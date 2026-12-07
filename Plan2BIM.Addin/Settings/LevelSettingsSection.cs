@@ -17,6 +17,8 @@ internal sealed class LevelSettingsSection : IImportSettingsSection, IChecklistI
 
     private readonly LengthBox _unconnectedHeight = new(1, 100000, 3000);
 
+    private readonly ImportSettings? _settings;
+
     private readonly LengthBox _slabAbove = new(0, 2000, 0);
 
     private readonly Label _slabSource = new()
@@ -33,10 +35,14 @@ internal sealed class LevelSettingsSection : IImportSettingsSection, IChecklistI
     private Document? _document;
 
     /// <summary>Creates the section.</summary>
+    /// <param name="settings">Session settings: the unconnected height starts from them and is stored there; <c>null</c> to keep it only in the dialog.</param>
     /// <param name="drawingSlabMm">Thickest slab of the drawing in millimetres, used as the slab above when the model has none there.</param>
     /// <param name="preferredBaseLevelName">Base level selected first, for example the level of a linked drawing; <c>null</c> for the lowest level.</param>
-    public LevelSettingsSection(double? drawingSlabMm = null, string? preferredBaseLevelName = null)
+    public LevelSettingsSection(ImportSettings? settings = null, double? drawingSlabMm = null, string? preferredBaseLevelName = null)
     {
+        _settings = settings;
+        if (settings is not null)
+            _unconnectedHeight.ValueMm = settings.UnconnectedHeightMm;
         _drawingSlabMm = drawingSlabMm is > 0 ? drawingSlabMm : null;
         _preferredBaseLevelName = preferredBaseLevelName;
     }
@@ -62,9 +68,12 @@ internal sealed class LevelSettingsSection : IImportSettingsSection, IChecklistI
     /// <inheritdoc />
     public IReadOnlyList<Control> CreateControls(ImportSettingsContext context)
     {
+        if (!context.DrawingLoaded)
+            return new Control[] { DefaultsGroup(context) };
+
         var group = new GroupBox
         {
-            Text = "Import Level",
+            Text = "Levels",
             AutoSize = true,
             AutoSizeMode = AutoSizeMode.GrowAndShrink,
             Padding = new Padding(10),
@@ -84,13 +93,13 @@ internal sealed class LevelSettingsSection : IImportSettingsSection, IChecklistI
         slabRow.Controls.Add(_slabAbove);
         slabRow.Controls.Add(_slabSource);
 
-        layout.Controls.Add(Caption("Base Level:"), 0, 0);
+        layout.Controls.Add(Caption("Base Constraint:"), 0, 0);
         layout.Controls.Add(_baseLevels, 1, 0);
         layout.Controls.Add(Caption("Top Constraint:"), 0, 1);
         layout.Controls.Add(_topLevels, 1, 1);
         layout.Controls.Add(Caption("Unconnected Height:"), 0, 2);
         layout.Controls.Add(_unconnectedHeight, 1, 2);
-        layout.Controls.Add(Caption("Slab above:"), 0, 3);
+        layout.Controls.Add(Caption("Slab Above:"), 0, 3);
         layout.Controls.Add(slabRow, 1, 3);
         group.Controls.Add(layout);
 
@@ -120,19 +129,21 @@ internal sealed class LevelSettingsSection : IImportSettingsSection, IChecklistI
     /// <inheritdoc />
     public bool Confirm(IWin32Window owner, ImportSettingsContext context)
     {
-        if (SelectedBaseLevelName is not null)
+        if (!context.DrawingLoaded || SelectedBaseLevelName is not null)
             return true;
 
         MessageBox.Show(owner,
-            "No project Level is available. Create or select a Level before importing.",
+            "The project has no levels. Create a level before importing.",
             ProductInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         return false;
     }
 
     /// <inheritdoc />
-    /// <remarks>The levels are chosen for each import and not remembered.</remarks>
+    /// <remarks>The levels are chosen for each import and not remembered; the unconnected height is.</remarks>
     public void Save()
     {
+        if (_settings is not null)
+            _settings.UnconnectedHeightMm = UnconnectedHeightMm;
     }
 
     /// <inheritdoc />
@@ -145,10 +156,43 @@ internal sealed class LevelSettingsSection : IImportSettingsSection, IChecklistI
     public ChecklistStatus Check(ImportSettingsContext context)
     {
         if (SelectedBaseLevelName is not string baseLevel)
-            return ChecklistStatus.Blocking("The project has no level. Create a level first.");
+            return ChecklistStatus.Blocking("The project has no levels. Create a level before importing.");
         return SelectedTopLevelName is string top
             ? ChecklistStatus.Ready($"{baseLevel} to {top}")
             : ChecklistStatus.Ready($"{baseLevel}, unconnected height {LengthBox.Format(_document?.GetUnits(), UnconnectedHeightMm)}");
+    }
+
+    /// <summary>
+    /// The default settings have no levels (they belong to a project): only the unconnected height,
+    /// which every import starts from.
+    /// </summary>
+    private GroupBox DefaultsGroup(ImportSettingsContext context)
+    {
+        var group = new GroupBox
+        {
+            Text = "Wall Height",
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Padding = new Padding(10),
+            Dock = DockStyle.Top
+        };
+        var layout = new TableLayoutPanel { ColumnCount = 2, RowCount = 2, AutoSize = true, Dock = DockStyle.Fill, AutoSizeMode = AutoSizeMode.GrowAndShrink };
+        layout.Controls.Add(Caption("Unconnected Height:"), 0, 0);
+        layout.Controls.Add(_unconnectedHeight, 1, 0);
+        var note = new Label
+        {
+            Text = "Used when the top constraint is Unconnected. Levels are selected for each import.",
+            AutoSize = true,
+            ForeColor = SettingsTheme.MutedText,
+            Margin = new Padding(3, 6, 3, 0)
+        };
+        layout.Controls.Add(note, 0, 1);
+        layout.SetColumnSpan(note, 2);
+        group.Controls.Add(layout);
+
+        _document = context.Document;
+        _unconnectedHeight.UseUnits(context.Document.GetUnits());
+        return group;
     }
 
     /// <summary>A label of the level table.</summary>
@@ -166,7 +210,7 @@ internal sealed class LevelSettingsSection : IImportSettingsSection, IChecklistI
         _slabAbove.Enabled = top is not null;
         if (top is null)
         {
-            _slabSource.Text = "with a top level";
+            _slabSource.Text = "Requires a top constraint";
             return;
         }
 

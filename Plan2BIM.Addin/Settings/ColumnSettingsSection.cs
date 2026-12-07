@@ -19,7 +19,7 @@ internal sealed class ColumnSettingsSection : IImportSettingsSection, ICategoryC
     private readonly RadioButton _useCircularFamily = new() { Text = "Use a circular column family", AutoSize = true };
     private readonly RadioButton _useRoundSolid = new()
     {
-        Text = "Model circular columns as round solids (DirectShape, no family needed)",
+        Text = "Create circular columns as DirectShape solids (no family required)",
         AutoSize = true
     };
     private readonly RadioButton _useSquareFallback = new() { Text = "Replace circular columns with square columns", AutoSize = true };
@@ -32,7 +32,7 @@ internal sealed class ColumnSettingsSection : IImportSettingsSection, ICategoryC
     private readonly CheckBox _freeformAsFamily = new()
     {
         Text = "Create freeform columns as column families (bound to levels)\n" +
-               "Unchecked: create them as DirectShape solids.",
+               "When cleared, they are created as DirectShape solids.",
         AutoSize = true,
         Margin = new Padding(20, 3, 3, 3)
     };
@@ -61,21 +61,21 @@ internal sealed class ColumnSettingsSection : IImportSettingsSection, ICategoryC
     {
         Document document = context.Document;
 
-        _circularGroup = Group("Circular columns");
+        _circularGroup = Group("Circular Columns");
         var circularLayout = new TableLayoutPanel { ColumnCount = 1, RowCount = 8, AutoSize = true, Dock = DockStyle.Fill };
         circularLayout.Controls.Add(_useCircularFamily, 0, 0);
-        var loadCircular = new Button { Text = "Load circular Family (.rfa)...", AutoSize = true };
+        var loadCircular = new Button { Text = "Load Circular Family...", AutoSize = true };
         circularLayout.Controls.Add(TypeRow(_circularTypes, loadCircular), 0, 1);
         circularLayout.Controls.Add(_circularInfo, 0, 2);
         circularLayout.Controls.Add(_useRoundSolid, 0, 3);
         circularLayout.Controls.Add(_useSquareFallback, 0, 4);
-        var loadSquare = new Button { Text = "Load square Family (.rfa)...", AutoSize = true };
+        var loadSquare = new Button { Text = "Load Rectangular Family...", AutoSize = true };
         circularLayout.Controls.Add(TypeRow(_squareTypes, loadSquare), 0, 5);
         circularLayout.Controls.Add(_squareInfo, 0, 6);
         circularLayout.Controls.Add(_skipCircular, 0, 7);
         _circularGroup.Controls.Add(circularLayout);
 
-        _freeformGroup = Group("Other columns");
+        _freeformGroup = Group("Other Columns");
         var freeformLayout = new FlowLayoutPanel
         {
             FlowDirection = FlowDirection.TopDown,
@@ -129,7 +129,7 @@ internal sealed class ColumnSettingsSection : IImportSettingsSection, ICategoryC
 
         if (_useSquareFallback.Checked && SelectedSquareTypeKey is null)
         {
-            MessageBox.Show(owner, "Load or select a square/rectangular column family, or choose another option.",
+            MessageBox.Show(owner, "Load or select a rectangular column family, or choose another option.",
                 ProductInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return false;
         }
@@ -144,9 +144,9 @@ internal sealed class ColumnSettingsSection : IImportSettingsSection, ICategoryC
         if (category.Key != ImportCategories.Columns.Key || !context.IsIncluded(ImportCategories.Columns))
             return null;
         if (_useCircularFamily.Checked && SelectedCircularTypeKey is null)
-            return ChecklistStatus.Blocking("Load or select a circular column family, or choose another option for round columns.");
+            return ChecklistStatus.Blocking("Load or select a circular column family, or choose another option for circular columns.");
         if (_useSquareFallback.Checked && SelectedSquareTypeKey is null)
-            return ChecklistStatus.Blocking("Load or select a square or rectangular column family, or choose another option for round columns.");
+            return ChecklistStatus.Blocking("Load or select a rectangular column family, or choose another option for circular columns.");
         return null;
     }
 
@@ -261,7 +261,7 @@ internal sealed class ColumnSettingsSection : IImportSettingsSection, ICategoryC
 
         SelectItem(_squareTypes, previousKey, preferredFamilyName);
         _squareInfo.Text = symbols.Count == 0
-            ? "No square/rectangular column type is loaded. Use the button to load an .rfa family."
+            ? "No rectangular column type is loaded. Load a family (.rfa)."
             : $"{symbols.Count} square/rectangular type(s) available. The drawing diameter will be used for both width and depth.";
     }
 
@@ -303,7 +303,7 @@ internal sealed class ColumnSettingsSection : IImportSettingsSection, ICategoryC
         IWin32Window? owner = _owner?.FindForm();
         using var dialog = new OpenFileDialog
         {
-            Title = circular ? "Select circular column family" : "Select square/rectangular column family",
+            Title = circular ? "Select Circular Column Family" : "Select Rectangular Column Family",
             Filter = "Revit Family files (*.rfa)|*.rfa",
             CheckFileExists = true
         };
@@ -333,14 +333,14 @@ internal sealed class ColumnSettingsSection : IImportSettingsSection, ICategoryC
                 _useSquareFallback.Checked = true;
             else if (!loaded)
                 MessageBox.Show(owner,
-                    "The family was not newly loaded. It may already exist in the project, or it may not contain a supported column type.",
+                    "The family was not loaded. It may already be in the project, or it may not contain a supported column type.",
                     ProductInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
 
             UpdateEnabledState();
         }
         catch (Exception ex)
         {
-            MessageBox.Show(owner, $"Could not load family:\n{ex.Message}", ProductInfo.Name,
+            MessageBox.Show(owner, $"The family could not be loaded:\n{ex.Message}", ProductInfo.Name,
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }

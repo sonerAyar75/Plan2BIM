@@ -164,7 +164,7 @@ internal sealed class ImportSummaryForm : Form
         if (offerBack)
             Controls.Add(new Label
             {
-                Text = "The elements are in the model. Keep them, or go Back: the import is undone and the settings open again.",
+                Text = "The elements have been created. Click Keep to finish, or Back to undo the import and return to the settings.",
                 ForeColor = SettingsTheme.MutedText,
                 AutoSize = true,
                 Dock = DockStyle.Top,

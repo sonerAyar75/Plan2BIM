@@ -41,6 +41,14 @@ internal sealed class OpeningTypeMapEditor
     };
 
     private readonly ContextMenuStrip _typeMenu = new();
+    private readonly Label _filePath = new()
+    {
+        AutoSize = false,
+        Width = 300,
+        AutoEllipsis = true,
+        Anchor = AnchorStyles.Left,
+        Margin = new Padding(3, 7, 6, 3)
+    };
     private readonly ComboBox _defaultDoor = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 380 };
     private readonly ComboBox _defaultWindow = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 380 };
     private bool _syncingDefaults;
@@ -77,12 +85,17 @@ internal sealed class OpeningTypeMapEditor
     /// <param name="windowTypes">Loaded window types as <c>Family::Type</c> keys.</param>
     /// <param name="usages">Codes of the chosen categories found in the loaded drawing; empty when no drawing is loaded.</param>
     /// <param name="units">Units of the project: the heights and the sizes are shown in its length units; <c>null</c> for millimetres.</param>
+    /// <param name="defaultsOnly">
+    /// Whether only the default settings are edited (the Settings command): the type group then shows
+    /// the standard type file and the default door and window types, without the code table.
+    /// </param>
     public OpeningTypeMapEditor(
         OpeningImportSettings settings,
         IReadOnlyList<string> doorTypes,
         IReadOnlyList<string> windowTypes,
         IReadOnlyList<OpeningCodeUsage> usages,
-        Autodesk.Revit.DB.Units? units = null)
+        Autodesk.Revit.DB.Units? units = null,
+        bool defaultsOnly = false)
     {
         _units = units;
         if (units is not null)
@@ -96,11 +109,11 @@ internal sealed class OpeningTypeMapEditor
         _windowTypes = windowTypes ?? throw new ArgumentNullException(nameof(windowTypes));
         _usages = usages ?? throw new ArgumentNullException(nameof(usages));
 
-        HeightsGroup = Group("Default heights");
+        HeightsGroup = Group("Default Heights");
         var heightLayout = new TableLayoutPanel { ColumnCount = 4, RowCount = 3, AutoSize = true, Dock = DockStyle.Fill };
         var heightNote = new Label
         {
-            Text = "Used when a block has no height attribute; measured from the finished floor.",
+            Text = "Used when a block has no height attribute. Measured from the finished floor.",
             AutoSize = true,
             Margin = new Padding(3, 3, 3, 6)
         };
@@ -121,9 +134,9 @@ internal sealed class OpeningTypeMapEditor
         category.Items.AddRange(nameof(OpeningCategory.Door), nameof(OpeningCategory.Window));
         _grid.Columns.Add(category);
         _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Code (TYPE)", FillWeight = 14 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "In drawing", FillWeight = 9, ReadOnly = true });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Sizes in drawing", FillWeight = 21, ReadOnly = true });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Revit type (Family::Type)", FillWeight = 42 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "In Drawing", FillWeight = 9, ReadOnly = true });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Sizes in Drawing", FillWeight = 21, ReadOnly = true });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Revit Type (Family::Type)", FillWeight = 42 });
         _grid.CellMouseDown += OnCellMouseDown;
         _grid.CellDoubleClick += (_, e) =>
         {
@@ -143,23 +156,25 @@ internal sealed class OpeningTypeMapEditor
         _grid.DataError += (_, e) => e.ThrowException = false;
 
         var fileButtons = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, Margin = new Padding(0, 4, 0, 0) };
-        var load = new Button { Text = "Load from file...", AutoSize = true };
-        var save = new Button { Text = "Save to file...", AutoSize = true };
+        var load = new Button { Text = "Load from File...", AutoSize = true };
+        var save = new Button { Text = "Save to File...", AutoSize = true };
         fileButtons.Controls.Add(load);
         fileButtons.Controls.Add(save);
         load.Click += (_, _) => LoadFromFile();
         save.Click += (_, _) => SaveToFile();
 
-        TypesGroup = Group("Door and window types");
+        TypesGroup = Group(defaultsOnly ? "Standard Door and Window Types" : "Door and Window Types");
         var typesLayout = new TableLayoutPanel { ColumnCount = 1, RowCount = 4, AutoSize = true, Dock = DockStyle.Fill };
-        typesLayout.Controls.Add(new Label
+        if (!defaultsOnly)
+            typesLayout.Controls.Add(new Label
         {
-            Text = "Right-click (or double-click) a Revit type cell to pick from the loaded types.\n" +
-                   "When the drawing size differs, the type is duplicated and resized.",
+            Text = "Right-click or double-click a Revit Type cell to select a loaded type.\n" +
+                   "If the drawing size differs, the type is duplicated and resized.",
             AutoSize = true,
             Margin = new Padding(3, 3, 3, 6)
         }, 0, 0);
-        typesLayout.Controls.Add(_grid, 0, 1);
+        if (!defaultsOnly)
+            typesLayout.Controls.Add(_grid, 0, 1);
 
         // The defaults are the "*" rows of the map: codes without a type of their own use them.
         var defaults = new TableLayoutPanel { ColumnCount = 2, RowCount = 2, AutoSize = true, Margin = new Padding(0, 6, 0, 0) };
@@ -176,8 +191,36 @@ internal sealed class OpeningTypeMapEditor
         _defaultWindow.SelectedIndexChanged += (_, _) => OnDefaultChanged(OpeningCategory.Window);
         _grid.CellValueChanged += (_, e) => OnTypeCellChanged(e);
 
-        typesLayout.Controls.Add(defaults, 0, 2);
-        typesLayout.Controls.Add(fileButtons, 0, 3);
+        if (defaultsOnly)
+        {
+            // The standard file first: its * rows give the default types, which can be changed below.
+            var choose = new Button { Text = "Choose File...", AutoSize = true };
+            var clear = new Button { Text = "Clear", AutoSize = true };
+            choose.Click += (_, _) => LoadFromFile();
+            clear.Click += (_, _) => ClearFile();
+            var fileRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
+            _filePath.Text = FileText(_settings.TypeMapFilePath);
+            fileRow.Controls.Add(_filePath);
+            fileRow.Controls.Add(choose);
+            fileRow.Controls.Add(clear);
+            var fileLayout = new TableLayoutPanel { ColumnCount = 2, RowCount = 1, AutoSize = true, Margin = Padding.Empty };
+            AddLabeled(fileLayout, "Type map file:", fileRow, 0, 0);
+            typesLayout.Controls.Add(fileLayout, 0, 0);
+            typesLayout.Controls.Add(defaults, 0, 1);
+            typesLayout.Controls.Add(new Label
+            {
+                Text = "The TYPE codes of a drawing are assigned to project types during import.",
+                AutoSize = true,
+                ForeColor = SettingsTheme.MutedText,
+                Margin = new Padding(3, 6, 3, 0)
+            }, 0, 2);
+        }
+        else
+        {
+            typesLayout.Controls.Add(defaults, 0, 2);
+            typesLayout.Controls.Add(fileButtons, 0, 3);
+        }
+
         TypesGroup.Controls.Add(typesLayout);
 
         _doorHeight.ValueMm = _settings.DoorHeightCm * 10.0;
@@ -395,7 +438,7 @@ internal sealed class OpeningTypeMapEditor
             return;
 
         string? fallback = FindDefaultType(IsWindowRow(row) ? OpeningCategory.Window : OpeningCategory.Door);
-        string hint = fallback is null ? "(not mapped - right-click to choose)" : $"(default: {fallback})";
+        string hint = fallback is null ? "(not mapped: right-click to assign)" : $"(default: {fallback})";
         Color color = fallback is null ? Color.Firebrick : SystemColors.GrayText;
 
         e.Paint(e.CellBounds, DataGridViewPaintParts.All & ~DataGridViewPaintParts.ContentForeground);
@@ -489,7 +532,7 @@ internal sealed class OpeningTypeMapEditor
     {
         using var dialog = new OpenFileDialog
         {
-            Title = "Load opening type map",
+            Title = "Load Door and Window Type Map",
             Filter = "Type map files (*.txt;*.csv)|*.txt;*.csv|All files (*.*)|*.*",
             CheckFileExists = true,
             FileName = _settings.TypeMapFilePath ?? string.Empty
@@ -503,6 +546,7 @@ internal sealed class OpeningTypeMapEditor
             OpeningTypeMapReadResult result = OpeningTypeMapFile.Read(dialog.FileName);
             FillRows(result.Map);
             _settings.TypeMapFilePath = dialog.FileName;
+            _filePath.Text = FileText(dialog.FileName);
 
             if (result.Errors.Count > 0)
             {
@@ -514,10 +558,23 @@ internal sealed class OpeningTypeMapEditor
         }
         catch (Exception ex)
         {
-            MessageBox.Show(OwnerWindow, $"Could not read the file:\n{ex.Message}", ProductInfo.Name,
+            MessageBox.Show(OwnerWindow, $"The file could not be read:\n{ex.Message}", ProductInfo.Name,
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
+
+    /// <summary>No standard type file: only the default door and window types are kept.</summary>
+    private void ClearFile()
+    {
+        string? door = FindDefaultType(OpeningCategory.Door);
+        string? window = FindDefaultType(OpeningCategory.Window);
+        FillRows(OpeningTypeMap.Empty.WithDefault(OpeningCategory.Door, door).WithDefault(OpeningCategory.Window, window));
+        _settings.TypeMapFilePath = null;
+        _filePath.Text = FileText(null);
+    }
+
+    /// <summary>The text of the file row: the file path, or that there is none.</summary>
+    private static string FileText(string? path) => string.IsNullOrWhiteSpace(path) ? "(none)" : path;
 
     /// <summary>Saves the rows that have a Revit type to a type map file.</summary>
     private void SaveToFile()
@@ -530,7 +587,7 @@ internal sealed class OpeningTypeMapEditor
 
         using var dialog = new SaveFileDialog
         {
-            Title = "Save opening type map",
+            Title = "Save Door and Window Type Map",
             Filter = "Type map files (*.txt)|*.txt|CSV files (*.csv)|*.csv|All files (*.*)|*.*",
             FileName = _settings.TypeMapFilePath ?? "OpeningTypes.txt"
         };
@@ -545,7 +602,7 @@ internal sealed class OpeningTypeMapEditor
         }
         catch (Exception ex)
         {
-            MessageBox.Show(OwnerWindow, $"Could not save the file:\n{ex.Message}", ProductInfo.Name,
+            MessageBox.Show(OwnerWindow, $"The file could not be saved:\n{ex.Message}", ProductInfo.Name,
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }

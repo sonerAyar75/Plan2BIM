@@ -45,7 +45,7 @@ public sealed class ImportDrawingCommand : IExternalCommand
         Document? doc = commandData.Application.ActiveUIDocument?.Document;
         if (doc is null || doc.IsFamilyDocument)
         {
-            message = "Open a project document first (not a family).";
+            message = "Open a project. Plan2BIM does not run in the Family Editor.";
             return Result.Failed;
         }
 
@@ -266,7 +266,7 @@ public sealed class ImportDrawingCommand : IExternalCommand
         catch (Exception ex)
         {
             result = null!;
-            message = $"Reading the drawing failed: {ex.Message}";
+            message = $"The drawing could not be read: {ex.Message}";
             return false;
         }
     }
@@ -417,8 +417,8 @@ public sealed class ImportDrawingCommand : IExternalCommand
 
         bool allOk = !overlaps && results.All(r => r.IsComplete);
         string heading = overlaps
-            ? "Import finished: elements overlap existing elements"
-            : allOk ? "Import finished" : "Import finished with issues";
+            ? "Import completed with overlaps"
+            : allOk ? "Import completed" : "Import completed with warnings";
         using var form = new ImportSummaryForm(heading, text, offerBack);
         return form.ShowDialog();
     }
