@@ -25,25 +25,6 @@ public static class LayerReport
         return contents.Where(c => c.Count > 0 && ReadAs(c.Layer, rules) is null).ToList();
     }
 
-    /// <summary>The layers of the drawing each rule of the map reads (a layer counts for the first rule that matches).</summary>
-    /// <param name="contents">Entities per layer of the drawing.</param>
-    /// <param name="rules">Layer rules with the map.</param>
-    /// <returns>For each rule, in order, the layers it reads.</returns>
-    public static IReadOnlyList<IReadOnlyList<LayerCount>> ByRule(IEnumerable<LayerCount> contents, LayerRules rules)
-    {
-        ArgumentNullException.ThrowIfNull(contents);
-        ArgumentNullException.ThrowIfNull(rules);
-
-        var byRule = rules.Map.Rules.Select(_ => new List<LayerCount>()).ToList();
-        foreach (LayerCount layer in contents)
-        {
-            if (!rules.IsRead(layer.Layer) && rules.Map.TryMap(layer.Layer, out _, out int index))
-                byRule[index].Add(layer);
-        }
-
-        return byRule;
-    }
-
     /// <summary>
     /// The Plan2BIM layer a layer of the drawing is read as: its own name when a reader reads it,
     /// the target of the first matching rule when that target is read, else <c>null</c>.

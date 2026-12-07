@@ -173,7 +173,6 @@ public sealed class LayerMapTests
                 LayerReport.Unread(withMap.Analysis.LayerContents, rules).Select(l => l.Layer));
             Assert.Contains("NOTES", LayerReport.Unread(withMap.Analysis.LayerContents, rules).Select(l => l.Layer));
             Assert.Contains("A-WALL-20", LayerReport.Unread(withoutMap.Analysis.LayerContents, LayerRules.Default).Select(l => l.Layer));
-            Assert.Equal(3, LayerReport.ByRule(withMap.Analysis.LayerContents, rules)[0].Count);   // A-WALL-10, -15, -20
         }
         finally
         {

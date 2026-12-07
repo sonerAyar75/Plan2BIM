@@ -32,35 +32,6 @@ public sealed class WallCreationRequestFactory
     public ImportSessionOptions Session => _session;
 
     /// <summary>
-    /// Creates one request per non-degenerate centre line. Ids are <c>W001</c>, <c>W002</c>, ... by
-    /// input position, so skipped degenerate lines leave gaps in the numbering.
-    /// </summary>
-    /// <param name="centerLines">Wall centre lines in millimetres.</param>
-    /// <param name="thicknessMm">Thickness of each centre line (same order and count).</param>
-    /// <returns>The wall requests.</returns>
-    /// <exception cref="ArgumentNullException">An argument is <c>null</c>.</exception>
-    /// <exception cref="ArgumentException">The two lists have different lengths.</exception>
-    public IReadOnlyList<WallCreationRequest> FromCenterLines(
-        IReadOnlyList<LineSegment2D> centerLines,
-        IReadOnlyList<double> thicknessMm)
-    {
-        ArgumentNullException.ThrowIfNull(centerLines);
-        ArgumentNullException.ThrowIfNull(thicknessMm);
-        if (centerLines.Count != thicknessMm.Count)
-            throw new ArgumentException("centerLines and thicknessMm length mismatch.");
-
-        var list = new List<WallCreationRequest>(centerLines.Count);
-        for (int i = 0; i < centerLines.Count; i++)
-        {
-            if (centerLines[i].IsDegenerate)
-                continue;
-            list.Add(CreateRequest($"W{i + 1:D3}", centerLines[i], thicknessMm[i]));
-        }
-
-        return list;
-    }
-
-    /// <summary>
     /// Creates one request per wall footprint with a non-degenerate centre line.
     /// Ids follow the input position (<c>W001</c>, <c>W002</c>, ...).
     /// </summary>

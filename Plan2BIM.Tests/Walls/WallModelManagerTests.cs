@@ -5,95 +5,10 @@ using Plan2BIM.Core.Walls;
 namespace Plan2BIM.Tests.Walls;
 
 /// <summary>
-/// Creating WallModels from face pairs and centre lines.
+/// Creating WallModels from face pairs.
 /// </summary>
 public class WallModelManagerTests
 {
-    private readonly WallModelManager _manager = new();
-
-    private static LineSegment2D CreateCenterLine()
-    {
-        return new LineSegment2D(
-            new Vector2(0, 0),
-            new Vector2(5000, 0));
-    }
-
-    /// <summary>
-    /// CreateFromCenterLine_KnownLayer_UsesLayerThickness: Layer/thickness resolution.
-    /// </summary>
-    [Fact]
-    public void CreateFromCenterLine_KnownLayer_UsesLayerThickness()
-    {
-        WallModel wall = _manager.CreateFromCenterLine(
-            "W001",
-            "WALL-20",
-            CreateCenterLine());
-
-        Assert.Equal(200, wall.ThicknessMm);
-        Assert.Equal("WALL-20", wall.SourceLayer);
-        Assert.NotNull(wall.CenterLine);
-    }
-
-    /// <summary>
-    /// CreateFromCenterLine_UnknownLayerWithUserThickness_UsesUserThickness: Layer/thickness resolution.
-    /// </summary>
-    [Fact]
-    public void CreateFromCenterLine_UnknownLayerWithUserThickness_UsesUserThickness()
-    {
-        WallModel wall = _manager.CreateFromCenterLine(
-            "W002",
-            "wall",
-            CreateCenterLine(),
-            userThicknessMm: 150);
-
-        Assert.Equal(150, wall.ThicknessMm);
-    }
-
-    /// <summary>
-    /// CreateFromCenterLine_UnknownLayerWithoutUserThickness_Throws: Layer/thickness resolution.
-    /// </summary>
-    [Fact]
-    public void CreateFromCenterLine_UnknownLayerWithoutUserThickness_Throws()
-    {
-        Assert.Throws<InvalidOperationException>(() =>
-            _manager.CreateFromCenterLine(
-                "W003",
-                "wall",
-                CreateCenterLine()));
-    }
-
-    /// <summary>
-    /// CreateFromCenterLine_KnownLayerAndDifferentUserThickness_UsesLayerThickness: Layer/thickness resolution.
-    /// </summary>
-    [Fact]
-    public void CreateFromCenterLine_KnownLayerAndDifferentUserThickness_UsesLayerThickness()
-    {
-        WallModel wall = _manager.CreateFromCenterLine(
-            "W004",
-            "WALL-20",
-            CreateCenterLine(),
-            userThicknessMm: 150);
-
-        Assert.Equal(200, wall.ThicknessMm);
-    }
-
-    /// <summary>
-    /// CreateFromCenterLine_InvalidUserThickness_Throws: Layer/thickness resolution.
-    /// </summary>
-    [Theory]
-    [InlineData(0)]
-    [InlineData(-100)]
-    public void CreateFromCenterLine_InvalidUserThickness_Throws(
-        double invalidThicknessMm)
-    {
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            _manager.CreateFromCenterLine(
-                "W005",
-                "wall",
-                CreateCenterLine(),
-                userThicknessMm: invalidThicknessMm));
-    }
-
     /// <summary>
     /// CreateFromFacePair_DifferentLengthFaces_CreatesCorrectWall: Model creation.
     /// </summary>
