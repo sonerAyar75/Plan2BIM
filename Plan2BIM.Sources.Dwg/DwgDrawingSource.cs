@@ -26,7 +26,7 @@ public sealed class DwgDrawingSource : IDrawingSource
     public string Format => "DWG";
 
     /// <inheritdoc />
-    public IReadOnlyList<string> Extensions { get; } = new[] { ".dwg" };
+    public IReadOnlyList<string> Extensions { get; } = [".dwg"];
 
     /// <inheritdoc />
     public PlanDrawing Read(string filePath)
@@ -57,7 +57,7 @@ public sealed class DwgDrawingSource : IDrawingSource
     /// <summary>One conversion: the blocks are converted once and shared by their references.</summary>
     private sealed class Converter
     {
-        private readonly Dictionary<CadTables.BlockRecord, DrawingBlock> _blocks = new();
+        private readonly Dictionary<CadTables.BlockRecord, DrawingBlock> _blocks = [];
         private readonly Dictionary<string, int> _skipped = new(StringComparer.Ordinal);
 
         public PlanDrawing Convert(Cad.CadDocument document)
@@ -132,10 +132,9 @@ public sealed class DwgDrawingSource : IDrawingSource
             IEnumerable<(double X, double Y, double Bulge)> vertices)
         {
             PlanFacing facing = Facing(normal);
-            List<DrawingVertex> converted = vertices.Select(v => facing == PlanFacing.Tilted
+            List<DrawingVertex> converted = [.. vertices.Select(v => facing == PlanFacing.Tilted
                     ? new DrawingVertex(new Vector2(v.X, v.Y), v.Bulge)
-                    : new DrawingVertex(World(normal, new XYZ(v.X, v.Y, elevation)), facing == PlanFacing.Down ? -v.Bulge : v.Bulge))
-                .ToList();
+                    : new DrawingVertex(World(normal, new XYZ(v.X, v.Y, elevation)), facing == PlanFacing.Down ? -v.Bulge : v.Bulge))];
             return new DrawingPolyline(handle, layer, facing, converted, isClosed);
         }
 
@@ -151,7 +150,7 @@ public sealed class DwgDrawingSource : IDrawingSource
                 insert.Rotation * 180.0 / Math.PI,
                 insert.XScale,
                 insert.YScale,
-                insert.Attributes.Select(a => new DrawingAttribute(a.Tag ?? string.Empty, a.Value ?? string.Empty)).ToList(),
+                [.. insert.Attributes.Select(a => new DrawingAttribute(a.Tag ?? string.Empty, a.Value ?? string.Empty))],
                 record is null ? null : BlockOf(record));
         }
 
