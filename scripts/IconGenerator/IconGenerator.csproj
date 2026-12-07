@@ -2,7 +2,7 @@
   <!--
     Ribbon icon generator (not part of the solution).
     Usage: run this project with the output folder as the only argument
-    (see the README section "Ribbon icons" for the exact command).
+    (see the README section "For developers" for the exact command).
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
