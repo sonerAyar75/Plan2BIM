@@ -72,7 +72,7 @@ own folders. Folders and namespaces match, and every file holds one type.
 | `Plan2BIM.Core.Drawings` | The drawing model (`PlanDrawing` and its entities), `IDrawingSource`, `DrawingReader` |
 | `Plan2BIM.Core.Pipeline` | Extracting lines and curves from the drawing, the analysis pipeline and its result (`AnalyzedDrawing`) |
 | `Plan2BIM.Core.Geometry` | Pure 2D algorithms shared by the features: segments, overlaps, intersections, polygons, tolerances |
-| `Plan2BIM.Core.InMemory` | In-memory host used by tests and simulations |
+| `Plan2BIM.Core.InMemory` | In-memory host used by the tests: the creators record the requests instead of building them |
 | `Plan2BIM.Core.Composition` | Dependency injection registrations |
 | `Plan2BIM.Revit.Walls` / `.Columns` / `.Openings` | Revit side of each feature: argument mappers, API-free type planners, writers, type resolvers, the `I…Creator` adapters |
 | `Plan2BIM.Revit.Import` | The import batch (unit of work), its failure handler, the Revit warning log, the reader of elements already in the model |
@@ -132,7 +132,6 @@ digraph keytypes {
 | Type | Uses or holds |
 |------|---------------|
 | `BuildingModelService` | `IWallCreator`, `IColumnCreator`, `WallCreationValidator`, `ColumnCreationValidator` |
-| `BuildingExportFromDrawing` | `BuildingModelService`, `WallCreationRequestFactory`, `ColumnCreationRequestFactory`, `ColumnReader` |
 | `WallCreationRequest` | `WallTypeProperties`, `ElementPlacement` |
 | `ColumnCreationRequest` | `ColumnTypeProperties`, `ElementPlacement`, plan rotation |
 
