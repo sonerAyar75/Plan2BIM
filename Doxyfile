@@ -7,7 +7,7 @@
 # Project
 #---------------------------------------------------------------------------
 PROJECT_NAME           = "Plan2BIM for Revit"
-PROJECT_NUMBER         = "2.0"
+PROJECT_NUMBER         = "3.0.0"
 PROJECT_BRIEF          = "DXF and DWG plans to Autodesk Revit: centerline pipeline, host-independent building model and Revit add-in"
 OUTPUT_DIRECTORY       = doxygen_out
 OUTPUT_LANGUAGE        = English

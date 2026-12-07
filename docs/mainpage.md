@@ -21,6 +21,7 @@ can be added later in the same way, without changing the existing readers or the
 | @subpage revit_addin | Ribbon commands, import settings, transactions, deployment |
 | @subpage import_modules | How each kind of element is an import module, and how to add one (floors, rooms, ...) |
 | @subpage installation | Building and using the Inno Setup installer |
+| @subpage release_notes | What changed in each version, and upgrading from DxfToRevit
 | @subpage testing | Test projects and how to run them |
 | @subpage documentation | How this documentation is generated |
 | @subpage development_history | Development stages, the requirement behind each class and its key methods |
