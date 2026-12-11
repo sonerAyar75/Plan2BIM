@@ -44,6 +44,10 @@ Markdown that both understand:
   version used here) draws it in the browser with mermaid.js, which is loaded from the internet.
   Doxygen's own dot graphs are not drawn on GitHub.
 - The first `#` heading is the page title.
+- A long page starts with a **Contents** list of links to its headings, `[Ramps](#ramps)`. The
+  link is the heading in lower case, spaces as hyphens, other punctuation left out, as GitHub
+  makes it; `MARKDOWN_ID_STYLE = GITHUB` makes Doxygen name its headings the same way. Doxygen's
+  own TOC marker is shown as text on GitHub.
 
 ## Documentation completeness
 

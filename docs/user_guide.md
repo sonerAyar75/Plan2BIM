@@ -1,6 +1,28 @@
 # User guide
 
-[TOC]
+**Contents**
+
+- [The idea](#the-idea)
+- [1. Preparing the drawing in AutoCAD](#1-preparing-the-drawing-in-autocad)
+  - [General](#general)
+  - [Drawing units](#drawing-units)
+  - [Walls](#walls)
+  - [Columns](#columns)
+  - [Floors](#floors)
+  - [Doors, windows and openings](#doors-windows-and-openings)
+- [2. Importing into Revit](#2-importing-into-revit)
+  - [Before you start](#before-you-start)
+  - [Step by step](#step-by-step)
+  - [Default settings](#default-settings)
+  - [Importing a linked DWG](#importing-a-linked-dwg)
+  - [Drawings on your own layer names](#drawings-on-your-own-layer-names)
+  - [Importing an updated drawing](#importing-an-updated-drawing)
+  - [Rooms left behind](#rooms-left-behind)
+  - [Door and window types](#door-and-window-types)
+  - [Saving and loading the type map](#saving-and-loading-the-type-map)
+- [3. The import summary](#3-the-import-summary)
+- [4. Checklist](#4-checklist)
+
 
 This guide is for the people who prepare drawings in AutoCAD and import them into Revit. It
 explains how to draw walls, floors, columns, doors, windows and openings so that Plan2BIM recognises

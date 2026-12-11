@@ -11,6 +11,68 @@ Plan2BIM builds the Revit model from it.
 
 ---
 
+**Contents**
+
+- [Part 1 - Summary](#part-1---summary)
+  - [Stages at a glance](#stages-at-a-glance)
+  - [Classes by need (short)](#classes-by-need-short)
+- [Part 2 - Details by stage](#part-2---details-by-stage)
+  - [Stage 0 - Baseline: walls from DXF lines](#stage-0---baseline-walls-from-dxf-lines)
+  - [Stage 1 - Review and fixes](#stage-1---review-and-fixes)
+  - [Stage 2 - Ribbon icons](#stage-2---ribbon-icons)
+  - [Stage 3 - Columns bound to levels](#stage-3---columns-bound-to-levels)
+  - [Stage 4 - Circular columns](#stage-4---circular-columns)
+  - [Stage 5 - Rotated rectangular columns](#stage-5---rotated-rectangular-columns)
+  - [Stage 6 - Freeform columns](#stage-6---freeform-columns)
+  - [Stage 7 - Cleanup and documentation](#stage-7---cleanup-and-documentation)
+  - [Stage 8 - Installer and release](#stage-8---installer-and-release)
+  - [Stage 9 - Doors, windows and empty openings](#stage-9---doors-windows-and-empty-openings)
+  - [Stage 10 - DXF first, then mapping](#stage-10---dxf-first-then-mapping)
+  - [Stage 11 - Door orientation](#stage-11---door-orientation)
+  - [Stage 12 - Batch writing (unit of work)](#stage-12---batch-writing-unit-of-work)
+  - [Stage 13 - Window orientation and leaf layouts](#stage-13---window-orientation-and-leaf-layouts)
+  - [Stage 14 - One circle per door or window](#stage-14---one-circle-per-door-or-window)
+  - [Stage 15 - Warning when a drawing is imported over itself](#stage-15---warning-when-a-drawing-is-imported-over-itself)
+  - [Stage 16 - Choosing what to import, skipping what exists](#stage-16---choosing-what-to-import-skipping-what-exists)
+  - [Stage 17 - Import modules](#stage-17---import-modules)
+  - [Stage 18 - Folders by feature, one type per file](#stage-18---folders-by-feature-one-type-per-file)
+  - [Stage 19 - One Revit writer per kind of element](#stage-19---one-revit-writer-per-kind-of-element)
+  - [Stage 20 - Drawing input for modules, layer rules as data](#stage-20---drawing-input-for-modules-layer-rules-as-data)
+  - [Stage 21 - Settings by module, no global preferences](#stage-21---settings-by-module-no-global-preferences)
+  - [Stage 22 - Floors: reading slabs and finishes](#stage-22---floors-reading-slabs-and-finishes)
+  - [Stage 23 - Floors in Revit](#stage-23---floors-in-revit)
+  - [Stage 24 - Settings dialog with pages](#stage-24---settings-dialog-with-pages)
+  - [Stage 25 - Compact pages, opening types on the page](#stage-25---compact-pages-opening-types-on-the-page)
+  - [Stage 26 - Heights in the order of the site](#stage-26---heights-in-the-order-of-the-site)
+  - [Stage 27 - Room finishes and thresholds](#stage-27---room-finishes-and-thresholds)
+  - [Stage 28 - Floor zones, slab steps, raised and sloped floors, ramps](#stage-28---floor-zones-slab-steps-raised-and-sloped-floors-ramps)
+  - [Stage 29 - Curved walls](#stage-29---curved-walls)
+  - [Stage 30 - DWG input next to DXF](#stage-30---dwg-input-next-to-dxf)
+  - [Stage 31 - Rename to Plan2BIM](#stage-31---rename-to-plan2bim)
+  - [Stage 32 - Linked DWG](#stage-32---linked-dwg)
+  - [Stage 33 - Layer mapping](#stage-33---layer-mapping)
+  - [Stage 34 - Drawing sources: a layered core with inverted dependencies](#stage-34---drawing-sources-a-layered-core-with-inverted-dependencies)
+  - [Stage 35 - Drawing units](#stage-35---drawing-units)
+  - [Stage 36 - Checks before the import, default settings](#stage-36---checks-before-the-import-default-settings)
+  - [Stage 37 - Documentation review and diagrams](#stage-37---documentation-review-and-diagrams)
+  - [Stage 38 - Floor import split into creators](#stage-38---floor-import-split-into-creators)
+  - [Stage 39 - Floor type templates no longer stack](#stage-39---floor-type-templates-no-longer-stack)
+  - [Stage 40 - Unused class removed](#stage-40---unused-class-removed)
+  - [Stage 41 - Unused methods removed](#stage-41---unused-methods-removed)
+  - [Stage 42 - Floor type lists without the types the import made](#stage-42---floor-type-lists-without-the-types-the-import-made)
+  - [Stage 43 - Guide pages that read well on GitHub](#stage-43---guide-pages-that-read-well-on-github)
+- [Part 3 - Class reference by need](#part-3---class-reference-by-need)
+  - [Reading the drawing](#reading-the-drawing)
+  - [Layer rules and classification](#layer-rules-and-classification)
+  - [Wall geometry](#wall-geometry)
+  - [Openings (Core)](#openings-core)
+  - [Pipeline and simulation](#pipeline-and-simulation)
+  - [Host-independent building API](#host-independent-building-api)
+  - [Revit decisions without the API (unit-tested)](#revit-decisions-without-the-api-unit-tested)
+  - [Writing to Revit](#writing-to-revit)
+  - [User interface (add-in)](#user-interface-add-in)
+
+
 # Part 1 - Summary
 
 ## Stages at a glance
@@ -60,7 +122,7 @@ Plan2BIM builds the Revit model from it.
 | 40 | A class from before the import modules was still in the core, used only by its own test | `BuildingExportFromDrawing` removed; the import modules do its work | `ImportCoordinator`, the import modules |
 | 41 | Methods nothing called, or only their own tests, were left from earlier stages | Removed; the tests of the old paths moved to the paths in use | `WallCreationRequestFactory.FromWallSolids`, `WallModelManager.CreateFromFacePair` |
 | 42 | The floor type lists offered every type the import had made | Those types are left out; a saved one is shown as the type it was made from | `FloorSettingsSection`, `FloorTypeNaming.TemplateChain` |
-| 43 | The guide pages showed Doxygen commands and Graphviz source on GitHub | Plain Markdown that GitHub and Doxygen both read: links to the `.md` files, Mermaid diagrams | `docs/*.md`, `docs/documentation.md` |
+| 43 | The guide pages showed Doxygen commands and Graphviz source on GitHub | Plain Markdown that GitHub and Doxygen both read: links to the `.md` files, Mermaid diagrams, contents lists | `docs/*.md`, `docs/documentation.md` |
 
 ## Classes by need (short)
 
@@ -1112,6 +1174,9 @@ and the Graphviz source of every diagram.
 - The start page lists the pages with links instead of the subpage command, so in the generated
   site the guide pages stand side by side in the navigation tree rather than under the start
   page.
+- The long pages begin with a contents list of links to their headings instead of Doxygen's TOC
+  marker, which GitHub showed as text; Doxygen names the headings as GitHub does
+  (`MARKDOWN_ID_STYLE = GITHUB`), so the same links work in both.
 - [Generating the documentation](documentation.md) gives the rules for writing the pages.
 
 ---

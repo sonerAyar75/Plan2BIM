@@ -20,6 +20,7 @@ INLINE_INHERITED_MEMB  = YES
 MARKDOWN_SUPPORT       = YES
 AUTOLINK_SUPPORT       = YES
 TOC_INCLUDE_HEADINGS   = 3
+MARKDOWN_ID_STYLE      = GITHUB
 OPTIMIZE_OUTPUT_JAVA   = NO
 
 #---------------------------------------------------------------------------

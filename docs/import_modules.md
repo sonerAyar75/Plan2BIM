@@ -1,6 +1,11 @@
 # Import modules
 
-[TOC]
+**Contents**
+
+- [The parts](#the-parts)
+- [The flow](#the-flow)
+- [Adding a module](#adding-a-module)
+
 
 Every kind of building element the import creates is an **import module** (`IImportModule`):
 walls, floors, columns and openings today, rooms or roofs later. The import flow, the category
