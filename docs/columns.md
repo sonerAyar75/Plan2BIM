@@ -1,4 +1,4 @@
-# Columns {#columns}
+# Columns
 
 ## Classification
 

@@ -1,4 +1,4 @@
-# Revit add-in {#revit_addin}
+# Revit add-in
 
 `Plan2BIM.Addin` targets Revit 2025 (.NET 8). It compiles the `Plan2BIM.Revit` sources with
 `REVIT_API_AVAILABLE`, so the adapter runs against the real Revit API.
@@ -46,12 +46,12 @@ its controls, updates itself when the chosen categories change, checks its choic
 - **Unconnected Height** (only when the top constraint is *Unconnected*);
 - **Drawing Units** (`UnitSettingsSection`): automatic, or a unit chosen for the drawing;
 - **Layer Mapping**: what each layer without a Plan2BIM name is read as, or *Ignore*;
-- **Circular columns** mode and family type (see @ref columns);
+- **Circular columns** mode and family type (see [Columns](columns.md));
 - **Other columns**: whether to import freeform columns and whether to build them as families.
 - **Openings**: the default heights and the `TYPE` code → Revit type table
-  (`OpeningTypeMapEditor`, see @ref openings);
+  (`OpeningTypeMapEditor`, see [Openings](openings.md));
 - **Floors**: the storey build-up, the minimum screed, the slab type, the finish types, and the
-  rooms and thresholds (see @ref floors).
+  rooms and thresholds (see [Floors](floors.md)).
 
 The choices of an import are kept in one `ImportSettings` object (`ImportSettings.Session`),
 passed to the dialogs and commands. It holds the core settings `ImportSelectionSettings`,
@@ -90,34 +90,35 @@ the import.
 
 ## Import flow
 
-The import is made of modules (walls, columns, openings), see @ref import_modules.
+The import is made of modules (walls, columns, openings), see [Import modules](import_modules.md).
 
-\dot
-digraph importflow {
-  rankdir=TB;
-  node [shape=box, style="rounded,filled", fillcolor="#f4f6f8", color="#8a96a3", fontname="Helvetica", fontsize=10];
-  edge [color="#5f6b78", fontname="Helvetica", fontsize=9];
-  defaults [label="Default settings\nUserDefaults.json", shape=note, fillcolor="#fff6df"];
-  source [label="Drawing\nfile or CAD link"];
-  analyze [label="CenterLinePipeline.Analyze"];
-  settings [label="ImportSettingsForm\nlive checks · error list", fillcolor="#e3eefb"];
-  plan [label="ImportCoordinator.Plan\nrequests · existing elements"];
-  group [label="TransactionGroup", shape=folder, fillcolor="#eef0f3"];
-  create [label="ImportCoordinator.Create\nRevitImportBatch: one transaction"];
-  summary [label="ImportSummaryForm", fillcolor="#e3eefb"];
-  keep [label="Keep: assimilate", fillcolor="#e6f4ea"];
-  back [label="Back: roll back", fillcolor="#fde8e8"];
-  defaults -> settings [style=dashed, label=" starts from"];
-  settings -> defaults [style=dashed, label=" Save as defaults"];
-  source -> analyze -> settings;
-  settings -> source [label=" Reload, or\n another drawing"];
-  settings -> plan [label=" Import"];
-  plan -> group -> create -> summary;
-  summary -> keep;
-  summary -> back;
-  back -> settings [label=" opens again\n on the last page"];
-}
-\enddot
+```mermaid
+flowchart TB
+    defaults[/"Default settings<br/>UserDefaults.json"/]:::note
+    source["Drawing<br/>file or CAD link"]
+    analyze["CenterLinePipeline.Analyze"]
+    settings["ImportSettingsForm<br/>live checks · error list"]:::main
+    plan["ImportCoordinator.Plan<br/>requests · existing elements"]
+    group[["TransactionGroup"]]
+    create["ImportCoordinator.Create<br/>RevitImportBatch: one transaction"]
+    summary["ImportSummaryForm"]:::main
+    keep["Keep: assimilate"]:::keep
+    back["Back: roll back"]:::back
+    defaults -. "starts from" .-> settings
+    settings -. "Save as defaults" .-> defaults
+    source --> analyze --> settings
+    settings -- "Reload, or<br/>another drawing" --> source
+    settings -- Import --> plan
+    plan --> group --> create --> summary
+    summary --> keep
+    summary --> back
+    back -- "opens again<br/>on the last page" --> settings
+    classDef main fill:#e3eefb,stroke:#8a96a3
+    classDef note fill:#fff6df,stroke:#8a96a3
+    classDef keep fill:#e6f4ea,stroke:#8a96a3
+    classDef back fill:#fde8e8,stroke:#8a96a3
+```
+
 1. Drawing selection (a DXF or DWG file, or a CAD link of the project) and
    `CenterLinePipeline.Analyze` (no files are written next to the drawing).
 2. `ImportModuleCatalog` creates the modules; the settings dialog shows one check box per module
@@ -182,5 +183,5 @@ Override the destination with `-p:AddinDeployDir=<folder>` and the Revit install
 dotnet build Plan2BIM.Addin
 ```
 
-For distribution to other computers, use the installer instead (see @ref installation);
+For distribution to other computers, use the installer instead (see [Installer](installation.md));
 build it with `-p:DeployAddin=false` so your own Revit folder is not touched.

@@ -1,4 +1,4 @@
-# Plan2BIM for Revit {#mainpage}
+# Plan2BIM for Revit
 
 **Plan2BIM** (the successor of the deprecated DxfToRevit) turns 2D architectural DXF and DWG plans into Autodesk Revit walls, columns, floors, doors, windows and openings.
 It reads wall face lines and column outlines from layer-coded DXF and DWG drawings, computes wall
@@ -6,25 +6,25 @@ centre lines with correct L/T junctions, and creates native Revit elements bound
 
 Each drawing format is read by its own source (DXF with netDxf, DWG with ACadSharp) into the
 core's own drawing model, so the core references no CAD library. Other formats, IFC for example,
-can be added later in the same way, without changing the existing readers or the Revit adapter (see @ref architecture).
+can be added later in the same way, without changing the existing readers or the Revit adapter (see [Architecture](architecture.md)).
 
 ## Documentation map
 
 | Page | Contents |
 |------|----------|
-| @subpage user_guide | For users: preparing the drawing in AutoCAD, importing into Revit, the type map file, the summary |
-| @subpage architecture | Projects, layers, dependencies and the main types |
-| @subpage pipeline | The DXF → centre line → footprint algorithm, stage by stage |
-| @subpage columns | How column sections are classified and created in Revit |
-| @subpage openings | Doors, windows and empty openings: DXF markers, wall matching, type mapping |
-| @subpage floors | Slabs and floor finishes: layer names, storey build-up, screed, checks |
-| @subpage revit_addin | Ribbon commands, import settings, transactions, deployment |
-| @subpage import_modules | How each kind of element is an import module, and how to add one (floors, rooms, ...) |
-| @subpage installation | Building and using the Inno Setup installer |
-| @subpage release_notes | What changed in each version, and upgrading from DxfToRevit
-| @subpage testing | Test projects and how to run them |
-| @subpage documentation | How this documentation is generated |
-| @subpage development_history | Development stages, the requirement behind each class and its key methods |
+| [User guide](user_guide.md) | For users: preparing the drawing in AutoCAD, importing into Revit, the type map file, the summary |
+| [Architecture](architecture.md) | Projects, layers, dependencies and the main types |
+| [Centerline pipeline](pipeline.md) | The DXF → centre line → footprint algorithm, stage by stage |
+| [Columns](columns.md) | How column sections are classified and created in Revit |
+| [Openings](openings.md) | Doors, windows and empty openings: DXF markers, wall matching, type mapping |
+| [Floors](floors.md) | Slabs and floor finishes: layer names, storey build-up, screed, checks |
+| [Revit add-in](revit_addin.md) | Ribbon commands, import settings, transactions, deployment |
+| [Import modules](import_modules.md) | How each kind of element is an import module, and how to add one (floors, rooms, ...) |
+| [Installer](installation.md) | Building and using the Inno Setup installer |
+| [Release notes](release_notes.md) | What changed in each version, and upgrading from DxfToRevit
+| [Testing](testing.md) | Test projects and how to run them |
+| [Generating the documentation](documentation.md) | How this documentation is generated |
+| [Development history](development_history.md) | Development stages, the requirement behind each class and its key methods |
 
 The API reference (namespaces, classes, members) is available from the navigation tree.
 

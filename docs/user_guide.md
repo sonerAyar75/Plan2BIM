@@ -1,4 +1,4 @@
-# User guide {#user_guide}
+# User guide
 
 [TOC]
 
@@ -215,7 +215,7 @@ steeper than 12 % is not made.
   through slab and finish on both layers.
 - Overlapping slabs or finishes, crossing outlines and finishes thicker than the build-up are not
   imported; thin screeds, finishes outside the slab and finishes under walls give a warning. See
-  @ref floors.
+  [Floors](floors.md).
 
 ### Doors, windows and openings
 

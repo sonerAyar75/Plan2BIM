@@ -1,4 +1,4 @@
-# Installer {#installation}
+# Installer
 
 The add-in is distributed as an Inno Setup 7 installer built from `installer/Plan2BIM.iss`.
 

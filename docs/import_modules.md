@@ -1,4 +1,4 @@
-# Import modules {#import_modules}
+# Import modules
 
 [TOC]
 
@@ -26,25 +26,22 @@ interfaces, so the whole flow runs in tests with the in-memory creators (`Import
 
 ## The flow
 
-\dot
-digraph modules {
-  rankdir=TB;
-  node [shape=box, style="rounded,filled", fillcolor="#f4f6f8", color="#8a96a3", fontname="Helvetica", fontsize=10];
-  edge [color="#5f6b78", fontname="Helvetica", fontsize=9];
-  catalog [label="ImportModuleCatalog.Create(context)"];
-  coord [label="ImportCoordinator\n(modules ordered by Order)", fillcolor="#e3eefb"];
-  dialog [label="Settings dialog"];
-  plan [label="Plan: every module, in order\nrequests · elements already in the model · ImportBag values"];
-  create [label="Create: every module, in order, inside RevitImportBatch\nRegenerate after the RegenerateAfter modules"];
-  commit [label="Commit"];
-  result [label="ImportModuleResult.WithCommitOutcome\n(removed elements, notes)"];
-  summary [label="Summary"];
-  catalog -> coord;
-  coord -> dialog [label=" categories and counts\n (Categories, CountInDrawing)"];
-  dialog -> plan [label=" chosen categories\n and options"];
-  plan -> create -> commit -> result -> summary;
-}
-\enddot
+```mermaid
+flowchart TB
+    catalog["ImportModuleCatalog.Create(context)"]
+    coord["ImportCoordinator<br/>(modules ordered by Order)"]:::main
+    dialog["Settings dialog"]
+    plan["Plan: every module, in order<br/>requests · elements already in the model · ImportBag values"]
+    create["Create: every module, in order, inside RevitImportBatch<br/>Regenerate after the RegenerateAfter modules"]
+    commit["Commit"]
+    result["ImportModuleResult.WithCommitOutcome<br/>(removed elements, notes)"]
+    summary["Summary"]
+    catalog --> coord
+    coord -- "categories and counts<br/>(Categories, CountInDrawing)" --> dialog
+    dialog -- "chosen categories<br/>and options" --> plan
+    plan --> create --> commit --> result --> summary
+    classDef main fill:#e3eefb,stroke:#8a96a3
+```
 
 | Module | Order | Categories | Provides | Uses |
 |--------|-------|------------|----------|------|
@@ -59,7 +56,7 @@ imported alone.
 
 ## Adding a module
 
-The floor module (@ref floors) was added this way; the steps below use it as the example:
+The floor module ([Floors](floors.md)) was added this way; the steps below use it as the example:
 
 1. **Read and interpret** the DXF entities in a `Core/Floors` folder: a layer rule (like
    `ColumnLayerRule`, with the names as data), a reader and a model (like `ColumnReader` and

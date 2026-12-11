@@ -1,4 +1,4 @@
-# Development history {#development_history}
+# Development history
 
 How Plan2BIM grew from a wall centre line tool into a DXF → Revit importer for walls, columns,
 doors, windows and openings: which requirement started each stage, which classes were written to
@@ -60,6 +60,7 @@ Plan2BIM builds the Revit model from it.
 | 40 | A class from before the import modules was still in the core, used only by its own test | `BuildingExportFromDrawing` removed; the import modules do its work | `ImportCoordinator`, the import modules |
 | 41 | Methods nothing called, or only their own tests, were left from earlier stages | Removed; the tests of the old paths moved to the paths in use | `WallCreationRequestFactory.FromWallSolids`, `WallModelManager.CreateFromFacePair` |
 | 42 | The floor type lists offered every type the import had made | Those types are left out; a saved one is shown as the type it was made from | `FloorSettingsSection`, `FloorTypeNaming.TemplateChain` |
+| 43 | The guide pages showed Doxygen commands and Graphviz source on GitHub | Plain Markdown that GitHub and Doxygen both read: links to the `.md` files, Mermaid diagrams | `docs/*.md`, `docs/documentation.md` |
 
 ## Classes by need (short)
 
@@ -211,7 +212,7 @@ with a rectangular **dynamic block** named `door`, `window` or `opening`; the bl
 width is the opening width; depth comes from the wall; heights come from attributes in
 centimetres (`TYPE`, `HEIGHT`, `SILL_HEIGHT`); a circle in a door block is the hinge; jamb lines
 are ignored; `TYPE` codes are mapped to Revit types either by picking from a list or from a file.
-The full design is in @ref openings.
+The full design is in [Openings](openings.md).
 
 **Kinds as data.** `OpeningDefinition` describes a kind (block and layer names, category,
 creation mode, handing mode, default heights, id prefix); `OpeningDefinitionRegistry.CreateDefault`
@@ -516,7 +517,7 @@ screed thickness depends on the finish.
 **Decision.** Slabs and finishes are drawn on their own layers, `FLOOR-STRUCTURAL-<cm>` and
 `FLOOR-FINISH-<code>-<cm>`; the storey level is the top of the finished floor and one build-up
 depth per storey links the rest: slab top = level − build-up, screed = build-up − finish. Screed
-and finish become one Revit floor (see @ref floors). This stage adds the host-independent part:
+and finish become one Revit floor (see [Floors](floors.md)). This stage adds the host-independent part:
 
 - `FloorLayerRule` reads kind, code and thickness from the layer name (names and keywords as data).
 - `FloorLoop` keeps polyline arcs (bulges) and a tessellated outline for checks; `FloorBoundary`
@@ -538,7 +539,7 @@ and finish become one Revit floor (see @ref floors). This stage adds the host-in
 **Requirement.** Create the slabs and finishes of Stage 22 in Revit, with types that match the
 drawing, and let the user choose the build-up and the types.
 
-**Decision.** A floor module like the others (@ref import_modules), so the dialog, the batch and
+**Decision.** A floor module like the others ([Import modules](import_modules.md)), so the dialog, the batch and
 the summary needed no change:
 
 - `FloorImportModule` (order 150) with the categories *Slabs* and *Floor finishes*; it reads the
@@ -706,7 +707,7 @@ every room finish and zone gets the room's number and name in *Comments*, and th
 Finish* lists all its finishes. A level mark written `±0.02` was read as +2 cm while meant as
 -2 cm: `±` is now only accepted before zero. The Doxygen warnings that had crept in since the
 openings were added are gone: records are declared `record class`, which Doxygen reads as
-classes, and lists stand in `<remarks>` (see @ref documentation).
+classes, and lists stand in `<remarks>` (see [Generating the documentation](documentation.md)).
 
 **Slab steps.** An area lowered further than its screed allows was only reported. As agreed, the
 user draws the outline of the lowered part on the slab layer; the program does not guess where
@@ -843,39 +844,34 @@ source interface, and the format libraries are moved to the outer layer, into so
 implement that interface. Before, the core referenced netDxf and DWG was converted into it; now
 the sources reference the core, and the host joins them at start-up.
 
-\dot
-digraph sources {
-  graph [rankdir=BT, fontname="Helvetica", fontsize=10, nodesep=0.4, ranksep=0.5, compound=true];
-  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#eef3fb", color="#4a6fa5"];
-  edge [color="#4a6fa5", arrowsize=0.7];
-
-  subgraph cluster_before {
-    label="Before (Stage 30)"; fontname="Helvetica"; fontsize=10; color="#bbbbbb"; style=rounded;
-    b_core [label="Plan2BIM.Core\nreaders on netDxf documents"];
-    b_netdxf [label="netDxf", fillcolor="#f6e7e7", color="#a54a4a"];
-    b_acad [label="ACadSharp", fillcolor="#f6e7e7", color="#a54a4a"];
-    b_core -> b_netdxf;
-    b_core -> b_acad [label=" DwgDocumentConverter", fontsize=9];
-  }
-
-  subgraph cluster_after {
-    label="After (Stage 34)"; fontname="Helvetica"; fontsize=10; color="#bbbbbb"; style=rounded;
-    a_core [label="Plan2BIM.Core\nPlanDrawing, IDrawingSource, DrawingReader", fillcolor="#e6f2e6", color="#4a8a4a"];
-    a_dxf [label="Plan2BIM.Sources.Dxf\nDxfDrawingSource"];
-    a_dwg [label="Plan2BIM.Sources.Dwg\nDwgDrawingSource"];
-    a_netdxf [label="netDxf", fillcolor="#f6e7e7", color="#a54a4a"];
-    a_acad [label="ACadSharp", fillcolor="#f6e7e7", color="#a54a4a"];
-    a_host [label="Hosts\nadd-in, console, desktop app, tests", fillcolor="#fff6e0", color="#a5844a"];
-    a_dxf -> a_core;
-    a_dwg -> a_core;
-    a_dxf -> a_netdxf;
-    a_dwg -> a_acad;
-    a_host -> a_dxf [style=dashed, label=" registers", fontsize=9];
-    a_host -> a_dwg [style=dashed];
-    a_host -> a_core;
-  }
-}
-\enddot
+```mermaid
+flowchart BT
+    subgraph before["Before (Stage 30)"]
+        b_core["Plan2BIM.Core<br/>readers on netDxf documents"]
+        b_netdxf["netDxf"]:::lib
+        b_acad["ACadSharp"]:::lib
+        b_core --> b_netdxf
+        b_core -- DwgDocumentConverter --> b_acad
+    end
+    subgraph after["After (Stage 34)"]
+        a_core["Plan2BIM.Core<br/>PlanDrawing, IDrawingSource, DrawingReader"]:::core
+        a_dxf["Plan2BIM.Sources.Dxf<br/>DxfDrawingSource"]
+        a_dwg["Plan2BIM.Sources.Dwg<br/>DwgDrawingSource"]
+        a_netdxf["netDxf"]:::lib
+        a_acad["ACadSharp"]:::lib
+        a_host["Hosts<br/>add-in, console, desktop app, tests"]:::host
+        a_dxf --> a_core
+        a_dwg --> a_core
+        a_dxf --> a_netdxf
+        a_dwg --> a_acad
+        a_host -. registers .-> a_dxf
+        a_host -.-> a_dwg
+        a_host --> a_core
+    end
+    classDef lib fill:#f6e7e7,stroke:#a54a4a
+    classDef core fill:#e6f2e6,stroke:#4a8a4a
+    classDef host fill:#fff6e0,stroke:#a5844a
+```
 
 An arrow points from a project to the project it references. In the new structure the core
 references no CAD library, and nothing in the core knows which formats exist.
@@ -990,14 +986,14 @@ guide should match the code, in professional English, and the diagrams should be
   command's flow names floors, Keep and Back. Comments and guides use British spelling
   throughout (*centre line*, *millimetre*, *colour*); identifiers keep their names.
 - The guides follow Stage 36: the user guide describes the error list, *Save as defaults*,
-  Keep and Back, the *Default Settings* and the Layers page with *Ignore*; @ref revit_addin
+  Keep and Back, the *Default Settings* and the Layers page with *Ignore*; [Revit add-in](revit_addin.md)
   describes the checks and the default settings. The user guide and Stage 35 said that block
   attributes are millimetres; `OpeningAttributeParser` reads them in centimetres, and both texts
   now say so. The table of stages above was completed from Stage 22 on.
 - Graphviz is enabled (`HAVE_DOT = YES`): the reference has inheritance, collaboration, call and
-  caller graphs as interactive SVG. The text diagrams of @ref architecture and @ref import_modules
-  became `\dot` graphs, and @ref revit_addin (the import flow with the default settings, the
-  checks, Keep and Back) and @ref pipeline (the stages) gained one. A graph is written in the
+  caller graphs as interactive SVG. The text diagrams of [Architecture](architecture.md) and [Import modules](import_modules.md)
+  became Graphviz graphs, and [Revit add-in](revit_addin.md) (the import flow with the default settings, the
+  checks, Keep and Back) and [Centerline pipeline](pipeline.md) (the stages) gained one. A graph is written in the
   page itself, so it changes with the text.
 - This history had grown one long stage after Stage 26, with DWG, the rename, the linked
   drawing, the layer map and the drawing sources as numbered steps inside it. Each is now a stage
@@ -1099,6 +1095,24 @@ the type such a type was made from, so choosing one only made the lists longer.
   alike, with no such template, stays in the lists.
 - A saved choice of such a type (in the default settings) is shown as the type it was made from,
   which is the type the import uses, and is saved as that one.
+
+## Stage 43 - Guide pages that read well on GitHub
+
+**Requirement.** The guide pages in `docs` were written for Doxygen only. On GitHub, where most
+readers open them, they showed Doxygen's ref and subpage commands, page labels after the titles,
+and the Graphviz source of every diagram.
+
+**Decision.**
+
+- A link to another page is a Markdown link to its file, `[Floors](floors.md)`; Doxygen turns it
+  into a link to the page, and GitHub opens the file. The page labels are gone; Doxygen takes the
+  title from the first heading.
+- The diagrams are Mermaid blocks. GitHub draws them, and Doxygen (1.18, the version used here)
+  draws them in the browser with mermaid.js.
+- The start page lists the pages with links instead of the subpage command, so in the generated
+  site the guide pages stand side by side in the navigation tree rather than under the start
+  page.
+- [Generating the documentation](documentation.md) gives the rules for writing the pages.
 
 ---
 
