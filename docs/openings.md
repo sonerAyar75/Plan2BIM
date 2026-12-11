@@ -1,6 +1,19 @@
 # Openings: doors, windows and empty openings
 
-[TOC]
+**Contents**
+
+- [Goal](#goal)
+- [Decisions](#decisions)
+- [Marker block (AutoCAD)](#marker-block-autocad)
+- [Processing](#processing)
+  - [Matching a marker to its wall](#matching-a-marker-to-its-wall)
+  - [Swing (doors and windows)](#swing-doors-and-windows)
+- [Classes](#classes)
+- [Type mapping](#type-mapping)
+- [Revit creation](#revit-creation)
+  - [Door and window orientation](#door-and-window-orientation)
+- [Import summary](#import-summary)
+
 
 ## Goal
 
