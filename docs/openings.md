@@ -1,4 +1,4 @@
-# Openings: doors, windows and empty openings {#openings}
+# Openings: doors, windows and empty openings
 
 [TOC]
 
@@ -43,7 +43,7 @@ Defaults when an attribute is missing (a warning is reported):
 | opening | 210 cm | 0 |
 
 Heights and sills are measured from the **finished floor**, which lies the storey build-up (see
-@ref floors, default 7 cm) above the level, the slab top. Doors and sills are therefore raised by
+[Floors](floors.md), default 7 cm) above the level, the slab top. Doors and sills are therefore raised by
 the build-up, and under every door the wall is opened down to the slab, as wide as the door
 (`OpeningCreationRequest.OpenBelowMm`, hidden in the views of the project so its outline does not
 cross the doorway), since a door family only cuts the wall from its own
@@ -149,7 +149,7 @@ read and write the format above. The *Default Heights* group of the page sets th
 when a block has no `HEIGHT` or `SILL_HEIGHT` attribute. Unmapped codes appear as a warning in the
 error list of the dialog; those openings are not created. The choices are kept until Revit is
 closed. The default heights, a standard type map file and the default door and window types can
-also be stored in the default settings (*Standard Door and Window Types*, see @ref revit_addin).
+also be stored in the default settings (*Standard Door and Window Types*, see [Revit add-in](revit_addin.md)).
 
 ## Revit creation
 

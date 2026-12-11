@@ -1,9 +1,9 @@
-# Release notes {#release_notes}
+# Release notes
 
 Plan2BIM follows [Semantic Versioning](https://semver.org): the major number changes when an
 upgrade is not a drop-in replacement, the minor number for new features, the patch number for
 fixes. The version is set in one place, `<Version>` in `Directory.Build.props` (see
-@ref installation). Each release is tagged `v<version>` in the repository.
+[Installer](installation.md)). Each release is tagged `v<version>` in the repository.
 
 ## Unreleased
 
@@ -21,7 +21,7 @@ fixes. The version is set in one place, `<Version>` in `Directory.Build.props` (
 
 The first release under the name Plan2BIM. It continues DxfToRevit 2.1.0 in the same repository,
 which was renamed from `DxfToRevit` to `Plan2BIM`. The stages behind each item are described in
-@ref development_history (Stages 17 to 37).
+[Development history](development_history.md) (Stages 17 to 37).
 
 ### Upgrading from DxfToRevit
 
@@ -59,7 +59,7 @@ which was renamed from `DxfToRevit` to `Plan2BIM`. The stages behind each item a
 - The settings dialog has one page per kind of element, with lengths in the project units (metric
   or imperial).
 - Every kind of element is an import module; the core reads its own drawing model and references
-  no CAD library (see @ref architecture).
+  no CAD library (see [Architecture](architecture.md)).
 - Wall layers accept decimal thicknesses (`WALL-12.5`).
 - Layers that are switched off or frozen are not read.
 
@@ -72,5 +72,5 @@ which was renamed from `DxfToRevit` to `Plan2BIM`. The stages behind each item a
 ## 2.1.0 and earlier - DxfToRevit
 
 Released under the name DxfToRevit: walls, columns, doors, windows and empty openings from DXF,
-the installer, batch writing and the import of selected categories. See @ref development_history
+the installer, batch writing and the import of selected categories. See [Development history](development_history.md)
 (Stages 0 to 16).

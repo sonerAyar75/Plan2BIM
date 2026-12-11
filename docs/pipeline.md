@@ -1,4 +1,4 @@
-# Centerline pipeline {#pipeline}
+# Centerline pipeline
 
 `Plan2BIM.Core.Pipeline.CenterLinePipeline` turns the wall lines of a drawing (DXF or DWG) into
 centre lines and closed wall footprints, and reads the columns. `Analyze(path)` returns the
@@ -12,7 +12,7 @@ result without writing anything; `AnalyzeDrawing(path, placement)` keeps the dra
 | Curved wall face | `ARC`, a polyline's arc segment or a `CIRCLE` on a wall layer |
 | Wall thickness | Layer suffix in centimetres: `WALL-15` → 150 mm, `WALL-20` → 200 mm |
 | Column | Closed `LWPOLYLINE` or `CIRCLE` on `COLUMN`, `COLUMNS` or `COLUMN-*` |
-| Door, window, empty opening | Rectangular (dynamic) block `door`, `window` or `opening` on the wall (see @ref openings) |
+| Door, window, empty opening | Rectangular (dynamic) block `door`, `window` or `opening` on the wall (see [Openings](openings.md)) |
 | Units | Any; scaled to millimetres before the stages (see *Units* in stage 1) |
 
 Only wall lines whose layer carries a thickness code take part in face pairing.
@@ -25,26 +25,28 @@ wall models and the column reader. Doors, windows and openings are recognised by
 `OpeningDefinitionRegistry`.
 
 `Analyze` returns the result only; `AnalyzeDrawing` returns a `AnalyzedDrawing`, the analysed drawing
-with its analysis, which is the input of the import modules (see @ref import_modules).
+with its analysis, which is the input of the import modules (see [Import modules](import_modules.md)).
 
 ## Stages
 
-\dot
-digraph stages {
-  rankdir=LR;
-  node [shape=box, style="rounded,filled", fillcolor="#f4f6f8", color="#8a96a3", fontname="Helvetica", fontsize=10];
-  edge [color="#5f6b78"];
-  s1 [label="1. Load and\nclassify"]; s2 [label="2. Face\npairing"]; s3 [label="3. Wall\nmodels"];
-  s4 [label="4. Open-side\nbridging"]; s5 [label="5. Junctions"]; s6 [label="6. Collinear\nmerge"];
-  s7 [label="7. Footprints", fillcolor="#e6f4ea"]; s8 [label="8. Columns", fillcolor="#e6f4ea"];
-  s1 -> s2 -> s3 -> s4 -> s5 -> s6 -> s7;
-  s1 -> s8;
-}
-\enddot
+```mermaid
+flowchart LR
+    s1["1. Load and<br/>classify"]
+    s2["2. Face<br/>pairing"]
+    s3["3. Wall<br/>models"]
+    s4["4. Open-side<br/>bridging"]
+    s5["5. Junctions"]
+    s6["6. Collinear<br/>merge"]
+    s7["7. Footprints"]:::out
+    s8["8. Columns"]:::out
+    s1 --> s2 --> s3 --> s4 --> s5 --> s6 --> s7
+    s1 --> s8
+    classDef out fill:#e6f4ea,stroke:#8a96a3
+```
 
 ### 1. Load and classify
 
-`DrawingReader` reads the file once with the source for its extension (see @ref architecture):
+`DrawingReader` reads the file once with the source for its extension (see [Architecture](architecture.md)):
 `DxfDrawingSource` reads a DXF with netDxf, `DwgDrawingSource` a DWG with ACadSharp, both into the
 same `PlanDrawing` (layers, lines, arcs, circles, polylines, texts, blocks with their attributes, a
 stretched dynamic block under the name of its dynamic block; other entities are left out and
@@ -127,7 +129,7 @@ These footprints are what the Revit add-in turns into walls.
 
 `ColumnReader` reads closed polylines (flagged closed, or with first and last vertex within
 1 mm) and circles on column layers, skipping sections below 100 mm² or circles below 10 mm radius.
-Columns are numbered `C001`, `C002`, … See @ref columns.
+Columns are numbered `C001`, `C002`, … See [Columns](columns.md).
 
 Arcs, circles and polyline vertices are stored in the coordinate system of their normal; the
 sources turn them into world coordinates seen from above, so an entity with a −Z normal (drawn in a

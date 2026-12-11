@@ -1,4 +1,4 @@
-# Testing {#testing}
+# Testing
 
 ## Test projects
 
@@ -60,7 +60,7 @@ After editing it in AutoCAD, save it back as DXF and run the tests.
 
 ## What is covered
 
-- Every geometry stage of the @ref pipeline, including inclined L/T junctions and openings.
+- Every geometry stage of the [Centerline pipeline](pipeline.md), including inclined L/T junctions and openings.
 - Column classification: circles, axis-aligned and rotated rectangles, freeform sections.
 - Request factories and validators, the in-memory host and DI registrations.
 - The Revit decisions that do not need the API: unit conversion, argument mapping, level and type

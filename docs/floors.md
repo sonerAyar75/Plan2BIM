@@ -1,4 +1,4 @@
-# Floors: slabs and floor finishes {#floors}
+# Floors: slabs and floor finishes
 
 [TOC]
 
@@ -31,7 +31,7 @@ screed and finish over the net room areas.
 | 10 | Finish code | Mapped to a Revit floor type in the settings dialog; the import makes a type of it with the thicknesses of the drawing. |
 | 11 | Level | Floors are placed on the base constraint level of the import. |
 | 12 | Finish outline | Drawn between the wall faces; a finish running under a wall is a warning. |
-| 13 | Doors and windows | Stand on the finished floor: doors and sills are raised by the build-up, the wall under a door is opened down to the slab (see @ref openings). |
+| 13 | Doors and windows | Stand on the finished floor: doors and sills are raised by the build-up, the wall under a door is opened down to the slab (see [Openings](openings.md)). |
 | 14 | Wall top | With a top level, walls end under the slab above: attached to it when it is in the model, else by the *Slab Above* thickness (default: the thickest slab of the drawing). |
 
 ## Heights
@@ -315,7 +315,7 @@ room is created without a room and reported (`ZoneOutsideRoom`); the room around
 
 ## Thresholds
 
-The wall under a door is open down to the slab (see @ref openings), and so is a passage (an empty
+The wall under a door is open down to the slab (see [Openings](openings.md)), and so is a passage (an empty
 opening without a sill); screed and finish run through the doorway. Each doorway gets a threshold
 (`ThresholdPlanner`, after the room finishes):
 
